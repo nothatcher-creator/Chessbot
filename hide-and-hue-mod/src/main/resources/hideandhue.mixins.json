@@ -1,0 +1,8 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.hideandhue.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": ["client.PlayerEntityRendererMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

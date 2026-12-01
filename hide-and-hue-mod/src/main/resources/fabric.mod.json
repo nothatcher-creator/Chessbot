@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "hideandhue",
+  "version": "${version}",
+  "name": "Hide & Hue",
+  "description": "A paint-to-hide hide-and-seek minigame. Hiders become small blank figures and paint each body part with any colour or any block's texture, strike a pose, and freeze. Seekers get a limited number of guesses to find them.",
+  "authors": ["nothatcher-creator"],
+  "license": "MIT",
+  "icon": "assets/hideandhue/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.hideandhue.HideAndHue"],
+    "client": ["com.hideandhue.client.HideAndHueClient"]
+  },
+  "mixins": ["hideandhue.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "~1.21.1",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}

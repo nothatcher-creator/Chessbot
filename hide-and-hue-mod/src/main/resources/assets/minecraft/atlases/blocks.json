@@ -1,0 +1,5 @@
+{
+  "sources": [
+    { "type": "single", "resource": "hideandhue:block/paint_white" }
+  ]
+}
