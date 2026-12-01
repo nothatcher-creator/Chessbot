@@ -15,13 +15,13 @@ import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
-public class MechaChameleonRenderer extends MobEntityRenderer<MechaChameleonEntity, MechaChameleonModel> {
-    private static final Identifier TEXTURE = MechaChameleonMod.id("textures/entity/mecha_chameleon.png");
-    private static final Identifier GLOW_TEXTURE = MechaChameleonMod.id("textures/entity/mecha_chameleon_glow.png");
+public class MechaChameleonRenderer extends MobEntityRenderer<MechaChameleonEntity, MechaChameleonModel<MechaChameleonEntity>> {
+    static final Identifier TEXTURE = MechaChameleonMod.id("textures/entity/mecha_chameleon.png");
+    static final Identifier GLOW_TEXTURE = MechaChameleonMod.id("textures/entity/mecha_chameleon_glow.png");
     private static final float SHADOW = 0.6f;
 
     public MechaChameleonRenderer(EntityRendererFactory.Context ctx) {
-        super(ctx, new MechaChameleonModel(ctx.getPart(MechaChameleonClient.MODEL_LAYER)), SHADOW);
+        super(ctx, new MechaChameleonModel<>(ctx.getPart(MechaChameleonClient.MODEL_LAYER)), SHADOW);
         this.addFeature(new GlowFeature(this));
     }
 
@@ -59,8 +59,8 @@ public class MechaChameleonRenderer extends MobEntityRenderer<MechaChameleonEnti
     }
 
     /** Emissive eye lenses and power conduits. Cyan when tamed, amber when wild, red when hunting. */
-    private static class GlowFeature extends FeatureRenderer<MechaChameleonEntity, MechaChameleonModel> {
-        GlowFeature(FeatureRendererContext<MechaChameleonEntity, MechaChameleonModel> context) {
+    private static class GlowFeature extends FeatureRenderer<MechaChameleonEntity, MechaChameleonModel<MechaChameleonEntity>> {
+        GlowFeature(FeatureRendererContext<MechaChameleonEntity, MechaChameleonModel<MechaChameleonEntity>> context) {
             super(context);
         }
 
@@ -79,11 +79,14 @@ public class MechaChameleonRenderer extends MobEntityRenderer<MechaChameleonEnti
             int g = (int) (((rgb >> 8) & 0xFF) * brightness);
             int b = (int) ((rgb & 0xFF) * brightness);
 
-            VertexConsumer consumer = vertexConsumers.getBuffer(RenderLayer.getEyes(GLOW_TEXTURE));
-            MechaChameleonModel model = this.getContextModel();
-            model.setTintEnabled(false);
-            model.render(matrices, consumer, 0xF000F0, OverlayTexture.DEFAULT_UV, 0xFF000000 | (r << 16) | (g << 8) | b);
-            model.setTintEnabled(true);
+            renderGlow(this.getContextModel(), matrices, vertexConsumers, 0xFF000000 | (r << 16) | (g << 8) | b);
         }
+    }
+
+    static void renderGlow(MechaChameleonModel<?> model, MatrixStack matrices, VertexConsumerProvider vertexConsumers, int argb) {
+        VertexConsumer consumer = vertexConsumers.getBuffer(RenderLayer.getEyes(GLOW_TEXTURE));
+        model.setTintEnabled(false);
+        model.render(matrices, consumer, 0xF000F0, OverlayTexture.DEFAULT_UV, argb);
+        model.setTintEnabled(true);
     }
 }

@@ -2,6 +2,8 @@ package com.mechachameleon;
 
 import com.mechachameleon.entity.MechaChameleonEntity;
 import com.mechachameleon.item.CamoCoreItem;
+import com.mechachameleon.item.ChassisItem;
+import com.mechachameleon.morph.ChameleonMorph;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
@@ -44,6 +46,11 @@ public class MechaChameleonMod implements ModInitializer {
             id("camo_core"),
             new CamoCoreItem(new Item.Settings().maxDamage(8).rarity(Rarity.RARE)));
 
+    public static final Item CHAMELEON_CHASSIS = Registry.register(
+            Registries.ITEM,
+            id("chameleon_chassis"),
+            new ChassisItem(new Item.Settings().maxCount(1).rarity(Rarity.EPIC)));
+
     public static Identifier id(String path) {
         return Identifier.of(MOD_ID, path);
     }
@@ -59,6 +66,11 @@ public class MechaChameleonMod implements ModInitializer {
                 SpawnGroup.CREATURE, MECHA_CHAMELEON, 8, 1, 2);
 
         ItemGroupEvents.modifyEntriesEvent(ItemGroups.SPAWN_EGGS).register(e -> e.add(MECHA_CHAMELEON_SPAWN_EGG));
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(e -> e.add(CAMO_CORE));
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.TOOLS).register(e -> {
+            e.add(CAMO_CORE);
+            e.add(CHAMELEON_CHASSIS);
+        });
+
+        ChameleonMorph.init();
     }
 }

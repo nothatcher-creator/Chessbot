@@ -1,6 +1,7 @@
 package com.mechachameleon.client;
 
 import com.mechachameleon.entity.MechaChameleonEntity;
+import net.minecraft.entity.LivingEntity;
 import net.minecraft.client.model.*;
 import net.minecraft.client.render.VertexConsumer;
 import net.minecraft.client.render.entity.model.EntityModel;
@@ -11,7 +12,7 @@ import net.minecraft.util.math.MathHelper;
  * Hand-built model. Texture is 64x64; the hull is painted light grey so it can be
  * tinted at render time with the camouflage colour.
  */
-public class MechaChameleonModel extends EntityModel<MechaChameleonEntity> {
+public class MechaChameleonModel<T extends LivingEntity> extends EntityModel<T> {
     private final ModelPart root;
     private final ModelPart body;
     private final ModelPart head;
@@ -113,14 +114,14 @@ public class MechaChameleonModel extends EntityModel<MechaChameleonEntity> {
     }
 
     @Override
-    public void animateModel(MechaChameleonEntity entity, float limbAngle, float limbDistance, float tickDelta) {
-        float tongueLength = entity.getTongueLength(tickDelta);
+    public void animateModel(T entity, float limbAngle, float limbDistance, float tickDelta) {
+        float tongueLength = entity instanceof MechaChameleonEntity c ? c.getTongueLength(tickDelta) : 0f;
         tongue.visible = tongueLength > 0.05f;
         tongue.zScale = tongueLength / 0.5f;
     }
 
     @Override
-    public void setAngles(MechaChameleonEntity entity, float limbAngle, float limbDistance, float age,
+    public void setAngles(T entity, float limbAngle, float limbDistance, float age,
                           float headYaw, float headPitch) {
         head.yaw = headYaw * MathHelper.RADIANS_PER_DEGREE;
         head.pitch = headPitch * MathHelper.RADIANS_PER_DEGREE;
@@ -143,7 +144,7 @@ public class MechaChameleonModel extends EntityModel<MechaChameleonEntity> {
         tail3.pitch = (1.15f + 0.2f * MathHelper.sin(age * 0.08f + 1.6f)) * curl;
         tail1.yaw = 0.15f * MathHelper.cos(limbAngle * 0.6662f) * limbDistance;
 
-        boolean sitting = entity.isInSittingPose();
+        boolean sitting = entity instanceof MechaChameleonEntity c ? c.isInSittingPose() : entity.isInSneakingPose();
         if (sitting) {
             body.pivotY = 18f;
             float legY = 21f;

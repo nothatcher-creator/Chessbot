@@ -167,11 +167,43 @@ def camo_core():
     return img
 
 
+def chassis():
+    """Item icon: a folded chameleon chassis plate with twin eye lenses."""
+    img = Image.new("RGBA", (16, 16), (0, 0, 0, 0))
+    dark, mid, light = (52, 60, 66, 255), (120, 132, 140, 255), (196, 206, 212, 255)
+    hull = (63, 191, 106, 255)
+    # body plate (rounded rectangle)
+    for x in range(2, 14):
+        for y in range(4, 13):
+            if (x in (2, 13)) and (y in (4, 12)):
+                continue
+            edge = x in (2, 13) or y in (4, 12)
+            img.putpixel((x, y), dark if edge else (hull if y < 9 else mid))
+    for x in range(3, 13):  # highlight
+        img.putpixel((x, 5), light)
+    # curled tail on the right
+    for (x, y) in ((14, 9), (15, 10), (15, 11), (14, 12), (13, 13), (12, 13), (12, 12)):
+        img.putpixel((x, y), dark)
+    # crest spikes
+    for x in (4, 7, 10):
+        img.putpixel((x, 3), dark)
+        img.putpixel((x + 1, 2), mid)
+    # eye turrets
+    for (x, y) in ((3, 7), (6, 7)):
+        img.putpixel((x, y), (20, 30, 34, 255))
+        img.putpixel((x + 1, y), (48, 255, 224, 255))
+    # feet
+    for x in (4, 5, 10, 11):
+        img.putpixel((x, 13), dark)
+    return img
+
+
 def main():
     (ROOT / "textures/entity").mkdir(parents=True, exist_ok=True)
     (ROOT / "textures/item").mkdir(parents=True, exist_ok=True)
     hull().save(ROOT / "textures/entity/mecha_chameleon.png")
     glow().save(ROOT / "textures/entity/mecha_chameleon_glow.png")
+    chassis().save(ROOT / "textures/item/chameleon_chassis.png")
     core = camo_core()
     core.save(ROOT / "textures/item/camo_core.png")
     core.resize((128, 128), Image.NEAREST).save(ROOT / "icon.png")

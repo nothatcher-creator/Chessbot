@@ -1,7 +1,7 @@
 package com.mechachameleon.entity;
 
+import com.mechachameleon.Camouflage;
 import net.minecraft.block.BlockState;
-import net.minecraft.block.MapColor;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityStatuses;
 import net.minecraft.entity.EntityType;
@@ -152,16 +152,7 @@ public class MechaChameleonEntity extends TameableEntity {
     }
 
     private void updateCamouflage() {
-        BlockPos pos = this.getBlockPos().down();
-        for (int i = 0; i < 2; i++) {
-            BlockState state = this.getWorld().getBlockState(pos);
-            MapColor color = state.getMapColor(this.getWorld(), pos);
-            if (color != MapColor.CLEAR) {
-                this.dataTracker.set(CAMO_COLOR, color.color);
-                return;
-            }
-            pos = pos.down();
-        }
+        this.dataTracker.set(CAMO_COLOR, Camouflage.sample(this.getWorld(), this.getBlockPos(), this.dataTracker.get(CAMO_COLOR)));
     }
 
     private void clientTick() {

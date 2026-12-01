@@ -11,6 +11,22 @@ A tameable robot lizard with active camouflage.
 - **Wall climbing** like a spider, and reduced fall damage.
 - Eye colour shows its state: **amber** = wild, **cyan** = tamed, **red** = hunting.
 
+## Become a Mecha Chameleon
+Craft a **Chameleon Chassis** (Camo Core in the middle, iron ingots around it, redstone blocks top and bottom). Right-click it to transform, and right-click again to change back.
+
+While transformed:
+- You're **about one block tall** (scale 0.55). Other players see you as a mecha chameleon. Crouching curls you into a sitting pose.
+- You **climb walls** by walking into them.
+- Standing still for 2 s **cloaks** you: other players see you fade out. You always see yourself faintly.
+- A **chassis panel** in the top-left shows your hull colour, hex code, paint mode and cloak charge.
+- Press **P** (rebindable under Controls → Mecha Chameleon) to open **Hull Paint**:
+  - drag in the saturation/brightness square and the hue bar to pick *any* colour
+  - or type a hex code like `#FF66CC`, or click one of 16 preset swatches
+  - **Camo: ON** makes your hull match the block you're standing on, like the mob does
+  - a live preview shows you painted before you hit **Apply**
+
+Your form and paint are saved with your player and kept through death and relogging.
+
 ## Taming & care
 | Action | Effect |
 |---|---|
