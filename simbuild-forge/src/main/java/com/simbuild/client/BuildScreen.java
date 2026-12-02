@@ -29,7 +29,8 @@ import java.util.function.Function;
  */
 public class BuildScreen extends Screen {
     enum Tab {
-        STYLE("Style"), WALLS("Walls"), FLOORS("Floors"), ROOFS("Roofs"), WINDOWS("Windows"), DOORS("Doors"), FURNITURE("Furniture");
+        STYLE("Style"), WALLS("Walls"), FLOORS("Floors"), ROOFS("Roofs"), WINDOWS("Windows"), DOORS("Doors"),
+        STAIRS("Stairs"), FENCES("Fences"), HOUSES("Houses"), FURNITURE("Furniture"), EDIT("Edit"), SAVE("Save");
         final String label;
         Tab(String label) { this.label = label; }
     }
@@ -78,7 +79,7 @@ public class BuildScreen extends Screen {
         contentX = left + PAD + TOOL_W + PAD;
         previewX = left + W - PAD - PREVIEW_W;
         contentW = previewX - PAD - contentX;
-        contentTop = top + HEADER + 22;
+        contentTop = top + HEADER + 4;
         previewY = top + HEADER + 4;
         previewH = Math.min(170, H - HEADER - 90);
 
@@ -159,6 +160,50 @@ public class BuildScreen extends Screen {
                 y = toggle(y, "Rooms get a floor automatically", c -> c.autoFloor, (c, v) -> c.autoFloor = v);
                 y = toggle(y, "Rooms get a ceiling (the floor of the next storey)", c -> c.ceiling, (c, v) -> c.ceiling = v);
             }
+            case STAIRS -> {
+                y = header(y, "\u00a77Click a floor: stairs climb to the storey above and cut through the ceiling.");
+                y = section(y, "Stair material", RoofMat.values(), c -> c.stairMat, (c, v) -> c.stairMat = v, Mode.STAIRS);
+                y = number(y, "Width", 1, 3, c -> c.stairWidth, (c, v) -> c.stairWidth = v, Mode.STAIRS);
+                y = toggle(y, "Solid underneath", c -> c.stairBase, (c, v) -> c.stairBase = v);
+            }
+            case FENCES -> {
+                y = header(y, "\u00a77Drag a line, or a box to fence in a whole yard.");
+                y = section(y, "Fence, wall or hedge", FenceMat.values(), c -> c.fence, (c, v) -> c.fence = v, Mode.FENCE);
+                y = number(y, "Height", 1, 3, c -> c.fenceHeight, (c, v) -> c.fenceHeight = v, Mode.FENCE);
+                y = toggle(y, "Add a gate", c -> c.fenceGate, (c, v) -> c.fenceGate = v);
+                y = toggle(y, "Lanterns on the posts", c -> c.fenceLamps, (c, v) -> c.fenceLamps = v);
+            }
+            case HOUSES -> {
+                y = header(y, "\u00a77Click the ground: a whole house appears, front door facing you.");
+                int x = contentX;
+                for (HouseKit k : HouseKit.values()) {
+                    int w = font.width(k.label()) + 10;
+                    if (x + w > contentX + contentW) { x = contentX; y += TILE + GAP; }
+                    x = text(x, y, k.label(), k.label() + " - " + k.info, s.kit == k, c -> { c.kit = k; c.mode = Mode.HOUSE; });
+                }
+                y += TILE + 6;
+                y = toggle(y, "Furnished", c -> c.furnished, (c, v) -> c.furnished = v);
+                y = header(y, "Style - the house uses your walls, roof, windows and door");
+                y = flow(y, Theme.values(), c -> null, (c, t) -> { c.applyTheme(t); c.mode = Mode.HOUSE; }, true);
+                y = number(y, "Wall height", 3, 6, c -> c.height, (c, v) -> c.height = v, Mode.HOUSE);
+            }
+            case EDIT -> {
+                y = header(y, "\u00a77Right-click anything you built. These are what things change into:");
+                y = section(y, "Walls", WallMat.values(), c -> c.wall, (c, v) -> c.wall = v, null);
+                y = section(y, "Floors", FloorMat.values(), c -> c.floor, (c, v) -> c.floor = v, null);
+                y = section(y, "Roofs", RoofMat.values(), c -> c.roof, (c, v) -> c.roof = v, null);
+                y = section(y, "Glass", Glass.values(), c -> c.glass, (c, v) -> c.glass = v, null);
+                y = section(y, "Furniture wood", FurnWood.values(), c -> c.furnWood, (c, v) -> c.furnWood = v, null);
+                y = section(y, "Fabric colour", Fabric.values(), c -> c.fabric, (c, v) -> c.fabric = v, null);
+            }
+            case SAVE -> {
+                y = header(y, "\u00a77Drag a box around anything (up to 48 blocks each way),");
+                y = header(y, "\u00a77name it, and it appears in Furniture \u2192 My Builds.");
+                y = header(y, "\u00a77Saved builds belong to this world, so friends can use them too.");
+                y += 6;
+                text(contentX, y, "Open My Builds \u2192", null, false, c -> c.mode = Mode.FURNITURE);
+                y += TILE + 6;
+            }
             case ROOFS -> {
                 y = section(y, "Roof shape", RoofStyle.values(), c -> c.roofStyle, (c, v) -> c.roofStyle = v, Mode.ROOF);
                 y = section(y, "Roof material", RoofMat.values(), c -> c.roof, (c, v) -> c.roof = v, Mode.ROOF);
@@ -177,7 +222,8 @@ public class BuildScreen extends Screen {
                 y = section(y, "Glass", Glass.values(), c -> c.glass, (c, v) -> c.glass = v, Mode.WINDOW);
                 y = section(y, "Decoration", Frame.values(), c -> c.frame, (c, v) -> c.frame = v, Mode.WINDOW);
                 y = section(y, "Frame, shutter & sill wood", Wood.values(), c -> c.wood, (c, v) -> c.wood = v, Mode.WINDOW);
-                y = header(y, "Height from where you click");
+                y = toggle(y, "Snap to sill height (like the Sims)", c -> c.windowSnap, (c, v) -> c.windowSnap = v);
+                y = header(y, s.windowSnap ? "Raise above the sill" : "Height from where you click");
                 int x = contentX;
                 for (int i = -1; i <= 2; i++) {
                     final int v = i;
@@ -236,6 +282,7 @@ public class BuildScreen extends Screen {
         }
         y = section(y, "Wood", FurnWood.values(), c -> c.furnWood, (c, v) -> c.furnWood = v, Mode.FURNITURE);
         y = section(y, "Fabric colour", Fabric.values(), c -> c.fabric, (c, v) -> c.fabric = v, Mode.FURNITURE);
+        y = toggle(y, "Turn to face away from walls automatically", c -> c.autoFace, (c, v) -> c.autoFace = v);
         y = header(y, "Variation");
         int x = contentX;
         x = text(x, y, "↻ Turn " + s.rotation * 90 + "°", "Rotate (R)", false, c -> c.rotation = (c.rotation + 1) % 4);
@@ -258,6 +305,16 @@ public class BuildScreen extends Screen {
     }
 
     private interface Setter<T> { void set(BuildSettings s, T v); }
+
+    private int number(int y, String title, int lo, int hi, Function<BuildSettings, Integer> get, Setter<Integer> set, Mode tool) {
+        y = header(y, title);
+        int x = contentX;
+        for (int i = lo; i <= hi; i++) {
+            final int v = i;
+            x = text(x, y, String.valueOf(i), null, get.apply(s) == i, c -> { set.set(c, v); if (tool != null) c.mode = tool; });
+        }
+        return y + TILE + 6;
+    }
 
     private int toggle(int y, String title, Function<BuildSettings, Boolean> get, Setter<Boolean> set) {
         y = header(y, title);
@@ -296,8 +353,12 @@ public class BuildScreen extends Screen {
             case ROOF -> Tab.ROOFS;
             case WINDOW -> Tab.WINDOWS;
             case DOOR -> Tab.DOORS;
-            case FURNITURE, SAVE -> Tab.FURNITURE;
-            case EDIT -> tab;
+            case STAIRS -> Tab.STAIRS;
+            case FENCE -> Tab.FENCES;
+            case HOUSE -> Tab.HOUSES;
+            case FURNITURE -> Tab.FURNITURE;
+            case SAVE -> Tab.SAVE;
+            case EDIT -> Tab.EDIT;
         };
     }
 
@@ -309,6 +370,9 @@ public class BuildScreen extends Screen {
             case ROOF -> "Right-click any wall of a building - the roof sizes itself.";
             case WINDOW -> "Right-click the side of a wall.";
             case DOOR -> "Right-click the side of a wall. Doors snap to the floor.";
+            case STAIRS -> "Right-click a floor. Stairs go up the way you face (R turns them).";
+            case FENCE -> "Drag a line or a box. Fences go around things, not through them.";
+            case HOUSE -> "Right-click the ground for a whole house. R turns it.";
             case FURNITURE -> "Right-click the floor, a wall or a ceiling. R rotates, M mirrors.";
             case EDIT -> "Right-click anything you've built to repaint, re-floor, rotate or remove it.";
             case SAVE -> "Drag a box around a build to save it to My Builds.";
@@ -319,11 +383,12 @@ public class BuildScreen extends Screen {
 
     private Map<BlockPos, BlockState> previewFor(BuildSettings c, Furniture f) {
         String key = f != null ? "f|" + f.id + "|" + c.furnWood + "|" + c.fabric + "|" + c.mirror
-                : "h|" + Arrays.toString(c.toArray());
+                : "h|" + tab + "|" + Arrays.toString(c.toArray());
         return PREVIEWS.computeIfAbsent(key, k -> {
             if (f != null) return f.previewBlocks(BlockPos.ZERO, Direction.SOUTH, c);
             try {
-                return new LinkedHashMap<>(Builder.sampleHouse(c).blocks);
+                return new LinkedHashMap<>(Builder.samplePreview(c, tab == Tab.HOUSES ? Mode.HOUSE : tab == Tab.STAIRS ? Mode.STAIRS
+                        : tab == Tab.FENCES ? Mode.FENCE : Mode.ROOM).blocks);
             } catch (RuntimeException e) {
                 return Map.of();
             }
@@ -361,8 +426,12 @@ public class BuildScreen extends Screen {
             sub = f.width() + " x " + f.depth() + " x " + f.height() + (f instanceof BlueprintFurniture bp ? "  by " + bp.blueprint.author : "");
         } else {
             MiniRender.draw(g, previewFor(c, null), previewX, previewY, PREVIEW_W, previewH, yaw, pitch, 1f);
-            title = c.wall.label() + " house";
-            sub = c.roofStyle.label() + " " + c.roof.label() + " roof";
+            switch (tab) {
+                case HOUSES -> { title = c.kit.label(); sub = c.kit.info; }
+                case STAIRS -> { title = c.stairMat.label() + " stairs"; sub = c.stairWidth + " wide"; }
+                case FENCES -> { title = c.fence.label(); sub = c.fenceHeight + " high" + (c.fenceGate ? ", gate" : ""); }
+                default -> { title = c.wall.label() + " house"; sub = c.roofStyle.label() + " " + c.roof.label() + " roof"; }
+            }
         }
         int ty = previewY + previewH + 4;
         g.drawString(font, title, previewX + 2, ty, 0xFFFFFFFF);
@@ -394,29 +463,29 @@ public class BuildScreen extends Screen {
         g.fill(left, top, left + W, top + HEADER, 0xFF14304C);
         g.drawString(font, "§lSimBuild", left + 8, top + 6, 0xFF9FD4FF);
         g.drawString(font, "Build Catalog" + (realistic() ? "  §d✦ Realistic" : ""), left + 62, top + 6, 0xFFFFFFFF);
-        String keys = "B close · Z undo";
+        String keys = "B close · Z undo · Y redo";
         g.drawString(font, keys, left + W - font.width(keys) - 8, top + 6, MUTED);
 
-        // tools
-        int ty = top + HEADER + 4;
+        // sidebar: Style page + every tool (each tool opens its own catalog page)
+        int ty = top + HEADER + 4, rowH = rowH();
         String toolHover = null;
-        for (Mode m : Mode.values()) {
-            boolean sel = s.mode == m, over = mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + 20;
-            g.fill(left + PAD, ty, left + PAD + TOOL_W, ty + 20, sel ? 0xE0305A80 : over ? 0x80304050 : 0x60000000);
-            if (sel) g.fill(left + PAD, ty, left + PAD + 2, ty + 20, GOLD);
-            g.renderItem(m.icon(), left + PAD + 4, ty + 2);
-            g.drawString(font, m.label(), left + PAD + 24, ty + 6, sel ? GOLD : 0xFFFFFFFF);
-            if (over) toolHover = toolHelp(m);
-            ty += 22;
+        {
+            boolean sel = tab == Tab.STYLE, over = mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + rowH - 2;
+            g.fill(left + PAD, ty, left + PAD + TOOL_W, ty + rowH - 2, sel ? 0xE0305A80 : over ? 0x80304050 : 0x60000000);
+            if (sel) g.fill(left + PAD, ty, left + PAD + 2, ty + rowH - 2, GOLD);
+            g.renderItem(new ItemStack(net.minecraft.world.item.Items.PAINTING), left + PAD + 4, ty + (rowH - 18) / 2);
+            g.drawString(font, "Style", left + PAD + 24, ty + (rowH - 8) / 2 - 1, sel ? GOLD : 0xFFFFFFFF);
+            if (over) toolHover = "Style packs, build quality and weathering";
+            ty += rowH;
         }
-
-        // tabs
-        int tx = contentX, tw = (contentW - (Tab.values().length - 1) * 2) / Tab.values().length;
-        for (Tab t : Tab.values()) {
-            boolean sel = tab == t, over = mx >= tx && mx < tx + tw && my >= top + HEADER + 4 && my < top + HEADER + 20;
-            g.fill(tx, top + HEADER + 4, tx + tw, top + HEADER + 20, sel ? ACCENT : over ? 0xA0304A66 : 0x80203040);
-            g.drawCenteredString(font, t.label, tx + tw / 2, top + HEADER + 8, sel ? 0xFF0B1A2A : 0xFFFFFFFF);
-            tx += tw + 2;
+        for (Mode m : Mode.values()) {
+            boolean sel = s.mode == m && tab != Tab.STYLE, over = mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + rowH - 2;
+            g.fill(left + PAD, ty, left + PAD + TOOL_W, ty + rowH - 2, sel ? 0xE0305A80 : over ? 0x80304050 : 0x60000000);
+            if (sel) g.fill(left + PAD, ty, left + PAD + 2, ty + rowH - 2, GOLD);
+            g.renderItem(m.icon(), left + PAD + 4, ty + (rowH - 18) / 2);
+            g.drawString(font, m.label(), left + PAD + 24, ty + (rowH - 8) / 2 - 1, sel ? GOLD : 0xFFFFFFFF);
+            if (over) toolHover = toolHelp(m);
+            ty += rowH;
         }
 
         // content
@@ -463,25 +532,21 @@ public class BuildScreen extends Screen {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (super.mouseClicked(mx, my, button)) return true;
-        // tools
-        int ty = top + HEADER + 4;
+        // sidebar
+        int ty = top + HEADER + 4, rowH = rowH();
+        if (mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + rowH) {
+            setTab(Tab.STYLE);
+            return true;
+        }
+        ty += rowH;
         for (Mode m : Mode.values()) {
-            if (mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + 20) {
+            if (mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + rowH) {
                 s.mode = m;
-                if (m != Mode.EDIT) setTab(tabFor(m));
+                setTab(tabFor(m));
                 flash = "";
                 return true;
             }
-            ty += 22;
-        }
-        // tabs
-        int tx = contentX, tw = (contentW - (Tab.values().length - 1) * 2) / Tab.values().length;
-        for (Tab t : Tab.values()) {
-            if (mx >= tx && mx < tx + tw && my >= top + HEADER + 4 && my < top + HEADER + 20) {
-                setTab(t);
-                return true;
-            }
-            tx += tw + 2;
+            ty += rowH;
         }
         if (overDelete(mx, my)) {
             Network.CHANNEL.sendToServer(new Network.DeletePacket(s.furniture));
@@ -503,6 +568,11 @@ public class BuildScreen extends Screen {
             }
         }
         return false;
+    }
+
+    /** Sidebar row height, squeezed on small screens. */
+    private int rowH() {
+        return Math.max(16, Math.min(22, (H - HEADER - 20) / (Mode.values().length + 1)));
     }
 
     private void setTab(Tab t) {

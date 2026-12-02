@@ -65,6 +65,10 @@ public class EditScreen extends Screen {
         if (wood) add(Action.REWOOD, s.furnWood.icon());
         if (colored) add(Action.RECOLOR, s.fabric.icon());
         if (!Modify.structural(state)) {
+            rows.add(new Row("Move", "Pick it up and put it somewhere else (R turns it)", new ItemStack(Items.LEAD), () -> {
+                ClientBuild.startMove(pos);
+                onClose();
+            }));
             add(Action.ROTATE, new ItemStack(Items.COMPASS));
             add(Action.REMOVE_OBJECT, new ItemStack(Items.BARRIER));
         }

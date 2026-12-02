@@ -53,6 +53,27 @@ public final class ClientBuild {
     private static String ghostKey = "";
     private static String ghostError;
     static String status = "";
+
+    /** A piece of furniture being moved (Edit tool -> Move): blocks relative to where it was picked up. */
+    record Moving(BlockPos src, Map<BlockPos, BlockState> rel, int minY) {}
+    static Moving moving;
+    static int moveTurns;
+
+    /** Pick up the furniture at {@code src} so it follows the cursor until you click. */
+    public static void startMove(BlockPos src) {
+        Minecraft mc = Minecraft.getInstance();
+        Map<BlockPos, BlockState> rel = new LinkedHashMap<>();
+        int minY = 0;
+        for (BlockPos p : Modify.object(mc.level, src)) {
+            BlockPos r = p.subtract(src);
+            rel.put(r, mc.level.getBlockState(p));
+            minY = Math.min(minY, r.getY());
+        }
+        if (rel.isEmpty()) return;
+        moving = new Moving(src, rel, minY);
+        moveTurns = 0;
+        SETTINGS.mode = Mode.EDIT;
+    }
     static boolean statusBad;
 
     public static boolean holdingWand(LocalPlayer p) {
@@ -81,19 +102,19 @@ public final class ClientBuild {
 
         while (ClientModEvents.CATALOG.consumeClick()) if (holding) mc.setScreen(new BuildScreen());
         while (ClientModEvents.MODE.consumeClick()) if (holding) cycleMode(p, 1);
-        while (ClientModEvents.ROTATE.consumeClick()) {
-            if (!holding) continue;
-            SETTINGS.rotation = (SETTINGS.rotation + 1) % 4;
-            p.displayClientMessage(Component.literal("Rotated " + SETTINGS.rotation * 90 + "°").withStyle(ChatFormatting.AQUA), true);
-        }
+        while (ClientModEvents.ROTATE.consumeClick()) if (holding) rotate();
+        while (ClientModEvents.BUILD_VIEW.consumeClick()) if (holding) BuildView.toggle();
         while (ClientModEvents.MIRROR.consumeClick()) {
             if (!holding) continue;
             SETTINGS.mirror = !SETTINGS.mirror;
             p.displayClientMessage(Component.literal("Mirror " + (SETTINGS.mirror ? "on" : "off")).withStyle(ChatFormatting.AQUA), true);
         }
         while (ClientModEvents.UNDO.consumeClick()) if (holding) Network.CHANNEL.sendToServer(new Network.UndoPacket());
+        while (ClientModEvents.REDO.consumeClick()) if (holding) Network.CHANNEL.sendToServer(new Network.RedoPacket());
 
-        boolean useDown = mc.options.keyUse.isDown() && mc.screen == null;
+        boolean useDown = BuildView.active()
+                ? BuildView.leftDown && mc.screen instanceof BuildViewScreen
+                : mc.options.keyUse.isDown() && mc.screen == null;
         if (!holding) {
             dragStart = null;
             ghost = Map.of();
@@ -102,6 +123,7 @@ public final class ClientBuild {
         }
 
         Mode mode = SETTINGS.mode;
+        if (mode != Mode.EDIT) moving = null;
         BlockHitResult hit = pick(p);
         boolean pressed = useDown && !prevUseDown;
 
@@ -142,6 +164,32 @@ public final class ClientBuild {
                     PREVIEW.add(new Preview(Box.of(a, a), 1f, 1f, 1f, false));
                 }
             }
+        } else if (mode == Mode.EDIT && moving != null) {
+            dragStart = null;
+            ghost = Map.of();
+            if (hit != null) {
+                BlockPos dest = hit.getBlockPos().relative(hit.getDirection()).above(-moving.minY());
+                Map<BlockPos, BlockState> g = new HashMap<>();
+                boolean blocked = false;
+                for (Map.Entry<BlockPos, BlockState> e : moving.rel().entrySet()) {
+                    BlockPos to = dest.offset(Modify.moved(e.getKey(), moveTurns));
+                    g.put(to, Modify.turned(e.getValue(), moveTurns));
+                    boolean ownCell = moving.rel().containsKey(to.subtract(moving.src()));
+                    if (!ownCell && !mc.level.getBlockState(to).canBeReplaced()) blocked = true;
+                }
+                ghost = g;
+                if (blocked) for (BlockPos c : g.keySet()) PREVIEW.add(new Preview(Box.of(c, c), 1f, 0.3f, 0.3f, true));
+                status = blocked ? "Not enough room here" : "Click to put it down \u00b7 R turns \u00b7 Shift+click cancels";
+                statusBad = blocked;
+                if (pressed) {
+                    if (p.isShiftKeyDown()) {
+                        moving = null;
+                    } else if (!blocked) {
+                        Network.CHANNEL.sendToServer(new Network.MovePacket(moving.src(), dest, moveTurns));
+                        moving = null;
+                    }
+                }
+            }
         } else if (mode == Mode.EDIT) {
             dragStart = null;
             ghost = Map.of();
@@ -174,7 +222,19 @@ public final class ClientBuild {
         prevUseDown = useDown;
     }
 
+    /** R: turn the piece being moved, or whatever you're placing. */
+    public static void rotate() {
+        if (moving != null) {
+            moveTurns = (moveTurns + 1) % 4;
+            return;
+        }
+        SETTINGS.rotation = (SETTINGS.rotation + 1) % 4;
+        LocalPlayer p = Minecraft.getInstance().player;
+        if (p != null) p.displayClientMessage(Component.literal("Rotated " + SETTINGS.rotation * 90 + "\u00b0").withStyle(ChatFormatting.AQUA), true);
+    }
+
     private static void cycleMode(LocalPlayer p, int dir) {
+        moving = null;
         SETTINGS.mode = Palette.get(Mode.values(), SETTINGS.mode.ordinal() + dir);
         dragStart = null;
         p.displayClientMessage(Component.literal("Tool: " + SETTINGS.mode.label()).withStyle(ChatFormatting.AQUA), true);
@@ -194,6 +254,8 @@ public final class ClientBuild {
             case ROOF -> SETTINGS.roofStyle.label() + " " + SETTINGS.roof.label() + " roof";
             case WINDOW -> SETTINGS.window.label() + " " + SETTINGS.glass.label() + " window";
             case DOOR -> SETTINGS.wood.label() + " " + SETTINGS.door.label();
+            case STAIRS -> SETTINGS.stairMat.label() + " stairs  (R to turn)";
+            case HOUSE -> SETTINGS.kit.label() + (SETTINGS.furnished ? ", furnished" : "") + "  (R to turn)";
             case FURNITURE -> {
                 Furniture f = FurnitureCatalog.byId(SETTINGS.furniture);
                 yield (f == null ? "?" : f.name) + "  (R rotate, M mirror)";
@@ -218,7 +280,7 @@ public final class ClientBuild {
             }
             case WINDOW -> {
                 if (side.getAxis().isHorizontal())
-                    PREVIEW.add(new Preview(Plans.windowBox(pos, side, SETTINGS.window.w, SETTINGS.window.h, SETTINGS.windowRaise), 0.4f, 0.8f, 1f, true));
+                    PREVIEW.add(new Preview(Plans.windowBox(mc.level, pos, side, SETTINGS), 0.4f, 0.8f, 1f, true));
             }
             case DOOR -> {
                 if (side.getAxis().isHorizontal()) PREVIEW.add(new Preview(Plans.doorBox(mc.level, pos, side, SETTINGS.door), 0.6f, 1f, 0.4f, true));
@@ -236,7 +298,7 @@ public final class ClientBuild {
 
     /** Re-plan the ghost if anything relevant changed. */
     private static void updateGhost(Minecraft mc, Mode mode, BlockPos a, BlockPos b, Direction side, int sub) {
-        Direction facing = mode == Mode.FURNITURE ? furnitureFacing(mc.player) : Direction.NORTH;
+        Direction facing = turns(mode) ? furnitureFacing(mc.player) : Direction.NORTH;
         String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : "";
         String key = mode + "|" + a + "|" + b + "|" + side + "|" + facing + "|" + sub + "|" + extra + "|"
                 + Arrays.toString(SETTINGS.toArray()) + "|" + mc.level.getGameTime() / 10;
@@ -266,9 +328,14 @@ public final class ClientBuild {
         ghost = g;
     }
 
+    /** Tools whose result faces a direction you can turn with R. */
+    static boolean turns(Mode mode) {
+        return mode == Mode.FURNITURE || mode == Mode.STAIRS || mode == Mode.HOUSE;
+    }
+
     /** Furniture faces away from you, turned by the R key. */
     public static Direction furnitureFacing(LocalPlayer p) {
-        Direction d = p.getDirection();
+        Direction d = BuildView.active() ? Direction.fromYRot(BuildView.yaw) : p.getDirection();
         for (int i = 0; i < SETTINGS.rotation; i++) d = d.getClockWise();
         return d;
     }
@@ -281,7 +348,7 @@ public final class ClientBuild {
     }
 
     private static void send(Mode mode, BlockPos a, BlockPos b, Direction side, int sub) {
-        Direction facing = mode == Mode.FURNITURE ? furnitureFacing(Minecraft.getInstance().player) : Direction.NORTH;
+        Direction facing = turns(mode) ? furnitureFacing(Minecraft.getInstance().player) : Direction.NORTH;
         String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : "";
         Network.CHANNEL.sendToServer(new Network.BuildPacket(mode.ordinal(), a, b, side, facing, sub, extra, SETTINGS.toArray()));
         if (mode == Mode.FURNITURE && SETTINGS.randomColor) {
@@ -292,6 +359,7 @@ public final class ClientBuild {
     }
 
     static BlockHitResult pick(LocalPlayer p) {
+        if (BuildView.active()) return BuildView.pick();
         HitResult hr = p.pick(REACH, 1f, false);
         if (hr instanceof BlockHitResult bhr && hr.getType() == HitResult.Type.BLOCK) return bhr;
         return null;
@@ -314,7 +382,8 @@ public final class ClientBuild {
             return new BlockPos(clampTo(h.getX(), start.getX(), m), clampTo(h.getY(), start.getY(), m), clampTo(h.getZ(), start.getZ(), m));
         }
         double planeY = mode == Mode.FLOOR || mode == Mode.SAVE ? start.getY() + 1 : start.getY();
-        Vec3 eye = p.getEyePosition(1f), look = p.getViewVector(1f);
+        Vec3 eye = BuildView.active() ? BuildView.cameraPos() : p.getEyePosition(1f);
+        Vec3 look = BuildView.active() ? BuildView.cursorDir() : p.getViewVector(1f);
         BlockPos end = null;
         if (Math.abs(look.y) > 1e-4) {
             double t = (planeY - eye.y) / look.y;

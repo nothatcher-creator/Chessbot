@@ -18,6 +18,8 @@ public final class ClientModEvents {
     public static final KeyMapping MODE = new KeyMapping("key.simbuild.mode", InputConstants.KEY_V, CATEGORY);
     public static final KeyMapping UNDO = new KeyMapping("key.simbuild.undo", InputConstants.KEY_Z, CATEGORY);
     public static final KeyMapping ROTATE = new KeyMapping("key.simbuild.rotate", InputConstants.KEY_R, CATEGORY);
+    public static final KeyMapping REDO = new KeyMapping("key.simbuild.redo", InputConstants.KEY_Y, CATEGORY);
+    public static final KeyMapping BUILD_VIEW = new KeyMapping("key.simbuild.view", InputConstants.KEY_G, CATEGORY);
     public static final KeyMapping MIRROR = new KeyMapping("key.simbuild.mirror", InputConstants.KEY_M, CATEGORY);
 
     @SubscribeEvent
@@ -27,6 +29,8 @@ public final class ClientModEvents {
         event.register(UNDO);
         event.register(ROTATE);
         event.register(MIRROR);
+        event.register(REDO);
+        event.register(BUILD_VIEW);
     }
 
     @SubscribeEvent

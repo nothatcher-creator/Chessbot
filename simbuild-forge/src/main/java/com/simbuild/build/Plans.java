@@ -71,6 +71,17 @@ public final class Plans {
         return Box.of(a, b);
     }
 
+    /**
+     * Window box for the current settings: with snapping on, the window sits one block above the
+     * bottom of the wall (a normal sill height) no matter where on the wall you click.
+     */
+    public static Box windowBox(BlockGetter level, BlockPos wall, Direction side, BuildSettings s) {
+        if (!s.windowSnap) return windowBox(wall, side, s.window.w, s.window.h, s.windowRaise);
+        BlockPos base = doorBase(level, wall);
+        int centre = base.getY() + 1 + (s.window.h - 1) / 2 + s.windowRaise;
+        return windowBox(wall.atY(centre), side, s.window.w, s.window.h, 0);
+    }
+
     /** Doors snap down to the bottom of the wall they're clicked on. */
     public static BlockPos doorBase(BlockGetter level, BlockPos wall) {
         BlockState s = level.getBlockState(wall);

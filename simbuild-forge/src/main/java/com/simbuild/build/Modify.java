@@ -208,6 +208,50 @@ public final class Modify {
         return best == null ? null : s.fabric.dye.getName() + "_" + id.substring(best.length());
     }
 
+    /** Where each block of an object ends up when moved: offsets turned {@code turns} quarter-turns clockwise. */
+    public static BlockPos moved(BlockPos rel, int turns) {
+        int dx = rel.getX(), dz = rel.getZ();
+        for (int i = 0; i < turns; i++) {
+            int t = dx;
+            dx = -dz;
+            dz = t;
+        }
+        return new BlockPos(dx, rel.getY(), dz);
+    }
+
+    public static BlockState turned(BlockState st, int turns) {
+        for (int i = 0; i < turns; i++) st = st.rotate(Rotation.CLOCKWISE_90);
+        return st;
+    }
+
+    /** Sims-style move: pick the object at {@code src} up and put it down at {@code dest} (where {@code src} lands), turned. */
+    public static void move(ServerPlayer player, BlockPos src, BlockPos dest, int turns) {
+        if (!Builder.checkPlayer(player, src, dest)) return;
+        ServerLevel level = player.serverLevel();
+        BlockState clicked = level.getBlockState(src);
+        Edit e = new Edit(level);
+        String err = null;
+        if (clicked.isAir() || structural(clicked)) err = "Only furniture can be moved.";
+        Set<BlockPos> obj = err == null ? object(level, src) : Set.of();
+        Map<BlockPos, BlockState> to = new LinkedHashMap<>();
+        Map<BlockPos, CompoundTag> nbt = new HashMap<>();
+        for (BlockPos p : obj) {
+            BlockPos np = dest.offset(moved(p.subtract(src), turns));
+            if (!obj.contains(np) && !level.getBlockState(np).canBeReplaced()) {
+                err = "Not enough room there.";
+                break;
+            }
+            to.put(np, turned(level.getBlockState(p), turns));
+            BlockEntity be = level.getBlockEntity(p);
+            if (be != null) nbt.put(np, be.saveWithoutMetadata());
+        }
+        if (err == null) {
+            for (BlockPos p : obj) if (!to.containsKey(p)) e.set(p, Blocks.AIR.defaultBlockState());
+            to.forEach((p, st) -> e.setExact(p, st, nbt.get(p)));
+        }
+        Builder.commit(player, e, err, "Moved", clicked, dest);
+    }
+
     /** Turn an object 90 degrees clockwise about the clicked block. */
     private static String rotate(Edit e, BlockPos pos) {
         if (structural(e.world().getBlockState(pos))) return "Only furniture can be rotated.";

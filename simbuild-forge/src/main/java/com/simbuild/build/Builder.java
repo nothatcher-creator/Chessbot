@@ -34,6 +34,7 @@ public final class Builder {
     private static final Logger LOG = LoggerFactory.getLogger("SimBuild");
     private static final int MAX_UNDO = 30;
     private static final Map<UUID, Deque<Edit>> UNDO = new HashMap<>();
+    private static final Map<UUID, Deque<Edit>> REDO = new HashMap<>();
 
     public static void handle(ServerPlayer player, Request req) {
         if (!checkPlayer(player, req.a(), req.b())) return;
@@ -84,6 +85,7 @@ public final class Builder {
         Deque<Edit> stack = UNDO.computeIfAbsent(player.getUUID(), k -> new ArrayDeque<>());
         stack.push(edit);
         while (stack.size() > MAX_UNDO) stack.removeLast();
+        REDO.remove(player.getUUID());
 
         player.serverLevel().playSound(null, at, sound.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 1f, 1f);
         // a little sparkle over what changed
@@ -119,6 +121,9 @@ public final class Builder {
             case ROOF -> roof(edit, a, s);
             case WINDOW -> window(edit, a, req.side(), s);
             case DOOR -> door(edit, a, req.side(), s);
+            case STAIRS -> stairs(edit, req);
+            case FENCE -> fence(edit, a, b, s);
+            case HOUSE -> House.build(edit, req);
             default -> null;
         };
     }
@@ -161,14 +166,29 @@ public final class Builder {
         return facing.getAxis().isHorizontal() ? facing : Direction.NORTH;
     }
 
+    /**
+     * Sims-style: furniture placed next to a wall turns its back to it (unless you've rotated it yourself).
+     * Prefers the way you're facing, then the other directions.
+     */
+    public static Direction autoFace(BlockGetter world, Furniture f, BlockPos origin, Direction preferred, BuildSettings s) {
+        if (!s.autoFace || s.rotation != 0 || f.mount != Furniture.Mount.FLOOR) return preferred;
+        Direction[] order = {preferred, preferred.getClockWise(), preferred.getCounterClockWise(), preferred.getOpposite()};
+        for (Direction d : order) {
+            // the far edge of the piece has to touch the wall
+            BlockPos back = Furniture.local(origin, d, 0, 0, f.depth());
+            if (Plans.solid(world.getBlockState(back)) && Plans.solid(world.getBlockState(back.above()))) return d;
+        }
+        return preferred;
+    }
+
     private static String furniture(ServerPlayer player, Edit e, Request req) {
         Furniture f = findFurniture(req.extra(), player);
         if (f == null) return "Unknown item - pick one in the catalog.";
         String problem = furnitureProblem(f, req.side());
         if (problem != null) return problem;
-        Direction facing = furnitureFacing(f, req);
         boolean mirror = req.settings().mirror;
         BlockPos origin = furnitureOrigin(e.world(), f, req.a(), req.side());
+        Direction facing = autoFace(e.world(), f, origin, furnitureFacing(f, req), req.settings());
         if (blocked(e.world(), f.cells(origin, facing, mirror))) return "Not enough room for the " + f.name + ".";
         if (f instanceof BlueprintFurniture bp) return bp.place(e, origin, facing, mirror);
         if (f.detailed()) {
@@ -195,11 +215,29 @@ public final class Builder {
             return;
         }
         e.undo();
-        player.displayClientMessage(Component.literal("Undone (" + stack.size() + " left)").withStyle(ChatFormatting.YELLOW), true);
+        REDO.computeIfAbsent(player.getUUID(), k -> new ArrayDeque<>()).push(e);
+        player.displayClientMessage(Component.literal("Undone (" + stack.size() + " left) - Y to redo").withStyle(ChatFormatting.YELLOW), true);
+    }
+
+    public static void redo(ServerPlayer player) {
+        Deque<Edit> redo = REDO.get(player.getUUID());
+        if (redo == null || redo.isEmpty()) {
+            fail(player, "Nothing to redo.");
+            return;
+        }
+        Edit e = redo.pop();
+        if (e.level() != player.serverLevel()) {
+            fail(player, "That was in another dimension.");
+            return;
+        }
+        e.apply();
+        UNDO.computeIfAbsent(player.getUUID(), k -> new ArrayDeque<>()).push(e);
+        player.displayClientMessage(Component.literal("Redone").withStyle(ChatFormatting.YELLOW), true);
     }
 
     public static void forget(UUID id) {
         UNDO.remove(id);
+        REDO.remove(id);
     }
 
     public static void fail(ServerPlayer p, String msg) {
@@ -241,7 +279,7 @@ public final class Builder {
         return s.wall.block.defaultBlockState();
     }
 
-    private static String room(Edit e, BlockPos a, BlockPos b, BuildSettings s) {
+    static String room(Edit e, BlockPos a, BlockPos b, BuildSettings s) {
         int height = Plans.roomHeight(e.world(), a, s);
         boolean inside = Plans.insideHeight(e.world(), a) > 0;
         Box box = Plans.dragBox(Mode.ROOM, a, b, height);
@@ -273,7 +311,7 @@ public final class Builder {
         return null;
     }
 
-    private static String wall(Edit e, BlockPos a, BlockPos b, BuildSettings s) {
+    static String wall(Edit e, BlockPos a, BlockPos b, BuildSettings s) {
         boolean inside = Plans.insideHeight(e.world(), a) > 0;
         Box box = Plans.dragBox(Mode.WALL, a, b, Plans.roomHeight(e.world(), a, s));
         boolean alongX = box.sx() >= box.sz();
@@ -322,9 +360,10 @@ public final class Builder {
     public static void roofOn(Edit e, Footprint fp, BuildSettings s) {
         int o = s.overhang;
         int peakY = switch (s.roofStyle) {
-            case GABLE -> gable(e, fp, s.roof, false, o);
-            case SHED -> gable(e, fp, s.roof, true, o);
-            case HIP -> hip(e, fp, s.roof, o);
+            case GABLE, STEEP, BARN -> gable(e, fp, s.roof, false, o, s.roofStyle);
+            case SHED -> gable(e, fp, s.roof, true, o, RoofStyle.GABLE);
+            case HIP -> hip(e, fp, s.roof, o, false);
+            case MANSARD -> hip(e, fp, s.roof, o, true);
             case FLAT -> flat(e, fp, s.roof, o);
         };
         if (s.chimney) chimney(e, fp, peakY);
@@ -335,7 +374,7 @@ public final class Builder {
      * The roof overhangs the walls by {@code o} blocks and the triangular gable ends are filled
      * with whatever the wall is made of, so it always closes up neatly. Returns the peak height.
      */
-    private static int gable(Edit e, Footprint fp, RoofMat m, boolean shed, int o) {
+    private static int gable(Edit e, Footprint fp, RoofMat m, boolean shed, int o, RoofStyle style) {
         boolean ridgeAlongX = (fp.maxX() - fp.minX()) >= (fp.maxZ() - fp.minZ());
         int u0 = (ridgeAlongX ? fp.minX() : fp.minZ()) - o, u1 = (ridgeAlongX ? fp.maxX() : fp.maxZ()) + o;
         int v0 = (ridgeAlongX ? fp.minZ() : fp.minX()) - o, v1 = (ridgeAlongX ? fp.maxZ() : fp.maxX()) + o;
@@ -348,12 +387,18 @@ public final class Builder {
         int peak = base;
 
         for (int v = v0; v <= v1; v++) {
-            int rise = shed ? v - v0 : Math.min(v - v0, v1 - v);
+            int row = shed ? v - v0 : Math.min(v - v0, v1 - v);
+            int rise = style.rise(row);
+            boolean steepStep = row > 0 && rise - style.rise(row - 1) >= 2;
             boolean isPeak = !shed && (v - v0) == (v1 - v);
             int y = base + rise;
             peak = Math.max(peak, y);
             BlockState st = isPeak ? slab(m.slab, SlabType.BOTTOM) : stair(m, shed || v - v0 < v1 - v ? up : down);
-            for (int u = u0; u <= u1; u++) e.set(uv(ridgeAlongX, u, y, v), st);
+            for (int u = u0; u <= u1; u++) {
+                e.set(uv(ridgeAlongX, u, y, v), st);
+                // steep rows climb two blocks, so put a solid block under the stair
+                if (steepStep) e.set(uv(ridgeAlongX, u, y - 1, v), m.full.defaultBlockState());
+            }
 
             // gable ends: fill the triangle on the two end walls
             if (v >= wv0 && v <= wv1) {
@@ -390,25 +435,43 @@ public final class Builder {
         return alongX ? new BlockPos(u, y, v) : new BlockPos(v, y, u);
     }
 
-    private static int hip(Edit e, Footprint fp, RoofMat m, int o) {
+    /** Hip roof (or a mansard: two steep rings, then a flat top). */
+    private static int hip(Edit e, Footprint fp, RoofMat m, int o, boolean mansard) {
         int x0 = fp.minX() - o, x1 = fp.maxX() + o, z0 = fp.minZ() - o, z1 = fp.maxZ() + o;
-        int y = fp.topY() - (o - 1);
-        for (; x0 <= x1 && z0 <= z1; y++, x0++, x1--, z0++, z1--) {
+        int base = fp.topY() - (o - 1);
+        RoofStyle style = mansard ? RoofStyle.MANSARD : RoofStyle.HIP;
+        for (int k = 0; x0 <= x1 && z0 <= z1; k++, x0++, x1--, z0++, z1--) {
+            int y = base + style.rise(k);
+            boolean steep = k > 0 && style.rise(k) - style.rise(k - 1) >= 2;
+            if (mansard && k == 2) {
+                // flat top, level with the tops of the last ring of stairs
+                for (int x = x0; x <= x1; x++)
+                    for (int z = z0; z <= z1; z++) e.set(new BlockPos(x, base + style.rise(1), z), m.full.defaultBlockState());
+                return base + style.rise(1);
+            }
             if (x0 == x1 || z0 == z1) {
                 for (int x = x0; x <= x1; x++)
-                    for (int z = z0; z <= z1; z++) e.set(new BlockPos(x, y, z), slab(m.slab, SlabType.BOTTOM));
+                    for (int z = z0; z <= z1; z++) {
+                        e.set(new BlockPos(x, y, z), slab(m.slab, SlabType.BOTTOM));
+                        if (steep) e.set(new BlockPos(x, y - 1, z), m.full.defaultBlockState());
+                    }
                 return y;
             }
             for (int x = x0; x <= x1; x++) {
-                e.set(new BlockPos(x, y, z0), stair(m, Direction.SOUTH));
-                e.set(new BlockPos(x, y, z1), stair(m, Direction.NORTH));
+                ring(e, new BlockPos(x, y, z0), stair(m, Direction.SOUTH), steep, m);
+                ring(e, new BlockPos(x, y, z1), stair(m, Direction.NORTH), steep, m);
             }
             for (int z = z0 + 1; z < z1; z++) {
-                e.set(new BlockPos(x0, y, z), stair(m, Direction.EAST));
-                e.set(new BlockPos(x1, y, z), stair(m, Direction.WEST));
+                ring(e, new BlockPos(x0, y, z), stair(m, Direction.EAST), steep, m);
+                ring(e, new BlockPos(x1, y, z), stair(m, Direction.WEST), steep, m);
             }
         }
-        return y - 1;
+        return base;
+    }
+
+    private static void ring(Edit e, BlockPos p, BlockState st, boolean steep, RoofMat m) {
+        e.set(p, st);
+        if (steep) e.set(p.below(), m.full.defaultBlockState());
     }
 
     private static int flat(Edit e, Footprint fp, RoofMat m, int o) {
@@ -438,9 +501,9 @@ public final class Builder {
     private static final Block[] POTS = {Blocks.POTTED_RED_TULIP, Blocks.POTTED_POPPY, Blocks.POTTED_BLUE_ORCHID, Blocks.POTTED_ALLIUM,
             Blocks.POTTED_AZURE_BLUET, Blocks.POTTED_OXEYE_DAISY, Blocks.POTTED_CORNFLOWER, Blocks.POTTED_LILY_OF_THE_VALLEY, Blocks.POTTED_PINK_TULIP};
 
-    private static String window(Edit e, BlockPos wall, Direction side, BuildSettings s) {
+    static String window(Edit e, BlockPos wall, Direction side, BuildSettings s) {
         if (!side.getAxis().isHorizontal()) return "Click the side of a wall to place a window.";
-        Box box = Plans.windowBox(wall, side, s.window.w, s.window.h, s.windowRaise);
+        Box box = Plans.windowBox(e.world(), wall, side, s);
         BlockState glass = s.glass.block.defaultBlockState();
         int placed = 0;
         for (int x = box.x0(); x <= box.x1(); x++)
@@ -481,7 +544,7 @@ public final class Builder {
         return null;
     }
 
-    private static String door(Edit e, BlockPos wall, Direction side, BuildSettings s) {
+    static String door(Edit e, BlockPos wall, Direction side, BuildSettings s) {
         if (!side.getAxis().isHorizontal()) return "Click the side of a wall to place a door.";
         if (!Plans.solid(e.peek(wall))) return "Doors go into walls.";
         BlockPos base = Plans.doorBase(e.world(), wall);
@@ -493,9 +556,17 @@ public final class Builder {
             for (int k = 0; k < style.width(); k++)
                 for (int y = 0; y < style.height(); y++)
                     e.set(base.relative(grow, k).above(y), Blocks.AIR.defaultBlockState());
+        } else if (style == DoorStyle.GATE) {
+            e.set(base, s.fence.gate.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, facing));
+            if (Plans.solid(e.peek(base.above()))) e.set(base.above(), Blocks.AIR.defaultBlockState());
         } else {
+            boolean dbl = style == DoorStyle.DOUBLE || style == DoorStyle.DOUBLE_TRANSOM;
             placeDoor(e, base, facing, s.wood.door, DoorHingeSide.LEFT);
-            if (style == DoorStyle.DOUBLE) placeDoor(e, base.relative(grow), facing, s.wood.door, DoorHingeSide.RIGHT);
+            if (dbl) placeDoor(e, base.relative(grow), facing, s.wood.door, DoorHingeSide.RIGHT);
+            if (style == DoorStyle.TRANSOM || style == DoorStyle.DOUBLE_TRANSOM) {
+                // a window above the door
+                for (int k = 0; k < style.width(); k++) e.set(base.relative(grow, k).above(2), s.glass.block.defaultBlockState());
+            }
         }
         doorExtras(e, base, side, grow, style, s);
         return null;
@@ -532,7 +603,116 @@ public final class Builder {
         if (!Plans.solid(e.peek(base.below()))) e.set(base.below(), Blocks.STONE_BRICKS.defaultBlockState());
     }
 
+    // ---------------------------------------------------------------- stairs & fences
+
+    private static String stairs(Edit e, Request req) {
+        if (req.side() != Direction.UP) return "Click the floor where the stairs should start.";
+        BuildSettings s = req.settings();
+        BlockPos start = req.a().above();
+        Direction d = req.facing().getAxis().isHorizontal() ? req.facing() : Direction.NORTH;
+        // climb to the storey above: find the ceiling over the bottom step
+        int steps = s.height;
+        for (int i = 1; i <= 14; i++) {
+            if (Plans.solid(e.world().getBlockState(start.above(i)))) {
+                steps = i + 1;
+                break;
+            }
+        }
+        stairRun(e, start, d, steps, s.stairWidth, s.stairMat, s.stairBase);
+        return null;
+    }
+
+    /**
+     * A straight staircase going up {@code steps} blocks in direction {@code d}, {@code width} wide,
+     * cutting a hole in any ceiling so you can walk up.
+     */
+    public static void stairRun(Edit e, BlockPos start, Direction d, int steps, int width, RoofMat mat, boolean solidBase) {
+        Direction right = d.getClockWise();
+        BlockState step = mat.stairs.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, d)
+                .setValue(BlockStateProperties.HALF, Half.BOTTOM);
+        for (int i = 0; i < steps; i++) {
+            for (int w = 0; w < width; w++) {
+                BlockPos p = start.relative(d, i).relative(right, w).above(i);
+                e.set(p, step);
+                if (solidBase) for (int y = start.getY(); y < p.getY(); y++) e.set(p.atY(y), mat.full.defaultBlockState());
+                for (int h = 1; h <= 3; h++) {
+                    BlockPos head = p.above(h);
+                    if (!e.peek(head).isAir() && !e.peek(head).is(mat.stairs)) e.set(head, Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
+    }
+
+    private static String fence(Edit e, BlockPos a, BlockPos b, BuildSettings s) {
+        b = Plans.fixDragEnd(Mode.FENCE, a, b);
+        Box box = Box.of(a, b);
+        boolean ring = box.sx() > 1 && box.sz() > 1;
+        boolean alongX = box.sx() >= box.sz();
+        BlockState post = s.fence.state();
+        List<BlockPos> run = new ArrayList<>();
+        for (int x = box.x0(); x <= box.x1(); x++)
+            for (int z = box.z0(); z <= box.z1(); z++)
+                if (!ring || x == box.x0() || x == box.x1() || z == box.z0() || z == box.z1()) run.add(new BlockPos(x, a.getY(), z));
+        // gate in the middle of the side you started on
+        BlockPos gate = null;
+        Direction gateFacing = Direction.NORTH;
+        if (s.fenceGate && run.size() >= 3) {
+            boolean xSide = ring ? true : alongX;
+            gate = xSide ? new BlockPos((box.x0() + box.x1()) / 2, a.getY(), ring ? a.getZ() : box.z0())
+                    : new BlockPos(box.x0(), a.getY(), (box.z0() + box.z1()) / 2);
+            gateFacing = xSide ? Direction.NORTH : Direction.EAST;
+        }
+        int i = 0;
+        for (BlockPos p : run) {
+            boolean isGate = p.equals(gate);
+            for (int y = 0; y < s.fenceHeight; y++) {
+                BlockPos q = p.above(y);
+                if (!e.peek(q).canBeReplaced()) continue;
+                if (isGate) {
+                    if (y == 0) e.set(q, s.fence.gate.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, gateFacing));
+                } else {
+                    e.set(q, post);
+                }
+            }
+            boolean corner = (p.getX() == box.x0() || p.getX() == box.x1()) && (p.getZ() == box.z0() || p.getZ() == box.z1());
+            if (s.fenceLamps && !isGate && (corner || i % 4 == 0)) {
+                BlockPos top = p.above(s.fenceHeight);
+                if (e.peek(top).canBeReplaced()) e.set(top, Blocks.LANTERN.defaultBlockState());
+            }
+            i++;
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------- catalog preview
+
+    /** Catalog preview for a tool: a house kit, a staircase, a fenced yard, or the sample house. */
+    public static PreviewWorld samplePreview(BuildSettings src, Mode mode) {
+        BuildSettings s = src.copy();
+        s.detailed = false;
+        s.autoHeight = false;
+        PreviewWorld w = new PreviewWorld();
+        Edit e = new Edit(w);
+        e.weathering = s.weathering;
+        switch (mode) {
+            case HOUSE -> {
+                House.build(e, new Request(Mode.HOUSE, new BlockPos(0, -1, 0), new BlockPos(0, -1, 0), Direction.UP, Direction.NORTH, 0, "", s));
+                w.apply(e);
+            }
+            case STAIRS -> {
+                stairRun(e, BlockPos.ZERO, Direction.NORTH, 5, s.stairWidth, s.stairMat, s.stairBase);
+                w.apply(e);
+            }
+            case FENCE -> {
+                fence(e, new BlockPos(0, 0, 0), new BlockPos(6, 0, 4), s);
+                w.apply(e);
+            }
+            default -> {
+                return sampleHouse(src);
+            }
+        }
+        return w;
+    }
 
     /** A small sample house built with these settings, for the catalog's 3D preview. */
     public static PreviewWorld sampleHouse(BuildSettings src) {

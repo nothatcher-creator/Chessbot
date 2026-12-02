@@ -34,7 +34,10 @@ public final class BuildHud {
                 sel = f == null ? ItemStack.EMPTY : f.icon(s);
                 selName = f == null ? "Nothing selected" : f.name + (s.mirror ? " (mirrored)" : "");
             }
-            case EDIT -> { sel = ItemStack.EMPTY; selName = "Right-click something you built"; }
+            case STAIRS -> { sel = new ItemStack(s.stairMat.stairs); selName = s.stairMat.label() + " stairs, " + s.stairWidth + " wide"; }
+            case FENCE -> { sel = new ItemStack(s.fence.block); selName = s.fence.label() + (s.fenceGate ? " with gate" : ""); }
+            case HOUSE -> { sel = new ItemStack(s.wall.block); selName = s.kit.label() + " (" + s.kit.info + ")"; }
+            case EDIT -> { sel = ItemStack.EMPTY; selName = ClientBuild.moving != null ? "Moving - click to drop, R turns" : "Right-click something you built"; }
             case SAVE -> { sel = ItemStack.EMPTY; selName = "Drag a box around a build"; }
             default -> { sel = ItemStack.EMPTY; selName = ""; }
         }

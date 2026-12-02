@@ -50,6 +50,22 @@ public class BuildSettings {
     public boolean mirror = false;
     /** Pick a new fabric colour after every placement, for variety. */
     public boolean randomColor = false;
+    /** Furniture turns its back to a wall it's placed against. */
+    public boolean autoFace = true;
+    /** Windows sit at a standard sill height above the floor instead of where you click. */
+    public boolean windowSnap = true;
+    // fences
+    public FenceMat fence = FenceMat.OAK;
+    public int fenceHeight = 1;
+    public boolean fenceLamps = false;
+    public boolean fenceGate = true;
+    // stairs
+    public RoofMat stairMat = RoofMat.OAK;
+    public int stairWidth = 1;
+    public boolean stairBase = true;
+    // house kits
+    public HouseKit kit = HouseKit.COTTAGE;
+    public boolean furnished = true;
     /** Selected furniture / saved build id (sent separately as a string). */
     public String furniture = "sofa";
 
@@ -68,13 +84,15 @@ public class BuildSettings {
                 autoHeight ? 1 : 0, detailed ? 1 : 0, furnWood.ordinal(), fabric.ordinal(), rotation,
                 twoTone ? 1 : 0, wall2.ordinal(), topBand ? 1 : 0, foundation.ordinal(), weathering,
                 floor2.ordinal(), floorPattern.ordinal(), ceiling ? 1 : 0, overhang, chimney ? 1 : 0,
-                windowRaise, doorExtra.ordinal(), mirror ? 1 : 0, randomColor ? 1 : 0};
+                windowRaise, doorExtra.ordinal(), mirror ? 1 : 0, randomColor ? 1 : 0,
+                autoFace ? 1 : 0, windowSnap ? 1 : 0, fence.ordinal(), fenceHeight, fenceLamps ? 1 : 0, fenceGate ? 1 : 0,
+                stairMat.ordinal(), stairWidth, stairBase ? 1 : 0, kit.ordinal(), furnished ? 1 : 0};
     }
 
     /** Untrusted input from the network: every index is wrapped/clamped into range. */
     public static BuildSettings fromArray(int[] a) {
         BuildSettings s = new BuildSettings();
-        if (a.length < 32) return s;
+        if (a.length < 43) return s;
         s.mode = Palette.get(Mode.values(), a[0]);
         s.wall = Palette.get(WallMat.values(), a[1]);
         s.trim = Palette.get(Trim.values(), a[2]);
@@ -107,6 +125,17 @@ public class BuildSettings {
         s.doorExtra = Palette.get(DoorExtra.values(), a[29]);
         s.mirror = a[30] != 0;
         s.randomColor = a[31] != 0;
+        s.autoFace = a[32] != 0;
+        s.windowSnap = a[33] != 0;
+        s.fence = Palette.get(FenceMat.values(), a[34]);
+        s.fenceHeight = clamp(a[35], 1, 3);
+        s.fenceLamps = a[36] != 0;
+        s.fenceGate = a[37] != 0;
+        s.stairMat = Palette.get(RoofMat.values(), a[38]);
+        s.stairWidth = clamp(a[39], 1, 3);
+        s.stairBase = a[40] != 0;
+        s.kit = Palette.get(HouseKit.values(), a[41]);
+        s.furnished = a[42] != 0;
         return s;
     }
 

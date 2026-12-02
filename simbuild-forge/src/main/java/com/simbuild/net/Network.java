@@ -24,7 +24,7 @@ import java.util.function.Supplier;
 public final class Network {
     private Network() {}
 
-    private static final String PROTOCOL = "3";
+    private static final String PROTOCOL = "4";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(SimBuild.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -39,6 +39,10 @@ public final class Network {
                 .encoder(DeletePacket::encode).decoder(DeletePacket::new).consumerMainThread(DeletePacket::handle).add();
         CHANNEL.messageBuilder(EditPacket.class, 4, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(EditPacket::encode).decoder(EditPacket::new).consumerMainThread(EditPacket::handle).add();
+        CHANNEL.messageBuilder(RedoPacket.class, 6, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(RedoPacket::encode).decoder(RedoPacket::new).consumerMainThread(RedoPacket::handle).add();
+        CHANNEL.messageBuilder(MovePacket.class, 7, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(MovePacket::encode).decoder(MovePacket::new).consumerMainThread(MovePacket::handle).add();
         CHANNEL.messageBuilder(BlueprintPacket.class, 5, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(BlueprintPacket::encode).decoder(BlueprintPacket::new).consumerMainThread(BlueprintPacket::handle).add();
     }
@@ -171,6 +175,40 @@ public final class Network {
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ctx.get().enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
                     () -> () -> com.simbuild.client.ClientPackets.blueprint(this)));
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: redo the last undone build. */
+    public record RedoPacket() {
+        public RedoPacket(FriendlyByteBuf buf) {
+            this();
+        }
+
+        public void encode(FriendlyByteBuf buf) {}
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null) Builder.redo(player);
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: move a piece of furniture. */
+    public record MovePacket(BlockPos src, BlockPos dest, int turns) {
+        public MovePacket(FriendlyByteBuf buf) {
+            this(buf.readBlockPos(), buf.readBlockPos(), buf.readVarInt());
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeBlockPos(src);
+            buf.writeBlockPos(dest);
+            buf.writeVarInt(turns);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null) Modify.move(player, src, dest, Math.floorMod(turns, 4));
             ctx.get().setPacketHandled(true);
         }
     }

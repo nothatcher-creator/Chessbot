@@ -4,8 +4,24 @@ Build in Minecraft the way you would in The Sims. Drag out rooms, click a wall t
 
 ## Install
 1. Install **Forge 1.20.1** (47.x).
-2. Put `simbuild-1.20.1-1.2.0.jar` in your `mods` folder.
+2. Put `simbuild-1.20.1-1.3.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** (the shimmering wand with a little house on top) from the *Tools & Utilities* tab.
+
+## Build Mode (the Sims camera)
+Press **G** while holding the wand. The camera lifts into an overhead view and you get a mouse cursor, just like Build/Buy mode in The Sims:
+
+| Control | What it does |
+|---|---|
+| **Left-click / drag** | Use the current tool where the cursor points |
+| **WASD** or arrow keys | Move the camera around |
+| **Q / E** | Turn the camera |
+| **Mouse wheel** | Zoom (Ctrl + wheel tilts) |
+| **Right-drag** | Look around |
+| **PgUp / PgDn** | Go up or down a level |
+| **G** or **Esc** | Back to normal view |
+
+A bar along the bottom has every tool, a quick strip of materials or furniture for the current tool (furniture has room arrows), plus Undo, Redo and the full Catalog.
+Your character stays where you left them.
 
 ## Controls (while holding the wand)
 | Key | What it does |
@@ -14,7 +30,8 @@ Build in Minecraft the way you would in The Sims. Drag out rooms, click a wall t
 | **Right-click** | Roof / Window / Door / Furnish / Edit |
 | **B** | Open the Build Catalog |
 | **Shift + mouse wheel** | Switch tools (or **V**) |
-| **Z** | Undo (up to 30 steps) |
+| **Z** / **Y** | Undo (up to 30 steps) / Redo |
+| **G** | Build Mode camera |
 | **R** / **M** | Rotate / mirror furniture |
 | **Shift** while releasing | Cancel a drag |
 
@@ -31,6 +48,9 @@ All keys can be rebound in Options → Controls → SimBuild.
 - **Floor**: drag across the ground to re-floor it with your pattern.
 - **Roof**: click any wall. The roof finds the building's outline and height and fits itself to it.
 - **Window** / **Door**: click the side of a wall.
+- **Stairs**: click a floor. The stairs climb to the storey above and cut a hole through the ceiling. You can pick the material, a width of 1 to 3, and whether they're solid underneath.
+- **Fence**: drag a line, or a box to fence in a whole yard. There are 19 fences, walls, railings and hedges, a height of 1 to 3, an automatic gate, and optional lanterns on the posts.
+- **House**: click the ground and a whole house appears in your current style, with its front door facing you. There are 6 layouts: Tiny Home, Cottage, Family Home, Longhouse, a two-storey Townhouse with stairs, and a 4-room Villa. Houses can come **furnished**: a living room, bedroom, kitchen and bathroom, each filled to fit.
 - **Furnish**: place furniture and your saved builds.
 - **Edit**: right-click anything you've built to change it (see below).
 - **Save**: drag a 3D box around a build, give it a name, and it's added to the catalog.
@@ -42,25 +62,30 @@ Draw a room inside a building you've already made and it becomes an inner room:
 - it never covers doors or windows
 - it gets its own floor
 
+## Smart snapping (on by default)
+- **Windows snap to sill height**: click anywhere on a wall and the window sits one block above the floor. You can still raise it.
+- **Furniture turns its back to the wall** when you place it against one. Press R to choose a direction yourself.
+
 ## Customization
 | Section | Options |
 |---|---|
-| **Style** | 8 one-click style packs; **weathering** (none to heavy) mixes in mossy, cracked and aged blocks for a lived-in look |
-| **Walls** | 16 materials, 10 corner posts, height 2–12, **two-tone** lower wall, **top beam**, **foundation** row (8 materials), height matching for inner rooms |
-| **Floors** | 12 materials, **8 patterns** (Solid, Checker, Big Checker, Stripes, Border, Diagonal, Speckled, Framed Checker), a **second material**, automatic floors, **ceilings** (these double as the floor of the next storey) |
-| **Roofs** | Gable, Hip, Shed or Flat; 18 materials; **overhang** of 0, 1 or 2 blocks; optional **chimney** with real smoke |
-| **Windows** | 8 sizes, 9 glass types, sills, shutters, **flower boxes** (random flowers), 12 woods, **height offset** |
-| **Doors** | Single, Double, Doorway, Wide Arch; 12 materials; extras: **lamps**, **step**, **awning** |
-| **Furniture** | 116 pieces in 11 rooms, **search**, 10 woods, 16 fabric colours, **rotate**, **mirror**, **random colour** for every placement |
+| **Style** | 16 one-click style packs (Cottage, Medieval, Modern, Desert, Nordic, Blossom, Manor, Cabin, Farmhouse, Japanese, Castle, Beach Hut, Parisian, Nether Lair, End Tower, Seaside); **weathering** (none to heavy) mixes in mossy, cracked and aged blocks for a lived-in look |
+| **Walls** | 46 materials (woods, stones, clays, concretes, copper, log cabin...), 10 corner posts, height 2–12, **two-tone** lower wall, **top beam**, **foundation** row (8 materials), height matching for inner rooms |
+| **Floors** | 33 materials (including grass, paths, gravel and sand for gardens), **8 patterns** (Solid, Checker, Big Checker, Stripes, Border, Diagonal, Speckled, Framed Checker), a **second material**, automatic floors, **ceilings** (these double as the floor of the next storey) |
+| **Roofs** | 7 shapes (Gable, Hip, Shed, Flat, Steep Gable, Barn, Mansard); 33 materials; **overhang** of 0, 1 or 2 blocks; optional **chimney** with real smoke |
+| **Windows** | 13 sizes (up to 6x2 panoramas), 9 glass types, sills, shutters, **flower boxes** (random flowers), 12 woods, **height offset** |
+| **Doors** | Single, Double, Doorway, Wide Arch, With Window, Grand Double, Garden Gate; 12 materials; extras: **lamps**, **step**, **awning** |
+| **Furniture** | 148 pieces in 11 rooms, **search**, 10 woods, 16 fabric colours, **rotate**, **mirror**, **random colour** for every placement |
 
 ## Edit tool: change what's already built
 Right-click anything with the Edit tool. A menu shows a spinning preview of the piece you clicked, plus the options that make sense for it:
 - **Repaint wall**, **Change trim**, **Re-floor** (uses your pattern), **Change roof** (keeps the shape, swaps the material), **Change glass**
 - **Change wood** and **Change colour** for furniture
+- **Move** furniture: pick it up, see it follow the cursor, turn it with R, and click to put it down
 - **Rotate** furniture 90°, **Remove object**, **Remove connected**
 - **Eyedropper**: "Use as my wall/floor/roof/glass/trim" copies a material into your catalog choices
 
-Everything the Edit tool does can be undone with **Z**.
+Everything the Edit tool does can be undone with **Z** and redone with **Y**.
 
 ## Saving to the catalog (My Builds)
 1. Pick the **Save** tool and drag a box around something, up to 48 blocks on each side.
