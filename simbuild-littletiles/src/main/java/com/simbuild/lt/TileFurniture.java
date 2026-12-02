@@ -43,9 +43,15 @@ public class TileFurniture extends Furniture {
         int shift = shiftR() * 16;
         int bx = origin.getX() * 16, by = origin.getY() * 16, bz = origin.getZ() * 16;
         for (Part p : parts) {
-            BlockState st = Specs.state(Specs.expand(p.spec(), facing, s));
+            BlockState st = Specs.state(Specs.expand(p.spec(), facing, s, s.mirror));
             if (st == null) continue;
             int r0 = p.r0() + shift, r1 = p.r1() + shift;
+            if (s.mirror) {
+                // flip about the centre of the origin cell (same as the cell mirroring in Furniture.mapR)
+                int m0 = 16 - r1, m1 = 16 - r0;
+                r0 = m0;
+                r1 = m1;
+            }
             // rotate about the centre of the origin cell: world = 8 + (r-8)*right + (f-8)*facing
             int ax = 8 + (r0 - 8) * right.getStepX() + (p.f0() - 8) * facing.getStepX();
             int az = 8 + (r0 - 8) * right.getStepZ() + (p.f0() - 8) * facing.getStepZ();

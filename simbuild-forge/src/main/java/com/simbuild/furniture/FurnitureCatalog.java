@@ -40,6 +40,19 @@ public final class FurnitureCatalog {
         BY_ID.put(f.id, f);
     }
 
+    public static synchronized void unregister(String id) {
+        Furniture f = BY_ID.remove(id);
+        if (f != null) ALL.remove(f);
+    }
+
+    public static synchronized void clearCategory(Category cat) {
+        ALL.removeIf(f -> {
+            if (f.category != cat) return false;
+            BY_ID.remove(f.id);
+            return true;
+        });
+    }
+
     private static synchronized void ensureLoaded() {
         if (loaded) return;
         loaded = true;
@@ -105,7 +118,17 @@ public final class FurnitureCatalog {
     public static List<Furniture> list(Category cat, boolean detailed) {
         ensureLoaded();
         List<Furniture> out = new ArrayList<>();
-        for (Furniture f : ALL) if (f.category == cat && f.detailed() == detailed) out.add(f);
+        for (Furniture f : ALL) if (f.category == cat && (f.detailed() == detailed || cat == Category.SAVED)) out.add(f);
+        return out;
+    }
+
+    /** Every item whose name contains {@code query} (case-insensitive), across all rooms. */
+    public static List<Furniture> search(String query, boolean detailed) {
+        ensureLoaded();
+        String q = query.toLowerCase(Locale.ROOT);
+        List<Furniture> out = new ArrayList<>();
+        for (Furniture f : ALL)
+            if ((f.detailed() == detailed || f.category == Category.SAVED) && f.name.toLowerCase(Locale.ROOT).contains(q)) out.add(f);
         return out;
     }
 

@@ -26,10 +26,17 @@ public class WandItem extends Item {
         return InteractionResult.CONSUME;
     }
 
+    /** A bit of shimmer so it stands out in the hotbar. */
+    @Override
+    public boolean isFoil(ItemStack stack) {
+        return true;
+    }
+
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tip, TooltipFlag flag) {
-        tip.add(Component.literal("Right-click & drag: build rooms/walls/floors").withStyle(ChatFormatting.GRAY));
-        tip.add(Component.literal("Right-click a wall: roof / window / door").withStyle(ChatFormatting.GRAY));
-        tip.add(Component.literal("B: catalog   V: mode   Z: undo").withStyle(ChatFormatting.DARK_AQUA));
+        tip.add(Component.literal("Build like the Sims:").withStyle(ChatFormatting.GOLD));
+        tip.add(Component.literal(" Drag out rooms, click walls for roofs,").withStyle(ChatFormatting.GRAY));
+        tip.add(Component.literal(" windows and doors, furnish, edit, save").withStyle(ChatFormatting.GRAY));
+        tip.add(Component.literal("B catalog \u00b7 Shift+scroll tools \u00b7 Z undo").withStyle(ChatFormatting.DARK_AQUA));
     }
 }

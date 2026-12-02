@@ -1,0 +1,116 @@
+package com.simbuild.build;
+
+import com.simbuild.build.Palette.*;
+
+/** The player's current catalog selections. Lives on the client and is sent with every build action. */
+public class BuildSettings {
+    public static final int MIN_HEIGHT = 2, MAX_HEIGHT = 12;
+
+    public Mode mode = Mode.ROOM;
+    // walls
+    public WallMat wall = WallMat.PLASTER;
+    public Trim trim = Trim.DARK_OAK_LOG;
+    public int height = 4;
+    public boolean autoHeight = true;
+    /** Bottom row in a second material (wainscoting). */
+    public boolean twoTone = false;
+    public WallMat wall2 = WallMat.DARK_OAK;
+    /** Top row in the trim material, like a timber beam. */
+    public boolean topBand = false;
+    public Foundation foundation = Foundation.NONE;
+    /** 0-3: how much moss/cracks/patina gets mixed in. */
+    public int weathering = 0;
+    // floors
+    public FloorMat floor = FloorMat.SPRUCE;
+    public FloorMat floor2 = FloorMat.DARK_OAK;
+    public FloorPattern floorPattern = FloorPattern.SOLID;
+    public boolean autoFloor = true;
+    /** Rooms get a ceiling (which is also the floor of the storey above). */
+    public boolean ceiling = false;
+    // roofs
+    public RoofMat roof = RoofMat.DARK_OAK;
+    public RoofStyle roofStyle = RoofStyle.GABLE;
+    public int overhang = 1;
+    public boolean chimney = false;
+    // windows & doors
+    public WindowStyle window = WindowStyle.STANDARD;
+    public Glass glass = Glass.CLEAR;
+    public Frame frame = Frame.BOTH;
+    public Wood wood = Wood.SPRUCE;
+    /** Moves windows up/down relative to where you click. */
+    public int windowRaise = 0;
+    public DoorStyle door = DoorStyle.SINGLE;
+    public DoorExtra doorExtra = DoorExtra.NONE;
+    // quality
+    public boolean detailed = false;
+    // furniture
+    public FurnWood furnWood = FurnWood.OAK;
+    public Fabric fabric = Fabric.RED;
+    public int rotation = 0;
+    public boolean mirror = false;
+    /** Pick a new fabric colour after every placement, for variety. */
+    public boolean randomColor = false;
+    /** Selected furniture / saved build id (sent separately as a string). */
+    public String furniture = "sofa";
+
+    public void applyTheme(Theme t) {
+        wall = t.wall; trim = t.trim; floor = t.floor; roof = t.roof; roofStyle = t.roofStyle;
+        glass = t.glass; frame = t.frame; wood = t.wood; height = t.height;
+    }
+
+    public BuildSettings copy() {
+        return fromArray(toArray());
+    }
+
+    public int[] toArray() {
+        return new int[]{mode.ordinal(), wall.ordinal(), trim.ordinal(), floor.ordinal(), autoFloor ? 1 : 0, height,
+                roof.ordinal(), roofStyle.ordinal(), window.ordinal(), glass.ordinal(), frame.ordinal(), wood.ordinal(), door.ordinal(),
+                autoHeight ? 1 : 0, detailed ? 1 : 0, furnWood.ordinal(), fabric.ordinal(), rotation,
+                twoTone ? 1 : 0, wall2.ordinal(), topBand ? 1 : 0, foundation.ordinal(), weathering,
+                floor2.ordinal(), floorPattern.ordinal(), ceiling ? 1 : 0, overhang, chimney ? 1 : 0,
+                windowRaise, doorExtra.ordinal(), mirror ? 1 : 0, randomColor ? 1 : 0};
+    }
+
+    /** Untrusted input from the network: every index is wrapped/clamped into range. */
+    public static BuildSettings fromArray(int[] a) {
+        BuildSettings s = new BuildSettings();
+        if (a.length < 32) return s;
+        s.mode = Palette.get(Mode.values(), a[0]);
+        s.wall = Palette.get(WallMat.values(), a[1]);
+        s.trim = Palette.get(Trim.values(), a[2]);
+        s.floor = Palette.get(FloorMat.values(), a[3]);
+        s.autoFloor = a[4] != 0;
+        s.height = clamp(a[5], MIN_HEIGHT, MAX_HEIGHT);
+        s.roof = Palette.get(RoofMat.values(), a[6]);
+        s.roofStyle = Palette.get(RoofStyle.values(), a[7]);
+        s.window = Palette.get(WindowStyle.values(), a[8]);
+        s.glass = Palette.get(Glass.values(), a[9]);
+        s.frame = Palette.get(Frame.values(), a[10]);
+        s.wood = Palette.get(Wood.values(), a[11]);
+        s.door = Palette.get(DoorStyle.values(), a[12]);
+        s.autoHeight = a[13] != 0;
+        s.detailed = a[14] != 0;
+        s.furnWood = Palette.get(FurnWood.values(), a[15]);
+        s.fabric = Palette.get(Fabric.values(), a[16]);
+        s.rotation = Math.floorMod(a[17], 4);
+        s.twoTone = a[18] != 0;
+        s.wall2 = Palette.get(WallMat.values(), a[19]);
+        s.topBand = a[20] != 0;
+        s.foundation = Palette.get(Foundation.values(), a[21]);
+        s.weathering = clamp(a[22], 0, 3);
+        s.floor2 = Palette.get(FloorMat.values(), a[23]);
+        s.floorPattern = Palette.get(FloorPattern.values(), a[24]);
+        s.ceiling = a[25] != 0;
+        s.overhang = clamp(a[26], 0, 2);
+        s.chimney = a[27] != 0;
+        s.windowRaise = clamp(a[28], -1, 2);
+        s.doorExtra = Palette.get(DoorExtra.values(), a[29]);
+        s.mirror = a[30] != 0;
+        s.randomColor = a[31] != 0;
+        return s;
+    }
+
+    private static int clamp(int v, int lo, int hi) {
+        return Math.max(lo, Math.min(hi, v));
+    }
+}

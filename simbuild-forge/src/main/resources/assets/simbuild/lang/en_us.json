@@ -4,5 +4,6 @@
   "key.simbuild.catalog": "Open build catalog",
   "key.simbuild.mode": "Next build mode",
   "key.simbuild.undo": "Undo last build",
-  "key.simbuild.rotate": "Rotate furniture"
+  "key.simbuild.rotate": "Rotate furniture",
+  "key.simbuild.mirror": "Mirror furniture"
 }

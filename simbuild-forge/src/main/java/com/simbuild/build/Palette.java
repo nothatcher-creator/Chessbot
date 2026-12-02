@@ -1,0 +1,280 @@
+package com.simbuild.build;
+
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+
+/** Every buildable "asset" in the catalog. Indexes of these enums are what travels over the network. */
+public final class Palette {
+    private Palette() {}
+
+    public interface Option {
+        String label();
+        /** Icon for the catalog, or EMPTY to draw the label as text. */
+        ItemStack icon();
+    }
+
+    public static <T extends Enum<T>> T get(T[] values, int index) {
+        return values[Math.floorMod(index, values.length)];
+    }
+
+    public enum Mode implements Option {
+        ROOM("Room", Items.OAK_DOOR),
+        WALL("Wall", Items.BRICK_WALL),
+        FLOOR("Floor", Items.OAK_PRESSURE_PLATE),
+        ROOF("Roof", Items.BRICK_STAIRS),
+        WINDOW("Window", Items.GLASS_PANE),
+        DOOR("Door", Items.SPRUCE_DOOR),
+        FURNITURE("Furnish", Items.RED_BED),
+        EDIT("Edit", Items.BRUSH),
+        SAVE("Save", Items.WRITABLE_BOOK);
+
+        private final String label; private final net.minecraft.world.item.Item icon;
+        Mode(String label, net.minecraft.world.item.Item icon) { this.label = label; this.icon = icon; }
+        public String label() { return label; }
+        public ItemStack icon() { return new ItemStack(icon); }
+        public boolean isDrag() { return this == ROOM || this == WALL || this == FLOOR || this == SAVE; }
+    }
+
+    public enum WallMat implements Option {
+        OAK("Oak Planks", Blocks.OAK_PLANKS), SPRUCE("Spruce Planks", Blocks.SPRUCE_PLANKS),
+        BIRCH("Birch Planks", Blocks.BIRCH_PLANKS), DARK_OAK("Dark Oak Planks", Blocks.DARK_OAK_PLANKS),
+        PLASTER("White Plaster", Blocks.WHITE_TERRACOTTA), STONE_BRICK("Stone Bricks", Blocks.STONE_BRICKS),
+        BRICK("Bricks", Blocks.BRICKS), COBBLE("Cobblestone", Blocks.COBBLESTONE),
+        SANDSTONE("Smooth Sandstone", Blocks.SMOOTH_SANDSTONE), WHITE("White Concrete", Blocks.WHITE_CONCRETE),
+        GRAY("Light Gray Concrete", Blocks.LIGHT_GRAY_CONCRETE), QUARTZ("Quartz", Blocks.QUARTZ_BLOCK),
+        DEEPSLATE("Deepslate Tiles", Blocks.DEEPSLATE_TILES), MUD("Mud Bricks", Blocks.MUD_BRICKS),
+        CALCITE("Calcite", Blocks.CALCITE), BLACKSTONE("Blackstone Bricks", Blocks.POLISHED_BLACKSTONE_BRICKS);
+
+        private final String label; public final Block block;
+        WallMat(String label, Block block) { this.label = label; this.block = block; }
+        public String label() { return label; }
+        public ItemStack icon() { return new ItemStack(block); }
+    }
+
+    public enum Trim implements Option {
+        NONE("No trim", null), OAK_LOG("Oak Log", Blocks.OAK_LOG), SPRUCE_LOG("Spruce Log", Blocks.SPRUCE_LOG),
+        DARK_OAK_LOG("Dark Oak Log", Blocks.DARK_OAK_LOG), STRIPPED_OAK("Stripped Oak", Blocks.STRIPPED_OAK_LOG),
+        BIRCH_LOG("Birch Log", Blocks.BIRCH_LOG), STONE("Stone Bricks", Blocks.STONE_BRICKS),
+        DEEPSLATE("Deepslate Bricks", Blocks.DEEPSLATE_BRICKS), QUARTZ("Quartz Pillar", Blocks.QUARTZ_PILLAR),
+        SMOOTH("Smooth Stone", Blocks.SMOOTH_STONE);
+
+        private final String label; public final Block block;
+        Trim(String label, Block block) { this.label = label; this.block = block; }
+        public String label() { return label; }
+        public ItemStack icon() { return block == null ? new ItemStack(Items.BARRIER) : new ItemStack(block); }
+    }
+
+    public enum FloorMat implements Option {
+        OAK("Oak", Blocks.OAK_PLANKS), SPRUCE("Spruce", Blocks.SPRUCE_PLANKS), DARK_OAK("Dark Oak", Blocks.DARK_OAK_PLANKS),
+        BIRCH("Birch", Blocks.BIRCH_PLANKS), CHERRY("Cherry", Blocks.CHERRY_PLANKS), STONE("Polished Andesite", Blocks.POLISHED_ANDESITE),
+        SMOOTH("Smooth Stone", Blocks.SMOOTH_STONE), QUARTZ("Quartz Tiles", Blocks.QUARTZ_BRICKS), TERRACOTTA("Terracotta", Blocks.TERRACOTTA),
+        COBBLE("Cobblestone", Blocks.COBBLESTONE), MOSS("Moss", Blocks.MOSS_BLOCK), RED_WOOL("Red Carpet", Blocks.RED_WOOL);
+
+        private final String label; public final Block block;
+        FloorMat(String label, Block block) { this.label = label; this.block = block; }
+        public String label() { return label; }
+        public ItemStack icon() { return new ItemStack(block); }
+    }
+
+    public enum RoofMat implements Option {
+        OAK("Oak", Blocks.OAK_STAIRS, Blocks.OAK_SLAB, Blocks.OAK_PLANKS),
+        SPRUCE("Spruce", Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_PLANKS),
+        DARK_OAK("Dark Oak", Blocks.DARK_OAK_STAIRS, Blocks.DARK_OAK_SLAB, Blocks.DARK_OAK_PLANKS),
+        BIRCH("Birch", Blocks.BIRCH_STAIRS, Blocks.BIRCH_SLAB, Blocks.BIRCH_PLANKS),
+        ACACIA("Acacia", Blocks.ACACIA_STAIRS, Blocks.ACACIA_SLAB, Blocks.ACACIA_PLANKS),
+        CHERRY("Cherry", Blocks.CHERRY_STAIRS, Blocks.CHERRY_SLAB, Blocks.CHERRY_PLANKS),
+        MANGROVE("Mangrove", Blocks.MANGROVE_STAIRS, Blocks.MANGROVE_SLAB, Blocks.MANGROVE_PLANKS),
+        STONE_BRICK("Stone Brick", Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICK_SLAB, Blocks.STONE_BRICKS),
+        BRICK("Brick", Blocks.BRICK_STAIRS, Blocks.BRICK_SLAB, Blocks.BRICKS),
+        DEEPSLATE("Deepslate Tile", Blocks.DEEPSLATE_TILE_STAIRS, Blocks.DEEPSLATE_TILE_SLAB, Blocks.DEEPSLATE_TILES),
+        MUD("Mud Brick", Blocks.MUD_BRICK_STAIRS, Blocks.MUD_BRICK_SLAB, Blocks.MUD_BRICKS),
+        NETHER("Nether Brick", Blocks.NETHER_BRICK_STAIRS, Blocks.NETHER_BRICK_SLAB, Blocks.NETHER_BRICKS),
+        RED_NETHER("Red Nether Brick", Blocks.RED_NETHER_BRICK_STAIRS, Blocks.RED_NETHER_BRICK_SLAB, Blocks.RED_NETHER_BRICKS),
+        PRISMARINE("Dark Prismarine", Blocks.DARK_PRISMARINE_STAIRS, Blocks.DARK_PRISMARINE_SLAB, Blocks.DARK_PRISMARINE),
+        SANDSTONE("Sandstone", Blocks.SMOOTH_SANDSTONE_STAIRS, Blocks.SMOOTH_SANDSTONE_SLAB, Blocks.SMOOTH_SANDSTONE),
+        QUARTZ("Quartz", Blocks.QUARTZ_STAIRS, Blocks.QUARTZ_SLAB, Blocks.QUARTZ_BLOCK),
+        COPPER("Copper", Blocks.WAXED_CUT_COPPER_STAIRS, Blocks.WAXED_CUT_COPPER_SLAB, Blocks.WAXED_CUT_COPPER),
+        GREEN_COPPER("Verdigris", Blocks.WAXED_OXIDIZED_CUT_COPPER_STAIRS, Blocks.WAXED_OXIDIZED_CUT_COPPER_SLAB, Blocks.WAXED_OXIDIZED_CUT_COPPER);
+
+        private final String label; public final Block stairs, slab, full;
+        RoofMat(String label, Block stairs, Block slab, Block full) { this.label = label; this.stairs = stairs; this.slab = slab; this.full = full; }
+        public String label() { return label; }
+        public ItemStack icon() { return new ItemStack(stairs); }
+    }
+
+    public enum RoofStyle implements Option {
+        GABLE("Gable"), HIP("Hip"), SHED("Shed"), FLAT("Flat");
+        private final String label;
+        RoofStyle(String label) { this.label = label; }
+        public String label() { return label; }
+        public ItemStack icon() { return ItemStack.EMPTY; }
+    }
+
+    public enum WindowStyle implements Option {
+        SMALL("1x1", 1, 1), STANDARD("1x2", 1, 2), TALL("1x3", 1, 3), WIDE("2x2", 2, 2),
+        PICTURE("3x2", 3, 2), GRAND("3x3", 3, 3), STRIP("4x1", 4, 1), WALL("5x3", 5, 3);
+        private final String label; public final int w, h;
+        WindowStyle(String label, int w, int h) { this.label = label; this.w = w; this.h = h; }
+        public String label() { return label; }
+        public ItemStack icon() { return ItemStack.EMPTY; }
+    }
+
+    public enum Glass implements Option {
+        CLEAR("Glass Pane", Blocks.GLASS_PANE, Blocks.GLASS), WHITE("Frosted", Blocks.WHITE_STAINED_GLASS_PANE, Blocks.WHITE_STAINED_GLASS),
+        BLUE("Sky Tint", Blocks.LIGHT_BLUE_STAINED_GLASS_PANE, Blocks.LIGHT_BLUE_STAINED_GLASS), GRAY("Smoked", Blocks.GRAY_STAINED_GLASS_PANE, Blocks.GRAY_STAINED_GLASS),
+        BLACK("Dark", Blocks.BLACK_STAINED_GLASS_PANE, Blocks.BLACK_STAINED_GLASS), YELLOW("Warm", Blocks.YELLOW_STAINED_GLASS_PANE, Blocks.YELLOW_STAINED_GLASS),
+        BARS("Iron Bars", Blocks.IRON_BARS, Blocks.GLASS), BLOCK("Glass Block", Blocks.GLASS, Blocks.GLASS), TINTED("Tinted", Blocks.TINTED_GLASS, Blocks.TINTED_GLASS);
+        private final String label; public final Block block, full;
+        Glass(String label, Block block, Block full) { this.label = label; this.block = block; this.full = full; }
+        public String label() { return label; }
+        public ItemStack icon() { return new ItemStack(block); }
+    }
+
+    public enum Frame implements Option {
+        NONE("Plain"), SILL("Sill"), SHUTTERS("Shutters"), BOTH("Sill+Shutters"), FLOWERS("Flower Box"), ALL("Everything");
+        private final String label;
+        Frame(String label) { this.label = label; }
+        public String label() { return label; }
+        public ItemStack icon() { return ItemStack.EMPTY; }
+        public boolean sill() { return this == SILL || this == BOTH || this == FLOWERS || this == ALL; }
+        public boolean shutters() { return this == SHUTTERS || this == BOTH || this == ALL; }
+        public boolean flowers() { return this == FLOWERS || this == ALL; }
+    }
+
+    /** How a floor is laid out with the two floor materials. */
+    public enum FloorPattern implements Option {
+        SOLID("Solid"), CHECKER("Checker"), BIG_CHECKER("Big Checker"), STRIPES("Stripes"), BORDER("Border"),
+        DIAGONAL("Diagonal"), SPECKLED("Speckled"), FRAMED_CHECKER("Framed Checker");
+        private final String label;
+        FloorPattern(String label) { this.label = label; }
+        public String label() { return label; }
+        public ItemStack icon() { return ItemStack.EMPTY; }
+
+        /** True where the second material goes. (x, z) are world coords; the box is the floor area. */
+        public boolean second(int x, int z, int x0, int z0, int x1, int z1) {
+            boolean edge = x == x0 || x == x1 || z == z0 || z == z1;
+            return switch (this) {
+                case SOLID -> false;
+                case CHECKER -> ((x + z) & 1) == 1;
+                case BIG_CHECKER -> (((x >> 1) + (z >> 1)) & 1) == 1;
+                case STRIPES -> (x1 - x0 >= z1 - z0 ? (z & 1) : (x & 1)) == 1;
+                case BORDER -> edge;
+                case DIAGONAL -> Math.floorMod(x - z, 3) == 0;
+                case SPECKLED -> Math.floorMod((x * 73856093) ^ (z * 19349663), 100) < 22;
+                case FRAMED_CHECKER -> edge || ((x + z) & 1) == 1;
+            };
+        }
+    }
+
+    /** Row of blocks under the walls. */
+    public enum Foundation implements Option {
+        NONE("None", null), STONE_BRICK("Stone Bricks", Blocks.STONE_BRICKS), COBBLE("Cobblestone", Blocks.COBBLESTONE),
+        MOSSY("Mossy Cobble", Blocks.MOSSY_COBBLESTONE), DEEPSLATE("Deepslate Bricks", Blocks.DEEPSLATE_BRICKS),
+        ANDESITE("Polished Andesite", Blocks.POLISHED_ANDESITE), BRICK("Bricks", Blocks.BRICKS), SANDSTONE("Cut Sandstone", Blocks.CUT_SANDSTONE),
+        BLACKSTONE("Blackstone", Blocks.POLISHED_BLACKSTONE);
+        private final String label; public final Block block;
+        Foundation(String label, Block block) { this.label = label; this.block = block; }
+        public String label() { return label; }
+        public ItemStack icon() { return block == null ? new ItemStack(Items.BARRIER) : new ItemStack(block); }
+    }
+
+    /** Extras added around a door. */
+    public enum DoorExtra implements Option {
+        NONE("Nothing"), LAMPS("Lamps"), STEP("Step"), AWNING("Awning"), ALL("Everything");
+        private final String label;
+        DoorExtra(String label) { this.label = label; }
+        public String label() { return label; }
+        public ItemStack icon() { return ItemStack.EMPTY; }
+        public boolean lamps() { return this == LAMPS || this == ALL; }
+        public boolean step() { return this == STEP || this == ALL; }
+        public boolean awning() { return this == AWNING || this == ALL; }
+    }
+
+    public enum Wood implements Option {
+        OAK("Oak", Blocks.OAK_TRAPDOOR, Blocks.OAK_SLAB, Blocks.OAK_DOOR, Blocks.OAK_PLANKS),
+        SPRUCE("Spruce", Blocks.SPRUCE_TRAPDOOR, Blocks.SPRUCE_SLAB, Blocks.SPRUCE_DOOR, Blocks.SPRUCE_PLANKS),
+        BIRCH("Birch", Blocks.BIRCH_TRAPDOOR, Blocks.BIRCH_SLAB, Blocks.BIRCH_DOOR, Blocks.BIRCH_PLANKS),
+        DARK_OAK("Dark Oak", Blocks.DARK_OAK_TRAPDOOR, Blocks.DARK_OAK_SLAB, Blocks.DARK_OAK_DOOR, Blocks.DARK_OAK_PLANKS),
+        JUNGLE("Jungle", Blocks.JUNGLE_TRAPDOOR, Blocks.JUNGLE_SLAB, Blocks.JUNGLE_DOOR, Blocks.JUNGLE_PLANKS),
+        ACACIA("Acacia", Blocks.ACACIA_TRAPDOOR, Blocks.ACACIA_SLAB, Blocks.ACACIA_DOOR, Blocks.ACACIA_PLANKS),
+        CHERRY("Cherry", Blocks.CHERRY_TRAPDOOR, Blocks.CHERRY_SLAB, Blocks.CHERRY_DOOR, Blocks.CHERRY_PLANKS),
+        MANGROVE("Mangrove", Blocks.MANGROVE_TRAPDOOR, Blocks.MANGROVE_SLAB, Blocks.MANGROVE_DOOR, Blocks.MANGROVE_PLANKS),
+        BAMBOO("Bamboo", Blocks.BAMBOO_TRAPDOOR, Blocks.BAMBOO_SLAB, Blocks.BAMBOO_DOOR, Blocks.BAMBOO_PLANKS),
+        CRIMSON("Crimson", Blocks.CRIMSON_TRAPDOOR, Blocks.CRIMSON_SLAB, Blocks.CRIMSON_DOOR, Blocks.CRIMSON_PLANKS),
+        WARPED("Warped", Blocks.WARPED_TRAPDOOR, Blocks.WARPED_SLAB, Blocks.WARPED_DOOR, Blocks.WARPED_PLANKS),
+        IRON("Iron", Blocks.IRON_TRAPDOOR, Blocks.SMOOTH_STONE_SLAB, Blocks.IRON_DOOR, Blocks.IRON_BLOCK);
+        private final String label; public final Block trapdoor, slab, door, planks;
+        Wood(String label, Block trapdoor, Block slab, Block door, Block planks) { this.label = label; this.trapdoor = trapdoor; this.slab = slab; this.door = door; this.planks = planks; }
+        public String label() { return label; }
+        public ItemStack icon() { return new ItemStack(door); }
+    }
+
+    /** Wood used by furniture; names match vanilla ids so furniture specs can use $wood / $log tokens. */
+    public enum FurnWood implements Option {
+        OAK("Oak", "oak", "oak_log"), SPRUCE("Spruce", "spruce", "spruce_log"), BIRCH("Birch", "birch", "birch_log"),
+        JUNGLE("Jungle", "jungle", "jungle_log"), ACACIA("Acacia", "acacia", "acacia_log"), DARK_OAK("Dark Oak", "dark_oak", "dark_oak_log"),
+        MANGROVE("Mangrove", "mangrove", "mangrove_log"), CHERRY("Cherry", "cherry", "cherry_log"),
+        CRIMSON("Crimson", "crimson", "crimson_stem"), WARPED("Warped", "warped", "warped_stem");
+        private final String label; public final String id, log;
+        FurnWood(String label, String id, String log) { this.label = label; this.id = id; this.log = log; }
+        public String label() { return label; }
+        public ItemStack icon() {
+            Block b = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new net.minecraft.resources.ResourceLocation(id + "_planks"));
+            return b == null ? ItemStack.EMPTY : new ItemStack(b);
+        }
+    }
+
+    public enum DoorStyle implements Option {
+        SINGLE("Single"), DOUBLE("Double"), OPENING("Doorway"), ARCH("Wide Arch");
+        private final String label;
+        DoorStyle(String label) { this.label = label; }
+        public String label() { return label; }
+        public ItemStack icon() { return ItemStack.EMPTY; }
+        public int width() { return this == DOUBLE || this == ARCH ? 2 : 1; }
+        public int height() { return this == ARCH ? 3 : 2; }
+    }
+
+    /** Fabric colour for furniture ($color token). */
+    public enum Fabric implements Option {
+        WHITE(net.minecraft.world.item.DyeColor.WHITE), LIGHT_GRAY(net.minecraft.world.item.DyeColor.LIGHT_GRAY), GRAY(net.minecraft.world.item.DyeColor.GRAY),
+        BLACK(net.minecraft.world.item.DyeColor.BLACK), BROWN(net.minecraft.world.item.DyeColor.BROWN), RED(net.minecraft.world.item.DyeColor.RED),
+        ORANGE(net.minecraft.world.item.DyeColor.ORANGE), YELLOW(net.minecraft.world.item.DyeColor.YELLOW), LIME(net.minecraft.world.item.DyeColor.LIME),
+        GREEN(net.minecraft.world.item.DyeColor.GREEN), CYAN(net.minecraft.world.item.DyeColor.CYAN), LIGHT_BLUE(net.minecraft.world.item.DyeColor.LIGHT_BLUE),
+        BLUE(net.minecraft.world.item.DyeColor.BLUE), PURPLE(net.minecraft.world.item.DyeColor.PURPLE), MAGENTA(net.minecraft.world.item.DyeColor.MAGENTA),
+        PINK(net.minecraft.world.item.DyeColor.PINK);
+        public final net.minecraft.world.item.DyeColor dye;
+        Fabric(net.minecraft.world.item.DyeColor dye) { this.dye = dye; }
+        public String label() {
+            String n = dye.getName().replace('_', ' ');
+            return Character.toUpperCase(n.charAt(0)) + n.substring(1);
+        }
+        public ItemStack icon() {
+            Block b = net.minecraftforge.registries.ForgeRegistries.BLOCKS.getValue(new net.minecraft.resources.ResourceLocation(dye.getName() + "_wool"));
+            return b == null ? ItemStack.EMPTY : new ItemStack(b);
+        }
+    }
+
+    /** Whole-house presets, Sims "style" packs. */
+    public enum Theme implements Option {
+        COTTAGE("Cottage", WallMat.PLASTER, Trim.DARK_OAK_LOG, FloorMat.SPRUCE, RoofMat.DARK_OAK, RoofStyle.GABLE, Glass.CLEAR, Frame.BOTH, Wood.SPRUCE, 4),
+        MEDIEVAL("Medieval", WallMat.STONE_BRICK, Trim.OAK_LOG, FloorMat.COBBLE, RoofMat.SPRUCE, RoofStyle.GABLE, Glass.CLEAR, Frame.SHUTTERS, Wood.SPRUCE, 5),
+        MODERN("Modern", WallMat.WHITE, Trim.NONE, FloorMat.QUARTZ, RoofMat.DEEPSLATE, RoofStyle.FLAT, Glass.GRAY, Frame.NONE, Wood.IRON, 4),
+        DESERT("Desert", WallMat.SANDSTONE, Trim.NONE, FloorMat.TERRACOTTA, RoofMat.SANDSTONE, RoofStyle.FLAT, Glass.YELLOW, Frame.SILL, Wood.ACACIA, 4),
+        NORDIC("Nordic", WallMat.SPRUCE, Trim.SPRUCE_LOG, FloorMat.DARK_OAK, RoofMat.DEEPSLATE, RoofStyle.GABLE, Glass.CLEAR, Frame.SHUTTERS, Wood.DARK_OAK, 4),
+        BLOSSOM("Blossom", WallMat.BIRCH, Trim.DARK_OAK_LOG, FloorMat.CHERRY, RoofMat.CHERRY, RoofStyle.HIP, Glass.WHITE, Frame.SILL, Wood.CHERRY, 4),
+        MANOR("Manor", WallMat.BRICK, Trim.QUARTZ, FloorMat.DARK_OAK, RoofMat.DEEPSLATE, RoofStyle.HIP, Glass.CLEAR, Frame.BOTH, Wood.DARK_OAK, 5),
+        CABIN("Cabin", WallMat.DARK_OAK, Trim.SPRUCE_LOG, FloorMat.OAK, RoofMat.SPRUCE, RoofStyle.SHED, Glass.CLEAR, Frame.SILL, Wood.OAK, 4);
+
+        private final String label;
+        public final WallMat wall; public final Trim trim; public final FloorMat floor; public final RoofMat roof;
+        public final RoofStyle roofStyle; public final Glass glass; public final Frame frame; public final Wood wood; public final int height;
+        Theme(String label, WallMat wall, Trim trim, FloorMat floor, RoofMat roof, RoofStyle roofStyle, Glass glass, Frame frame, Wood wood, int height) {
+            this.label = label; this.wall = wall; this.trim = trim; this.floor = floor; this.roof = roof;
+            this.roofStyle = roofStyle; this.glass = glass; this.frame = frame; this.wood = wood; this.height = height;
+        }
+        public String label() { return label; }
+        public ItemStack icon() { return new ItemStack(wall.block); }
+    }
+}

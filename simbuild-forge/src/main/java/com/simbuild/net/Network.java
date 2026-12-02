@@ -2,6 +2,10 @@ package com.simbuild.net;
 
 import com.simbuild.SimBuild;
 import com.simbuild.api.SimBuildApi;
+import com.simbuild.blueprint.Blueprint;
+import com.simbuild.blueprint.BlueprintStore;
+import com.simbuild.build.Modify;
+import net.minecraft.nbt.CompoundTag;
 import com.simbuild.build.BuildSettings;
 import com.simbuild.build.Builder;
 import com.simbuild.build.Palette;
@@ -20,7 +24,7 @@ import java.util.function.Supplier;
 public final class Network {
     private Network() {}
 
-    private static final String PROTOCOL = "2";
+    private static final String PROTOCOL = "3";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(SimBuild.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -29,6 +33,14 @@ public final class Network {
                 .encoder(BuildPacket::encode).decoder(BuildPacket::new).consumerMainThread(BuildPacket::handle).add();
         CHANNEL.messageBuilder(UndoPacket.class, 1, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(UndoPacket::encode).decoder(UndoPacket::new).consumerMainThread(UndoPacket::handle).add();
+        CHANNEL.messageBuilder(SavePacket.class, 2, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SavePacket::encode).decoder(SavePacket::new).consumerMainThread(SavePacket::handle).add();
+        CHANNEL.messageBuilder(DeletePacket.class, 3, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(DeletePacket::encode).decoder(DeletePacket::new).consumerMainThread(DeletePacket::handle).add();
+        CHANNEL.messageBuilder(EditPacket.class, 4, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(EditPacket::encode).decoder(EditPacket::new).consumerMainThread(EditPacket::handle).add();
+        CHANNEL.messageBuilder(BlueprintPacket.class, 5, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(BlueprintPacket::encode).decoder(BlueprintPacket::new).consumerMainThread(BlueprintPacket::handle).add();
     }
 
     /** Client -> server: "build this". */
@@ -71,6 +83,94 @@ public final class Network {
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ServerPlayer player = ctx.get().getSender();
             if (player != null) Builder.undo(player);
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: save the blocks between a and b to the catalog. */
+    public record SavePacket(BlockPos a, BlockPos b, String name) {
+        public SavePacket(FriendlyByteBuf buf) {
+            this(buf.readBlockPos(), buf.readBlockPos(), buf.readUtf(64));
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeBlockPos(a);
+            buf.writeBlockPos(b);
+            buf.writeUtf(name, 64);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null) BlueprintStore.save(player, a, b, name);
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: delete a saved build. */
+    public record DeletePacket(String id) {
+        public DeletePacket(FriendlyByteBuf buf) {
+            this(buf.readUtf(64));
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeUtf(id, 64);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null && player.isCreative()) BlueprintStore.delete(player, id);
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: modify something that's already built. */
+    public record EditPacket(int action, BlockPos pos, int[] settings) {
+        public EditPacket(FriendlyByteBuf buf) {
+            this(buf.readVarInt(), buf.readBlockPos(), buf.readVarIntArray(64));
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeVarInt(action);
+            buf.writeBlockPos(pos);
+            buf.writeVarIntArray(settings);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null) Modify.handle(player, Palette.get(Modify.Action.values(), action), pos, BuildSettings.fromArray(settings));
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Server -> client: saved builds list changes. */
+    public record BlueprintPacket(int op, String id, CompoundTag data) {
+        public static final int CLEAR = 0, ADD = 1, REMOVE = 2;
+
+        public static BlueprintPacket add(Blueprint bp) {
+            return new BlueprintPacket(ADD, bp.id, bp.save(false));
+        }
+
+        public static BlueprintPacket remove(String id) {
+            return new BlueprintPacket(REMOVE, id, new CompoundTag());
+        }
+
+        public static BlueprintPacket clear() {
+            return new BlueprintPacket(CLEAR, "", new CompoundTag());
+        }
+
+        public BlueprintPacket(FriendlyByteBuf buf) {
+            this(buf.readVarInt(), buf.readUtf(64), buf.readNbt());
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeVarInt(op);
+            buf.writeUtf(id, 64);
+            buf.writeNbt(data);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> com.simbuild.client.ClientPackets.blueprint(this)));
             ctx.get().setPacketHandled(true);
         }
     }

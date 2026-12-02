@@ -1,40 +1,72 @@
 package com.simbuild.client;
 
+import com.simbuild.api.SimBuildApi;
+import com.simbuild.build.BuildSettings;
 import com.simbuild.build.Palette.Mode;
+import com.simbuild.furniture.Furniture;
+import com.simbuild.furniture.FurnitureCatalog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
 
-/** Small top-left panel shown while holding the wand. */
+/** Panel shown while holding the wand: current tool, what's selected, a tool strip and hints. */
 public final class BuildHud {
     private BuildHud() {}
 
     public static void render(ForgeGui gui, GuiGraphics g, float partialTick, int width, int height) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || !ClientBuild.holdingWand(mc.player) || mc.screen != null) return;
-        Mode mode = ClientBuild.SETTINGS.mode;
-        String hint = switch (mode) {
-            case ROOM -> "Hold right-click and drag to draw a room";
-            case WALL -> "Hold right-click and drag to draw a wall";
-            case FLOOR -> "Hold right-click and drag across the ground";
-            case ROOF -> "Right-click any wall of a building";
-            case WINDOW, DOOR -> "Right-click the side of a wall";
-            case FURNITURE -> "Right-click the floor, a wall or the ceiling";
-        };
-        String[] lines = {
-                "§b§lSimBuild§7 - " + "§f" + mode.label() + (ClientBuild.SETTINGS.detailed && com.simbuild.api.SimBuildApi.hasDetail() ? " §d(Realistic)" : ""),
-                "§7" + hint,
-                ClientBuild.status.isEmpty() ? null : "§e" + ClientBuild.status,
-                "§8B catalog · V mode · Z undo" + (mode.isDrag() ? " · Shift+release cancels" : mode == Mode.FURNITURE ? " · R rotate" : "")
-        };
-        int w = 0, n = 0;
-        for (String l : lines) if (l != null) { w = Math.max(w, mc.font.width(l)); n++; }
-        g.fill(4, 4, 12 + w, 8 + n * 11, 0x90000000);
-        int y = 7;
-        for (String l : lines) {
-            if (l == null) continue;
-            g.drawString(mc.font, l, 8, y, 0xFFFFFF);
-            y += 11;
+        BuildSettings s = ClientBuild.SETTINGS;
+        Mode mode = s.mode;
+
+        // what the tool will use
+        ItemStack sel;
+        String selName;
+        switch (mode) {
+            case ROOM, WALL -> { sel = new ItemStack(s.wall.block); selName = s.wall.label() + (s.trim.block != null ? " + " + s.trim.label() : ""); }
+            case FLOOR -> { sel = new ItemStack(s.floor.block); selName = s.floor.label() + (s.floorPattern.ordinal() > 0 ? ", " + s.floorPattern.label() : ""); }
+            case ROOF -> { sel = new ItemStack(s.roof.stairs); selName = s.roofStyle.label() + " " + s.roof.label(); }
+            case WINDOW -> { sel = new ItemStack(s.glass.block); selName = s.window.label() + " " + s.glass.label(); }
+            case DOOR -> { sel = new ItemStack(s.wood.door); selName = s.wood.label() + " " + s.door.label(); }
+            case FURNITURE -> {
+                Furniture f = FurnitureCatalog.byId(s.furniture);
+                sel = f == null ? ItemStack.EMPTY : f.icon(s);
+                selName = f == null ? "Nothing selected" : f.name + (s.mirror ? " (mirrored)" : "");
+            }
+            case EDIT -> { sel = ItemStack.EMPTY; selName = "Right-click something you built"; }
+            case SAVE -> { sel = ItemStack.EMPTY; selName = "Drag a box around a build"; }
+            default -> { sel = ItemStack.EMPTY; selName = ""; }
         }
+
+        String title = "§l" + mode.label() + (s.detailed && SimBuildApi.hasDetail() ? "  §d✦ Realistic" : "");
+        String status = ClientBuild.status;
+        int w = Math.max(150, Math.max(mc.font.width(selName) + 30, Math.max(mc.font.width(title) + 30, mc.font.width(status) + 12)));
+        int h = 48 + (status.isEmpty() ? 0 : 11);
+        int x = 4, y = 4;
+        g.fill(x, y, x + w, y + h, 0xA0101620);
+        g.fill(x, y, x + 2, y + h, 0xFF4FA3E0);
+        g.renderItem(mode.icon(), x + 6, y + 4);
+        g.drawString(mc.font, title, x + 26, y + 8, 0xFF9FD4FF);
+        if (!sel.isEmpty()) g.renderItem(sel, x + 6, y + 22);
+        g.drawString(mc.font, selName, x + (sel.isEmpty() ? 8 : 26), y + 26, 0xFFFFFFFF);
+        int ly = y + 40;
+        if (!status.isEmpty()) {
+            g.drawString(mc.font, status, x + 8, ly, ClientBuild.statusBad ? 0xFFFF6060 : 0xFFFFD34D);
+            ly += 11;
+        }
+
+        // tool strip (shift + scroll to switch)
+        Mode[] modes = Mode.values();
+        int sx = x, sy = y + h + 3;
+        for (Mode m : modes) {
+            boolean cur = m == mode;
+            g.fill(sx, sy, sx + 18, sy + 18, cur ? 0xE0305A80 : 0x80101620);
+            if (cur) g.renderOutline(sx, sy, 18, 18, 0xFFFFD34D);
+            g.renderItem(m.icon(), sx + 1, sy + 1);
+            sx += 19;
+        }
+        g.drawString(mc.font, "§8B catalog · Shift+scroll tools · Z undo" + (mode == Mode.FURNITURE ? " · R/M" : ""),
+                x, sy + 21, 0xFFFFFFFF);
     }
 }

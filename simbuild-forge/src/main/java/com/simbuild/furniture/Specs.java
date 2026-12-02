@@ -29,8 +29,13 @@ public final class Specs {
     private static final Map<String, BlockState> CACHE = new ConcurrentHashMap<>();
 
     public static String expand(String spec, Direction facing, BuildSettings s) {
-        Direction right = facing.getClockWise();
-        return spec
+        return expand(spec, facing, s, false);
+    }
+
+    /** @param mirror flip left/right: swaps @L/@R, door hinges and double-chest halves. */
+    public static String expand(String spec, Direction facing, BuildSettings s, boolean mirror) {
+        Direction right = mirror ? facing.getCounterClockWise() : facing.getClockWise();
+        String out = spec
                 .replace("$stripped", "stripped_" + s.furnWood.log)
                 .replace("$log", s.furnWood.log)
                 .replace("$wood", s.furnWood.id)
@@ -41,6 +46,11 @@ public final class Specs {
                 .replace("@F", facing.getOpposite().getSerializedName())
                 .replace("@R", right.getSerializedName())
                 .replace("@L", right.getOpposite().getSerializedName());
+        if (mirror) {
+            out = out.replace("hinge=left", "hinge=#R").replace("hinge=right", "hinge=left").replace("hinge=#R", "hinge=right")
+                    .replace("type=left", "type=#R").replace("type=right", "type=left").replace("type=#R", "type=right");
+        }
+        return out;
     }
 
     /** Parse an expanded spec into a block state, or null if the block doesn't exist. */

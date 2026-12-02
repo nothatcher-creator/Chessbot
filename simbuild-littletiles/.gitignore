@@ -1,8 +1,8 @@
-build/
+/build/
 .gradle/
-run/
-out/
+/run/
+/out/
 *.iml
 .idea/
-eclipse/
-bin/
+/eclipse/
+/bin/

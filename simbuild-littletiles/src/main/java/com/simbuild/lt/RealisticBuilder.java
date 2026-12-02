@@ -65,7 +65,7 @@ public class RealisticBuilder implements SimBuildApi.DetailProvider {
             push = positive ? 16 - r.sub() : r.sub();
         }
         TileBatch batch = new TileBatch(false);
-        for (BlockPos c : furniture.cells(origin, facing)) batch.allowClear(c);
+        for (BlockPos c : furniture.cells(origin, facing, r.settings().mirror)) batch.allowClear(c);
         tf.place(batch, origin, facing, r.settings(), push);
         batch.commit(player, edit);
         return null;
@@ -283,7 +283,7 @@ public class RealisticBuilder implements SimBuildApi.DetailProvider {
         Direction side = r.side();
         if (!side.getAxis().isHorizontal()) return "Click the side of a wall to place a window.";
         if (!Plans.solid(e.peek(r.a()))) return "Windows go into walls.";
-        Box wb = Plans.windowBox(r.a(), side, s.window.w, s.window.h);
+        Box wb = Plans.windowBox(r.a(), side, s.window.w, s.window.h, s.windowRaise);
         Direction.Axis n = side.getAxis();
         int[] d = slab(e, r.a(), side, r.sub());
         int A0 = (n == Direction.Axis.X ? wb.z0() : wb.x0()) * 16, A1 = ((n == Direction.Axis.X ? wb.z1() : wb.x1()) + 1) * 16;

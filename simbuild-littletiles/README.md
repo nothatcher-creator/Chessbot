@@ -3,11 +3,11 @@
 An addon for **SimBuild** that uses **LittleTiles** to build at 1/16th-block detail. It uses the same controls and catalog, but everything looks much more like a real house.
 
 ## Requirements (Forge 1.20.1)
-- SimBuild 1.1.0+
+- SimBuild 1.2.0+
 - LittleTiles 1.6.0 (pre150 or newer)
 - CreativeCore 2.12.30+
 
-Put all four jars in `mods`. Then open the catalog (**B**) → **Themes** → **Build quality** → **Realistic (LittleTiles)**.
+Put all four jars in `mods`. Then open the catalog (**B**) → **Style** → **Build quality** → **Realistic (LittleTiles)**.
 
 ## What changes in Realistic mode
 | Tool | Blocky | Realistic |
@@ -22,6 +22,10 @@ Put all four jars in `mods`. Then open the catalog (**B**) → **Themes** → **
 Realistic and blocky builds mix freely. A realistic roof fits on a blocky house and the other way round.
 Wall decorations (paintings, shelves, mirrors) sit flush against thin walls.
 **Undo (Z)** restores LittleTiles too.
+Realistic furniture can be **mirrored (M)** and windows follow the **height offset** option.
+You can **save realistic builds to My Builds** too, and the LittleTiles detail is kept.
+Saved LittleTiles builds place correctly in the direction you saved them. If you rotate them, the tiles inside each block don't turn with the build.
+In-world ghost previews can't simulate LittleTiles, so Realistic mode shows outlines instead.
 
 ## Adding furniture
 Detailed furniture is in `src/main/resources/assets/simbuild_lt/furniture/detailed.txt`.

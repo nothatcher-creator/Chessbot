@@ -15,7 +15,8 @@ import java.util.List;
 public abstract class Furniture {
     public enum Category {
         LIVING("Living"), BEDROOM("Bedroom"), KITCHEN("Kitchen"), BATHROOM("Bathroom"), DINING("Dining"),
-        OFFICE("Office"), LIGHTING("Lights"), DECOR("Decor"), STORAGE("Storage"), OUTDOOR("Outdoor"), FUN("Fun");
+        OFFICE("Office"), LIGHTING("Lights"), DECOR("Decor"), STORAGE("Storage"), OUTDOOR("Outdoor"), FUN("Fun"),
+        SAVED("My Builds");
         public final String label;
         Category(String label) { this.label = label; }
     }
@@ -59,14 +60,28 @@ public abstract class Furniture {
         return origin.relative(right, r).relative(facing, f).above(y);
     }
 
+    /** Local r after centring, and mirrored (flipped left/right) if asked. */
+    public int mapR(int r, boolean mirror) {
+        int c = r + shiftR();
+        return mirror ? -c : c;
+    }
+
     /** Every cell this piece could occupy (used for the preview and the "is there room?" check). */
-    public List<BlockPos> cells(BlockPos origin, Direction facing) {
+    public List<BlockPos> cells(BlockPos origin, Direction facing, boolean mirror) {
         List<BlockPos> out = new ArrayList<>();
-        int s = shiftR();
         for (int r = minR; r <= maxR; r++)
             for (int y = minY; y <= maxY; y++)
-                for (int f = minF; f <= maxF; f++) out.add(local(origin, facing, r + s, y, f));
+                for (int f = minF; f <= maxF; f++) out.add(local(origin, facing, mapR(r, mirror), y, f));
         return out;
+    }
+
+    public List<BlockPos> cells(BlockPos origin, Direction facing) {
+        return cells(origin, facing, false);
+    }
+
+    /** States to draw for the catalog/ghost preview, keyed by local-to-world position. Empty if not previewable. */
+    public java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> previewBlocks(BlockPos origin, Direction facing, BuildSettings s) {
+        return java.util.Map.of();
     }
 
     public ItemStack icon(BuildSettings s) {
