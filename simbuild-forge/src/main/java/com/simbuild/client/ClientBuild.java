@@ -4,6 +4,9 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simbuild.SimBuild;
 import com.simbuild.build.BuildSettings;
+import com.simbuild.build.Builder;
+import com.simbuild.furniture.Furniture;
+import com.simbuild.furniture.FurnitureCatalog;
 import com.simbuild.build.Palette;
 import com.simbuild.build.Palette.Mode;
 import com.simbuild.build.Plans;
@@ -74,6 +77,11 @@ public final class ClientBuild {
             dragStart = null;
             p.displayClientMessage(Component.literal("Build mode: " + SETTINGS.mode.label()).withStyle(ChatFormatting.AQUA), true);
         }
+        while (ClientModEvents.ROTATE.consumeClick()) {
+            if (!holding) continue;
+            SETTINGS.rotation = (SETTINGS.rotation + 1) % 4;
+            p.displayClientMessage(Component.literal("Rotated " + SETTINGS.rotation * 90 + "\u00b0").withStyle(ChatFormatting.AQUA), true);
+        }
         while (ClientModEvents.UNDO.consumeClick()) {
             if (holding) Network.CHANNEL.sendToServer(new Network.UndoPacket());
         }
@@ -95,17 +103,19 @@ public final class ClientBuild {
                 if (p.isShiftKeyDown()) {
                     p.displayClientMessage(Component.literal("Cancelled").withStyle(ChatFormatting.GRAY), true);
                 } else {
-                    send(mode, dragStart, dragEnd(p, mode, dragStart, hit), Direction.UP);
+                    send(mode, dragStart, dragEnd(p, mode, dragStart, hit), Direction.UP, 0);
                 }
                 dragStart = null;
             }
             // preview
             if (dragStart != null) {
                 BlockPos end = dragEnd(p, mode, dragStart, hit);
-                Box box = Plans.dragBox(mode, dragStart, end, SETTINGS.height);
+                int h = Plans.roomHeight(mc.level, dragStart, SETTINGS);
+                Box box = Plans.dragBox(mode, dragStart, end, h);
                 PREVIEW.add(new Preview(box, 0.3f, 0.9f, 1f));
+                boolean inside = SETTINGS.autoHeight && Plans.insideHeight(mc.level, dragStart) > 0;
                 status = mode == Mode.FLOOR ? box.sx() + " x " + box.sz()
-                        : box.sx() + " x " + box.sz() + "  (" + SETTINGS.height + " high)";
+                        : box.sx() + " x " + box.sz() + "  (" + h + " high" + (inside ? ", inner room" : "") + ")";
             } else if (hit != null) {
                 BlockPos a = dragAnchor(mode, hit);
                 PREVIEW.add(new Preview(Plans.Box.of(a, a), 1f, 1f, 1f));
@@ -114,7 +124,7 @@ public final class ClientBuild {
             dragStart = null;
             if (hit != null) {
                 previewClick(mc, mode, hit);
-                if (useDown && !prevUseDown) send(mode, hit.getBlockPos(), hit.getBlockPos(), hit.getDirection());
+                if (useDown && !prevUseDown) send(mode, hit.getBlockPos(), hit.getBlockPos(), hit.getDirection(), subPixel(hit));
             }
         }
         prevUseDown = useDown;
@@ -152,12 +162,40 @@ public final class ClientBuild {
                 PREVIEW.add(new Preview(Plans.doorBox(mc.level, pos, side, SETTINGS.door), 0.6f, 1f, 0.4f));
                 status = SETTINGS.wood.label() + " " + SETTINGS.door.label();
             }
+            case FURNITURE -> {
+                Furniture f = FurnitureCatalog.byId(SETTINGS.furniture);
+                if (f == null) { status = "Pick something in the catalog (B)"; return; }
+                String problem = Builder.furnitureProblem(f, side);
+                if (problem != null) { PREVIEW.add(new Preview(Box.of(pos, pos), 1f, 0.3f, 0.3f)); status = problem; return; }
+                Direction facing = f.mount == Furniture.Mount.WALL ? side.getOpposite() : furnitureFacing(mc.player);
+                BlockPos origin = Builder.furnitureOrigin(mc.level, f, pos, side);
+                List<BlockPos> cells = f.cells(origin, facing);
+                boolean blocked = Builder.blocked(mc.level, cells);
+                for (BlockPos c : cells) PREVIEW.add(new Preview(Box.of(c, c), blocked ? 1f : 1f, blocked ? 0.3f : 0.85f, blocked ? 0.3f : 0.4f));
+                status = f.name + (blocked ? " - not enough room" : "  (R to rotate)");
+            }
             default -> {}
         }
     }
 
-    private static void send(Mode mode, BlockPos a, BlockPos b, Direction side) {
-        Network.CHANNEL.sendToServer(new Network.BuildPacket(mode.ordinal(), a, b, side, SETTINGS.toArray()));
+    /** Furniture faces away from you, turned by the R key. */
+    private static Direction furnitureFacing(LocalPlayer p) {
+        Direction d = p.getDirection();
+        for (int i = 0; i < SETTINGS.rotation; i++) d = d.getClockWise();
+        return d;
+    }
+
+    /** How far into the clicked block the hit was (in 1/16ths) along the face's axis; LittleTiles walls need this. */
+    private static int subPixel(BlockHitResult hit) {
+        Direction side = hit.getDirection();
+        double v = hit.getLocation().get(side.getAxis()) - hit.getBlockPos().get(side.getAxis());
+        return (int) Math.round(Math.max(0, Math.min(1, v)) * 16);
+    }
+
+    private static void send(Mode mode, BlockPos a, BlockPos b, Direction side, int sub) {
+        Direction facing = mode == Mode.FURNITURE ? furnitureFacing(Minecraft.getInstance().player) : Direction.NORTH;
+        String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : "";
+        Network.CHANNEL.sendToServer(new Network.BuildPacket(mode.ordinal(), a, b, side, facing, sub, extra, SETTINGS.toArray()));
     }
 
     private static BlockHitResult pick(LocalPlayer p) {
@@ -207,7 +245,7 @@ public final class ClientBuild {
             AABB aabb = new AABB(b.x0(), b.y0(), b.z0(), b.x1() + 1, b.y1() + 1, b.z1() + 1).inflate(0.005);
             LevelRenderer.renderLineBox(ps, lines, aabb, pv.r(), pv.g(), pv.b(), 1f);
             // faint grid on the base so it reads like Sims tiles
-            if (b.sx() > 1 || b.sz() > 1) {
+            if (b.sx() > 2 || b.sz() > 2) {
                 for (int x = b.x0() + 1; x <= b.x1(); x++)
                     LevelRenderer.renderLineBox(ps, lines, new AABB(x, b.y0() + 0.01, b.z0(), x, b.y0() + 0.01, b.z1() + 1), pv.r(), pv.g(), pv.b(), 0.35f);
                 for (int z = b.z0() + 1; z <= b.z1(); z++)

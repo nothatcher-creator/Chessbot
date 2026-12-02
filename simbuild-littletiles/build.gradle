@@ -1,0 +1,50 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+}
+
+version = '1.0.0'
+group = 'com.simbuild'
+base { archivesName = 'simbuild-littletiles-1.20.1' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: 'official', version: '1.20.1'
+    copyIdeResources = true
+}
+
+repositories {
+    maven {
+        name = 'Modrinth'
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+// Build SimBuild first: the addon compiles against its classes.
+def simbuild = file('../simbuild-forge/build/classes/java/main')
+
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.20.1-47.4.29'
+    // LittleTiles 1.6.0-pre161 and CreativeCore 2.12.42 for Forge 1.20.1 (Modrinth version ids)
+    compileOnly fg.deobf('maven.modrinth:littletiles:sBbUjEhq')
+    compileOnly fg.deobf('maven.modrinth:creativecore:HGkNDl47')
+    compileOnly files(simbuild)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes([
+            'Specification-Title'   : 'simbuild_lt',
+            'Implementation-Title'  : 'SimBuild LittleTiles',
+            'Implementation-Version': project.version
+        ])
+    }
+    finalizedBy 'reobfJar'
+}

@@ -1,0 +1,60 @@
+package com.simbuild.lt;
+
+import com.simbuild.build.BuildSettings;
+import com.simbuild.furniture.Furniture;
+import com.simbuild.furniture.Specs;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Furniture built from 1/16th-block boxes. Boxes are in local pixels: r to the right, y up,
+ * f away from the player; local cell (0,0,0) spans [0,16) on each axis.
+ */
+public class TileFurniture extends Furniture {
+    public record Part(int r0, int y0, int f0, int r1, int y1, int f1, String spec) {}
+
+    public final List<Part> parts = new ArrayList<>();
+
+    public TileFurniture(String id, String name, String icon, Category cat, Mount mount) {
+        super(id, name, icon, cat, mount);
+    }
+
+    public void add(Part p) {
+        parts.add(p);
+        include(Math.floorDiv(p.r0(), 16), Math.floorDiv(p.y0(), 16), Math.floorDiv(p.f0(), 16));
+        include(Math.floorDiv(p.r1() - 1, 16), Math.floorDiv(p.y1() - 1, 16), Math.floorDiv(p.f1() - 1, 16));
+    }
+
+    @Override
+    public boolean detailed() {
+        return true;
+    }
+
+    /**
+     * Add this piece to a batch. {@code pushPx} moves everything that many pixels along {@code facing}
+     * (used to sit wall items flush against a thin LittleTiles wall).
+     */
+    public void place(TileBatch batch, BlockPos origin, Direction facing, BuildSettings s, int pushPx) {
+        Direction right = facing.getClockWise();
+        int shift = shiftR() * 16;
+        int bx = origin.getX() * 16, by = origin.getY() * 16, bz = origin.getZ() * 16;
+        for (Part p : parts) {
+            BlockState st = Specs.state(Specs.expand(p.spec(), facing, s));
+            if (st == null) continue;
+            int r0 = p.r0() + shift, r1 = p.r1() + shift;
+            // rotate about the centre of the origin cell: world = 8 + (r-8)*right + (f-8)*facing
+            int ax = 8 + (r0 - 8) * right.getStepX() + (p.f0() - 8) * facing.getStepX();
+            int az = 8 + (r0 - 8) * right.getStepZ() + (p.f0() - 8) * facing.getStepZ();
+            int bxx = 8 + (r1 - 8) * right.getStepX() + (p.f1() - 8) * facing.getStepX();
+            int bzz = 8 + (r1 - 8) * right.getStepZ() + (p.f1() - 8) * facing.getStepZ();
+            int px = pushPx * facing.getStepX(), pz = pushPx * facing.getStepZ();
+            batch.box(st,
+                    bx + Math.min(ax, bxx) + px, by + p.y0(), bz + Math.min(az, bzz) + pz,
+                    bx + Math.max(ax, bxx) + px, by + p.y1(), bz + Math.max(az, bzz) + pz);
+        }
+    }
+}

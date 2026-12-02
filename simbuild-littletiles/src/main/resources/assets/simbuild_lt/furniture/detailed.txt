@@ -1,0 +1,292 @@
+# SimBuild realistic furniture (LittleTiles), 1/16th block units
+# > id | Name | icon | floor/wall/ceiling
+# r0 y0 f0 r1 y1 f1 spec    r = right, y = up, f = away from you; cell (0,0,0) is [0,16)
+# Boxes must not overlap. Only full-cube blocks work as tile materials.
+
+@LIVING
+> lt_armchair | Armchair | $color_wool
+1 0 1 3 2 3 $wood_planks
+13 0 1 15 2 3 $wood_planks
+1 0 13 3 2 15 $wood_planks
+13 0 13 15 2 15 $wood_planks
+0 2 0 16 6 16 $color_wool
+3 6 0 13 8 12 white_wool
+0 6 0 3 11 12 $color_wool
+13 6 0 16 11 12 $color_wool
+0 6 12 16 18 16 $color_wool
+> lt_sofa | Sofa | $color_wool
+1 0 1 3 2 3 $wood_planks
+45 0 1 47 2 3 $wood_planks
+1 0 13 3 2 15 $wood_planks
+45 0 13 47 2 15 $wood_planks
+0 2 0 48 6 16 $color_wool
+3 6 0 16 8 12 white_wool
+17 6 0 31 8 12 white_wool
+32 6 0 45 8 12 white_wool
+0 6 0 3 11 12 $color_wool
+45 6 0 48 11 12 $color_wool
+0 6 12 48 18 16 $color_wool
+> lt_coffee_table | Coffee Table | $wood_planks
+3 0 3 5 7 5 $wood_planks
+27 0 3 29 7 5 $wood_planks
+3 0 11 5 7 13 $wood_planks
+27 0 11 29 7 13 $wood_planks
+2 7 2 30 9 14 $wood_planks
+5 3 4 27 4 12 $stripped
+> lt_glass_table | Glass Coffee Table | glass
+3 0 3 5 7 5 iron_block
+27 0 3 29 7 5 iron_block
+3 0 11 5 7 13 iron_block
+27 0 11 29 7 13 iron_block
+2 7 2 30 8 14 glass
+> lt_side_table | Side Table | $wood_planks
+5 0 5 11 1 11 $wood_planks
+7 1 7 9 10 9 $wood_planks
+3 10 3 13 12 13 $wood_planks
+> lt_tv | TV Unit | black_concrete
+0 0 4 48 8 16 $wood_planks
+2 2 3 22 6 4 $stripped
+26 2 3 46 6 4 $stripped
+22 8 12 26 10 14 iron_block
+6 10 13 42 30 14 black_concrete
+> lt_bookcase | Bookcase | bookshelf
+0 0 4 1 31 16 $wood_planks
+31 0 4 32 31 16 $wood_planks
+0 31 4 32 32 16 $wood_planks
+1 0 4 31 1 16 $wood_planks
+1 10 4 31 11 16 $wood_planks
+1 21 4 31 22 16 $wood_planks
+1 1 15 31 10 16 $wood_planks
+1 11 15 31 21 16 $wood_planks
+1 22 15 31 31 16 $wood_planks
+2 1 6 4 8 15 red_concrete
+4 1 6 6 9 15 blue_concrete
+6 1 6 7 7 15 yellow_concrete
+7 1 6 9 9 15 green_concrete
+12 1 6 14 8 15 brown_concrete
+14 1 6 16 9 15 black_concrete
+3 11 6 5 19 15 orange_concrete
+5 11 6 7 18 15 white_concrete
+7 11 6 9 19 15 purple_concrete
+20 11 6 22 18 15 cyan_concrete
+22 11 6 24 19 15 red_concrete
+24 11 6 25 17 15 gray_concrete
+4 22 6 6 29 15 light_blue_concrete
+6 22 6 8 30 15 lime_concrete
+24 22 6 26 29 15 magenta_concrete
+26 22 6 28 30 15 brown_concrete
+> lt_fireplace | Fireplace | bricks
+0 0 6 10 24 16 bricks
+38 0 6 48 24 16 bricks
+10 16 6 38 24 16 bricks
+10 0 12 38 16 16 bricks
+0 24 4 48 26 16 $wood_planks
+8 26 10 40 48 16 bricks
+14 0 8 34 3 11 $log
+16 3 8 32 6 11 shroomlight
+> lt_rug | Rug | $color_wool
+2 0 2 46 1 30 $color_wool
+0 0 0 48 1 2 white_wool
+0 0 30 48 1 32 white_wool
+0 0 2 2 1 30 white_wool
+46 0 2 48 1 30 white_wool
+> lt_plant | Potted Plant | moss_block
+4 0 4 12 6 12 terracotta
+7 6 7 9 9 9 $log
+3 9 3 13 18 13 moss_block
+> lt_piano | Piano | black_concrete
+1 0 11 3 8 15 black_concrete
+29 0 11 31 8 15 black_concrete
+0 8 2 32 12 10 black_concrete
+1 12 3 31 13 9 white_concrete
+0 8 10 32 28 16 black_concrete
+
+@BEDROOM
+> lt_double_bed | Double Bed | $color_wool
+0 0 0 2 2 2 $wood_planks
+30 0 0 32 2 2 $wood_planks
+0 2 0 32 6 30 $wood_planks
+1 6 0 31 9 30 white_wool
+1 9 0 31 10 22 $color_wool
+3 9 24 14 12 30 white_wool
+18 9 24 29 12 30 white_wool
+0 0 30 32 22 32 $wood_planks
+> lt_single_bed | Single Bed | $color_wool
+0 0 0 2 2 2 $wood_planks
+14 0 0 16 2 2 $wood_planks
+0 2 0 16 6 30 $wood_planks
+1 6 0 15 9 30 white_wool
+1 9 0 15 10 22 $color_wool
+3 9 24 13 12 30 white_wool
+0 0 30 16 18 32 $wood_planks
+> lt_nightstand | Nightstand + Lamp | glowstone
+1 0 1 15 12 15 $wood_planks
+2 6 0 14 7 1 $stripped
+7 8 0 9 9 1 gold_block
+6 12 6 10 13 10 iron_block
+7 13 7 9 18 9 iron_block
+6 18 6 10 19 10 glowstone
+4 19 4 12 24 12 white_wool
+> lt_wardrobe | Wardrobe | $wood_planks
+0 0 2 32 32 16 $wood_planks
+1 1 1 15 31 2 $stripped
+17 1 1 31 31 2 $stripped
+13 14 0 14 18 1 gold_block
+18 14 0 19 18 1 gold_block
+> lt_dresser | Dresser | $wood_planks
+0 0 2 32 14 16 $wood_planks
+1 1 1 31 6 2 $stripped
+1 8 1 31 13 2 $stripped
+15 3 0 17 4 1 gold_block
+15 10 0 17 11 1 gold_block
+4 14 10 28 30 11 glass
+4 30 10 28 32 12 $wood_planks
+
+@KITCHEN
+> lt_counter | Counter | smooth_quartz
+0 0 3 16 2 16 black_concrete
+0 2 1 16 14 16 $wood_planks
+1 3 0 15 13 1 $stripped
+0 14 0 16 16 16 smooth_quartz
+> lt_sink | Kitchen Sink | iron_block
+0 0 3 16 2 16 black_concrete
+0 2 1 16 12 16 $wood_planks
+0 12 0 16 16 3 smooth_quartz
+0 12 13 16 16 16 smooth_quartz
+0 12 3 3 16 13 smooth_quartz
+13 12 3 16 16 13 smooth_quartz
+3 12 3 13 13 13 iron_block
+7 16 13 9 20 15 iron_block
+7 19 9 9 20 13 iron_block
+> lt_stove | Stove | black_concrete
+0 0 1 16 14 16 iron_block
+3 3 0 13 10 1 black_stained_glass
+0 14 0 16 15 16 black_concrete
+2 15 2 6 16 6 gray_concrete
+10 15 2 14 16 6 gray_concrete
+2 15 10 6 16 14 gray_concrete
+10 15 10 14 16 14 gray_concrete
+> lt_fridge | Fridge | white_concrete
+1 0 2 15 32 16 white_concrete
+1 0 1 15 19 2 white_concrete
+1 20 1 15 32 2 white_concrete
+12 8 0 13 16 1 iron_block
+12 23 0 13 29 1 iron_block
+> lt_island | Kitchen Island | smooth_quartz
+0 0 1 32 14 15 $wood_planks
+0 14 0 32 16 16 smooth_quartz
+> lt_stool | Bar Stool | $color_wool
+4 0 4 12 1 12 iron_block
+7 1 7 9 12 9 iron_block
+3 12 3 13 14 13 $color_wool
+> lt_upper_cabinet | Upper Cabinet | $wood_planks | wall
+0 0 6 32 12 16 $wood_planks
+1 1 5 15 11 6 $stripped
+17 1 5 31 11 6 $stripped
+
+@BATHROOM
+> lt_toilet | Toilet | white_concrete
+5 0 3 11 6 11 white_concrete
+4 6 2 12 9 12 white_concrete
+3 6 12 13 16 16 white_concrete
+3 16 12 13 17 16 smooth_quartz
+> lt_bathtub | Bathtub | white_concrete
+0 0 0 16 2 32 white_concrete
+0 2 0 2 10 32 white_concrete
+14 2 0 16 10 32 white_concrete
+2 2 0 14 10 2 white_concrete
+2 2 30 14 10 32 white_concrete
+2 2 2 14 8 30 light_blue_stained_glass
+7 10 29 9 13 31 iron_block
+> lt_shower | Shower | glass
+0 0 0 16 1 16 white_concrete
+0 1 0 1 30 16 glass
+1 1 0 16 30 1 glass
+6 28 12 10 29 16 iron_block
+> lt_vanity | Bathroom Vanity | smooth_quartz
+0 0 3 16 2 16 black_concrete
+0 2 1 16 12 16 white_concrete
+0 12 0 16 16 3 smooth_quartz
+0 12 13 16 16 16 smooth_quartz
+0 12 3 3 16 13 smooth_quartz
+13 12 3 16 16 13 smooth_quartz
+3 12 3 13 13 13 white_concrete
+7 16 13 9 20 15 iron_block
+2 20 15 14 32 16 glass
+> lt_washer | Washing Machine | white_concrete
+1 0 1 15 15 16 white_concrete
+4 4 0 12 12 1 light_gray_stained_glass
+
+@DINING
+> lt_chair | Chair | $wood_planks
+2 0 2 4 7 4 $wood_planks
+12 0 2 14 7 4 $wood_planks
+2 0 12 4 7 14 $wood_planks
+12 0 12 14 7 14 $wood_planks
+1 7 1 15 9 15 $wood_planks
+2 9 13 4 22 15 $wood_planks
+12 9 13 14 22 15 $wood_planks
+4 14 13 12 21 14 $stripped
+> lt_table_4 | Dining Table | $wood_planks
+2 0 2 4 14 4 $wood_planks
+28 0 2 30 14 4 $wood_planks
+2 0 28 4 14 30 $wood_planks
+28 0 28 30 14 30 $wood_planks
+1 14 1 31 16 31 $wood_planks
+> lt_round_table | Round Table | $wood_planks
+5 0 5 11 1 11 $wood_planks
+7 1 7 9 14 9 $wood_planks
+4 14 1 12 16 15 $wood_planks
+1 14 4 4 16 12 $wood_planks
+12 14 4 15 16 12 $wood_planks
+
+@OFFICE
+> lt_desk | Desk + Computer | black_concrete
+1 0 1 3 13 3 $wood_planks
+1 0 11 3 13 13 $wood_planks
+20 0 1 31 13 13 $wood_planks
+21 3 0 30 6 1 $stripped
+21 8 0 30 11 1 $stripped
+0 13 0 32 15 14 $wood_planks
+10 15 9 22 23 10 black_concrete
+15 15 10 17 18 12 iron_block
+10 15 3 20 16 6 white_concrete
+> lt_office_chair | Office Chair | black_wool
+4 0 4 12 1 12 iron_block
+7 1 7 9 6 9 iron_block
+3 6 2 13 8 13 black_wool
+3 8 13 13 20 15 black_wool
+
+@LIGHTING
+> lt_floor_lamp | Floor Lamp | glowstone
+5 0 5 11 1 11 iron_block
+7 1 7 9 21 9 iron_block
+6 21 6 10 22 10 glowstone
+3 22 3 13 29 13 white_wool
+> lt_ceiling_light | Ceiling Light | glowstone | ceiling
+5 15 5 11 16 11 iron_block
+3 13 3 13 15 13 glowstone
+> lt_pendant | Pendant Light | glowstone | ceiling
+7 10 7 9 16 9 black_concrete
+4 5 4 12 10 12 $color_concrete
+6 4 6 10 5 10 glowstone
+
+@DECOR
+> lt_painting | Painting | $color_concrete | wall
+2 2 15 30 22 16 $color_concrete
+0 0 15 32 2 16 $wood_planks
+0 22 15 32 24 16 $wood_planks
+0 2 15 2 22 16 $wood_planks
+30 2 15 32 22 16 $wood_planks
+> lt_wall_shelf | Wall Shelf | $wood_planks | wall
+0 8 12 32 9 16 $wood_planks
+2 9 12 4 15 16 red_concrete
+4 9 12 6 16 16 blue_concrete
+6 9 12 7 14 16 yellow_concrete
+22 9 12 26 12 15 terracotta
+> lt_mirror | Wall Mirror | glass | wall
+1 1 15 15 23 16 glass
+0 0 15 16 1 16 gold_block
+0 23 15 16 24 16 gold_block
+0 1 15 1 23 16 gold_block
+15 1 15 16 23 16 gold_block

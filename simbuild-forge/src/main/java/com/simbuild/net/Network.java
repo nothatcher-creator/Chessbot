@@ -1,6 +1,7 @@
 package com.simbuild.net;
 
 import com.simbuild.SimBuild;
+import com.simbuild.api.SimBuildApi;
 import com.simbuild.build.BuildSettings;
 import com.simbuild.build.Builder;
 import com.simbuild.build.Palette;
@@ -19,7 +20,7 @@ import java.util.function.Supplier;
 public final class Network {
     private Network() {}
 
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(SimBuild.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -31,9 +32,10 @@ public final class Network {
     }
 
     /** Client -> server: "build this". */
-    public record BuildPacket(int mode, BlockPos a, BlockPos b, Direction side, int[] settings) {
+    public record BuildPacket(int mode, BlockPos a, BlockPos b, Direction side, Direction facing, int sub, String extra, int[] settings) {
         public BuildPacket(FriendlyByteBuf buf) {
-            this(buf.readVarInt(), buf.readBlockPos(), buf.readBlockPos(), buf.readEnum(Direction.class), buf.readVarIntArray(64));
+            this(buf.readVarInt(), buf.readBlockPos(), buf.readBlockPos(), buf.readEnum(Direction.class), buf.readEnum(Direction.class),
+                    buf.readVarInt(), buf.readUtf(64), buf.readVarIntArray(64));
         }
 
         public void encode(FriendlyByteBuf buf) {
@@ -41,13 +43,18 @@ public final class Network {
             buf.writeBlockPos(a);
             buf.writeBlockPos(b);
             buf.writeEnum(side);
+            buf.writeEnum(facing);
+            buf.writeVarInt(sub);
+            buf.writeUtf(extra, 64);
             buf.writeVarIntArray(settings);
         }
 
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ServerPlayer player = ctx.get().getSender();
             if (player != null) {
-                Builder.handle(player, Palette.get(Palette.Mode.values(), mode), a, b, side, BuildSettings.fromArray(settings));
+                BuildSettings s = BuildSettings.fromArray(settings);
+                Builder.handle(player, new SimBuildApi.Request(Palette.get(Palette.Mode.values(), mode), a, b, side, facing,
+                        Math.max(0, Math.min(16, sub)), extra, s));
             }
             ctx.get().setPacketHandled(true);
         }

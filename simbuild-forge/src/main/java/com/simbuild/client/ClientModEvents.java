@@ -17,12 +17,14 @@ public final class ClientModEvents {
     public static final KeyMapping CATALOG = new KeyMapping("key.simbuild.catalog", InputConstants.KEY_B, CATEGORY);
     public static final KeyMapping MODE = new KeyMapping("key.simbuild.mode", InputConstants.KEY_V, CATEGORY);
     public static final KeyMapping UNDO = new KeyMapping("key.simbuild.undo", InputConstants.KEY_Z, CATEGORY);
+    public static final KeyMapping ROTATE = new KeyMapping("key.simbuild.rotate", InputConstants.KEY_R, CATEGORY);
 
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(CATALOG);
         event.register(MODE);
         event.register(UNDO);
+        event.register(ROTATE);
     }
 
     @SubscribeEvent

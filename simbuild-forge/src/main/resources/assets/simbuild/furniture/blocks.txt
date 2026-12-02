@@ -1,0 +1,591 @@
+# SimBuild furniture (vanilla blocks)
+# > id | Name | icon | floor/wall/ceiling
+# r y f spec      r = right, y = up, f = away from you
+# $wood $log $stripped = chosen wood, $color = chosen fabric colour
+# @B away  @F toward you  @L left  @R right  @FA/@RA axis away/across
+
+@LIVING
+> armchair | Armchair | $wood_stairs
+0 0 0 $wood_stairs[facing=@B]
+-1 0 0 $wood_trapdoor[open=true,facing=@L]
+1 0 0 $wood_trapdoor[open=true,facing=@R]
+> sofa | Sofa | $wood_stairs
+-1 0 0 $wood_stairs[facing=@B]
+0 0 0 $wood_stairs[facing=@B]
+1 0 0 $wood_stairs[facing=@B]
+-2 0 0 $wood_trapdoor[open=true,facing=@L]
+2 0 0 $wood_trapdoor[open=true,facing=@R]
+> loveseat | Loveseat | $wood_stairs
+0 0 0 $wood_stairs[facing=@B]
+1 0 0 $wood_stairs[facing=@B]
+-1 0 0 $wood_trapdoor[open=true,facing=@L]
+2 0 0 $wood_trapdoor[open=true,facing=@R]
+> corner_sofa | Corner Sofa | $wood_stairs
+-1 0 2 $wood_stairs[facing=@B]
+0 0 2 $wood_stairs[facing=@B]
+1 0 2 $wood_stairs[facing=@B]
+-1 0 1 $wood_stairs[facing=@L]
+-1 0 0 $wood_stairs[facing=@L]
+2 0 2 $wood_trapdoor[open=true,facing=@R]
+> modern_sofa | White Sofa | quartz_stairs
+-1 0 0 quartz_stairs[facing=@B]
+0 0 0 quartz_stairs[facing=@B]
+1 0 0 quartz_stairs[facing=@B]
+-2 0 0 smooth_quartz_slab
+2 0 0 smooth_quartz_slab
+> fabric_sofa | Fabric Sofa | $color_wool
+-1 0 1 $color_wool
+0 0 1 $color_wool
+1 0 1 $color_wool
+-1 0 0 $color_carpet
+0 0 0 $color_carpet
+1 0 0 $color_carpet
+-2 0 0 $color_wool
+2 0 0 $color_wool
+-2 0 1 $color_wool
+2 0 1 $color_wool
+> beanbag | Beanbag | $color_wool
+0 0 0 $color_carpet
+> coffee_table | Coffee Table | $wood_slab
+0 0 0 $wood_slab
+1 0 0 $wood_slab
+> glass_table | Glass Coffee Table | glass
+0 0 0 $wood_slab
+1 0 0 $wood_slab
+> side_table | Side Table | $wood_fence
+0 0 0 $wood_fence
+0 1 0 potted_red_tulip
+> tv | TV Stand | black_stained_glass_pane
+-1 0 0 $wood_stairs[half=top,facing=@B]
+0 0 0 $wood_stairs[half=top,facing=@B]
+1 0 0 $wood_stairs[half=top,facing=@B]
+-1 1 0 black_stained_glass_pane
+0 1 0 black_stained_glass_pane
+1 1 0 black_stained_glass_pane
+-1 2 0 black_stained_glass_pane
+0 2 0 black_stained_glass_pane
+1 2 0 black_stained_glass_pane
+> wall_tv | Wall TV | black_stained_glass_pane | wall
+-1 0 0 black_stained_glass_pane
+0 0 0 black_stained_glass_pane
+1 0 0 black_stained_glass_pane
+-1 1 0 black_stained_glass_pane
+0 1 0 black_stained_glass_pane
+1 1 0 black_stained_glass_pane
+> fireplace | Fireplace | campfire
+-1 0 1 bricks
+0 0 1 bricks
+1 0 1 bricks
+-1 1 1 bricks
+0 1 1 bricks
+1 1 1 bricks
+-1 2 1 bricks
+0 2 1 bricks
+1 2 1 bricks
+0 3 1 bricks
+-1 0 0 bricks
+0 0 0 campfire[lit=true,facing=@F]
+1 0 0 bricks
+-1 1 0 brick_stairs[half=top,facing=@B]
+0 1 0 brick_stairs[half=top,facing=@B]
+1 1 0 brick_stairs[half=top,facing=@B]
+> rug | Rug | $color_carpet
+0 0 0 $color_carpet
+1 0 0 $color_carpet
+0 0 1 $color_carpet
+1 0 1 $color_carpet
+> big_rug | Big Rug | white_carpet
+-1 0 0 $color_carpet
+0 0 0 $color_carpet
+1 0 0 $color_carpet
+-1 0 1 $color_carpet
+0 0 1 white_carpet
+1 0 1 $color_carpet
+-1 0 2 $color_carpet
+0 0 2 $color_carpet
+1 0 2 $color_carpet
+> piano | Piano | black_concrete
+0 0 0 $wood_slab
+-1 0 1 quartz_slab[type=top]
+0 0 1 quartz_slab[type=top]
+1 0 1 quartz_slab[type=top]
+-1 0 2 black_concrete
+0 0 2 black_concrete
+1 0 2 black_concrete
+-1 1 2 black_concrete
+0 1 2 black_concrete
+1 1 2 black_concrete
+> bookcase | Bookcase | bookshelf
+-1 0 0 bookshelf
+0 0 0 bookshelf
+1 0 0 bookshelf
+-1 1 0 bookshelf
+0 1 0 bookshelf
+1 1 0 bookshelf
+-1 2 0 $wood_slab
+0 2 0 $wood_slab
+1 2 0 $wood_slab
+
+@BEDROOM
+> single_bed | Single Bed | $color_bed
+0 0 0 $color_bed[part=foot,facing=@B]
+0 0 1 $color_bed[part=head,facing=@B]
+> double_bed | Double Bed | $color_bed
+0 0 0 $color_bed[part=foot,facing=@B]
+0 0 1 $color_bed[part=head,facing=@B]
+1 0 0 $color_bed[part=foot,facing=@B]
+1 0 1 $color_bed[part=head,facing=@B]
+0 0 2 $wood_planks
+1 0 2 $wood_planks
+> canopy_bed | Canopy Bed | $wood_fence
+0 0 0 $color_bed[part=foot,facing=@B]
+0 0 1 $color_bed[part=head,facing=@B]
+1 0 0 $color_bed[part=foot,facing=@B]
+1 0 1 $color_bed[part=head,facing=@B]
+-1 0 0 $wood_fence
+-1 1 0 $wood_fence
+2 0 0 $wood_fence
+2 1 0 $wood_fence
+-1 0 1 $wood_fence
+-1 1 1 $wood_fence
+2 0 1 $wood_fence
+2 1 1 $wood_fence
+-1 2 0 $wood_slab
+0 2 0 $color_wool
+1 2 0 $color_wool
+2 2 0 $wood_slab
+-1 2 1 $wood_slab
+0 2 1 $color_wool
+1 2 1 $color_wool
+2 2 1 $wood_slab
+> bunk_bed | Bunk Bed | $color_bed
+0 0 0 $color_bed[part=foot,facing=@B]
+0 0 1 $color_bed[part=head,facing=@B]
+0 1 0 $color_bed[part=foot,facing=@B]
+0 1 1 $color_bed[part=head,facing=@B]
+1 0 0 $wood_fence
+1 1 0 $wood_fence
+1 0 1 $wood_fence
+1 1 1 $wood_fence
+> nightstand | Nightstand | barrel
+0 0 0 barrel[facing=up]
+0 1 0 lantern
+> dresser | Dresser | chest
+0 0 0 chest[facing=@F,type=right]
+1 0 0 chest[facing=@F,type=left]
+0 1 0 potted_azure_bluet
+> wardrobe | Wardrobe | $wood_door
+0 0 1 $wood_planks
+1 0 1 $wood_planks
+0 1 1 $wood_planks
+1 1 1 $wood_planks
+0 0 0 $wood_door[facing=@F,half=lower,hinge=right]
+0 1 0 $wood_door[facing=@F,half=upper,hinge=right]
+1 0 0 $wood_door[facing=@F,half=lower,hinge=left]
+1 1 0 $wood_door[facing=@F,half=upper,hinge=left]
+0 2 0 $wood_slab
+1 2 0 $wood_slab
+0 2 1 $wood_slab
+1 2 1 $wood_slab
+> vanity | Vanity | glass_pane
+0 0 0 $wood_stairs[half=top,facing=@B]
+1 0 0 $wood_stairs[half=top,facing=@B]
+0 1 0 candle[candles=2]
+0 1 1 glass_pane
+1 1 1 glass_pane
+0 2 1 glass_pane
+1 2 1 glass_pane
+> toy_chest | Toy Chest | chest
+0 0 0 chest[facing=@F]
+0 1 0 $color_carpet
+
+@KITCHEN
+> counter | Counter | $wood_stairs
+0 0 0 $wood_stairs[half=top,facing=@B]
+> counter_3 | Counter (3) | $wood_stairs
+-1 0 0 $wood_stairs[half=top,facing=@B]
+0 0 0 $wood_stairs[half=top,facing=@B]
+1 0 0 $wood_stairs[half=top,facing=@B]
+> marble_counter | Marble Counter | smooth_quartz
+-1 0 0 smooth_quartz
+0 0 0 smooth_quartz
+1 0 0 smooth_quartz
+> sink | Kitchen Sink | cauldron
+-1 0 0 $wood_stairs[half=top,facing=@B]
+0 0 0 water_cauldron[level=3]
+1 0 0 $wood_stairs[half=top,facing=@B]
+0 1 1 tripwire_hook[facing=@F]
+> stove | Stove | smoker
+0 0 0 smoker[facing=@F]
+0 2 0 iron_trapdoor[half=top]
+> oven | Oven | blast_furnace
+0 0 0 blast_furnace[facing=@F]
+> fridge | Fridge | iron_door
+0 0 1 iron_block
+0 1 1 iron_block
+0 0 0 iron_door[facing=@F,half=lower,hinge=left]
+0 1 0 iron_door[facing=@F,half=upper,hinge=left]
+> island | Kitchen Island | smooth_quartz
+-1 0 0 $wood_stairs[half=top,facing=@F]
+0 0 0 $wood_stairs[half=top,facing=@F]
+1 0 0 $wood_stairs[half=top,facing=@F]
+-1 0 1 $wood_stairs[half=top,facing=@B]
+0 0 1 $wood_stairs[half=top,facing=@B]
+1 0 1 $wood_stairs[half=top,facing=@B]
+> bar_stool | Bar Stool | $color_carpet
+0 0 0 $wood_fence
+0 1 0 $color_carpet
+> wall_cabinet | Wall Cabinet | barrel | wall
+0 0 0 barrel[facing=@F]
+1 0 0 barrel[facing=@F]
+> pantry | Pantry | barrel
+0 0 0 barrel[facing=@F]
+0 1 0 barrel[facing=@F]
+> coffee_machine | Coffee Machine | brewing_stand
+0 0 0 brewing_stand
+> trash_can | Trash Can | composter
+0 0 0 composter
+> hanging_pots | Hanging Pots | chain | ceiling
+0 0 0 chain
+0 -1 0 lantern[hanging=true]
+
+@BATHROOM
+> toilet | Toilet | cauldron
+0 0 0 cauldron
+0 0 1 quartz_block
+0 1 1 quartz_slab
+> bathtub | Bathtub | water_bucket
+0 0 0 water_cauldron[level=3]
+0 0 1 water_cauldron[level=3]
+0 1 2 tripwire_hook[facing=@F]
+> shower | Shower | glass_pane
+-1 0 0 glass_pane
+-1 1 0 glass_pane
+1 0 0 glass_pane
+1 1 0 glass_pane
+0 0 0 light_blue_carpet
+0 2 0 iron_trapdoor[half=top]
+> bath_sink | Bathroom Sink | water_cauldron
+0 0 0 diorite_wall
+0 1 0 water_cauldron[level=3]
+> towel | Towel | $color_banner | wall
+0 0 0 $color_wall_banner[facing=@F]
+> towel_pair | Towel Pair | white_banner | wall
+0 0 0 white_wall_banner[facing=@F]
+1 0 0 $color_wall_banner[facing=@F]
+> washer | Washing Machine | dropper
+0 0 0 dropper[facing=@F]
+> laundry_basket | Laundry Basket | barrel
+0 0 0 barrel[facing=up,open=true]
+> bath_mat | Bath Mat | white_carpet
+0 0 0 white_carpet
+
+@DINING
+> chair | Chair | $wood_stairs
+0 0 0 $wood_stairs[facing=@B]
+> tall_chair | High-back Chair | $wood_trapdoor
+0 0 0 $wood_stairs[facing=@B]
+0 1 0 $wood_trapdoor[open=true,facing=@F]
+> table_2 | Table for 2 | $wood_trapdoor
+0 0 1 $wood_trapdoor[half=top]
+0 0 0 $wood_stairs[facing=@F]
+0 0 2 $wood_stairs[facing=@B]
+> table_4 | Table for 4 | $wood_trapdoor
+0 0 1 $wood_trapdoor[half=top]
+1 0 1 $wood_trapdoor[half=top]
+0 0 0 $wood_stairs[facing=@F]
+1 0 0 $wood_stairs[facing=@F]
+0 0 2 $wood_stairs[facing=@B]
+1 0 2 $wood_stairs[facing=@B]
+> table_6 | Table for 6 | $wood_trapdoor
+-1 0 1 $wood_trapdoor[half=top]
+0 0 1 $wood_trapdoor[half=top]
+1 0 1 $wood_trapdoor[half=top]
+-1 0 0 $wood_stairs[facing=@F]
+0 0 0 $wood_stairs[facing=@F]
+1 0 0 $wood_stairs[facing=@F]
+-1 0 2 $wood_stairs[facing=@B]
+0 0 2 $wood_stairs[facing=@B]
+1 0 2 $wood_stairs[facing=@B]
+> banquet | Banquet Table | candle
+-1 0 1 $wood_trapdoor[half=top]
+0 0 1 $wood_trapdoor[half=top]
+1 0 1 $wood_trapdoor[half=top]
+-1 0 2 $wood_trapdoor[half=top]
+0 0 2 $wood_trapdoor[half=top]
+1 0 2 $wood_trapdoor[half=top]
+-1 0 0 $wood_stairs[facing=@F]
+0 0 0 $wood_stairs[facing=@F]
+1 0 0 $wood_stairs[facing=@F]
+-1 0 3 $wood_stairs[facing=@B]
+0 0 3 $wood_stairs[facing=@B]
+1 0 3 $wood_stairs[facing=@B]
+-2 0 1 $wood_stairs[facing=@L]
+-2 0 2 $wood_stairs[facing=@L]
+2 0 1 $wood_stairs[facing=@R]
+2 0 2 $wood_stairs[facing=@R]
+> china_cabinet | China Cabinet | glass
+0 0 0 $wood_planks
+1 0 0 $wood_planks
+0 1 0 glass
+1 1 0 glass
+0 2 0 $wood_slab
+1 2 0 $wood_slab
+> sideboard | Sideboard | barrel
+-1 0 0 barrel[facing=@F]
+0 0 0 barrel[facing=@F]
+1 0 0 barrel[facing=@F]
+0 1 0 candle[candles=3,lit=true]
+
+@OFFICE
+> desk | Desk | $wood_trapdoor
+0 0 1 $wood_trapdoor[half=top]
+1 0 1 barrel[facing=@F]
+0 0 0 $wood_stairs[facing=@F]
+> computer_desk | Computer Desk | black_stained_glass_pane
+0 0 1 $wood_trapdoor[half=top]
+1 0 1 $wood_trapdoor[half=top]
+0 1 1 black_stained_glass_pane
+1 1 1 black_stained_glass_pane
+0 0 0 $wood_stairs[facing=@F]
+> bookshelf | Bookshelf | bookshelf
+0 0 0 bookshelf
+1 0 0 bookshelf
+0 1 0 bookshelf
+1 1 0 bookshelf
+> tall_bookshelf | Tall Bookshelf | chiseled_bookshelf
+-1 0 0 bookshelf
+0 0 0 chiseled_bookshelf[facing=@F]
+1 0 0 bookshelf
+-1 1 0 chiseled_bookshelf[facing=@F]
+0 1 0 bookshelf
+1 1 0 chiseled_bookshelf[facing=@F]
+-1 2 0 bookshelf
+0 2 0 bookshelf
+1 2 0 bookshelf
+> lectern | Lectern | lectern
+0 0 0 lectern[facing=@F]
+> map_table | Map Table | cartography_table
+0 0 0 cartography_table
+> filing | Filing Cabinet | barrel
+0 0 0 barrel[facing=@F]
+0 1 0 barrel[facing=@F]
+> globe | Globe | $wood_fence
+0 0 0 $wood_fence
+0 1 0 light_blue_stained_glass
+
+@LIGHTING
+> floor_lamp | Floor Lamp | lantern
+0 0 0 $wood_fence
+0 1 0 lantern
+> table_lamp | Table Lamp | lantern
+0 0 0 lantern
+> candles | Candles | candle
+0 0 0 $color_candle[candles=4,lit=true]
+> hanging_lantern | Hanging Lantern | lantern | ceiling
+0 0 0 chain
+0 -1 0 lantern[hanging=true]
+> soul_lantern | Soul Lantern | soul_lantern | ceiling
+0 0 0 chain
+0 -1 0 soul_lantern[hanging=true]
+> chandelier | Chandelier | chain | ceiling
+0 0 0 chain
+0 -1 0 $wood_fence
+-1 -1 0 $wood_fence
+1 -1 0 $wood_fence
+0 -1 -1 $wood_fence
+0 -1 1 $wood_fence
+-1 -2 0 lantern[hanging=true]
+1 -2 0 lantern[hanging=true]
+0 -2 -1 lantern[hanging=true]
+0 -2 1 lantern[hanging=true]
+> pendant | Pendant Light | end_rod | ceiling
+0 0 0 chain
+0 -1 0 end_rod[facing=down]
+> ceiling_panel | Ceiling Light | pearlescent_froglight | ceiling
+0 0 0 pearlescent_froglight
+> sconce | Wall Torch | torch | wall
+0 0 0 wall_torch[facing=@F]
+> lamp_post | Lamp Post | stone_brick_wall
+0 0 0 stone_brick_wall
+0 1 0 stone_brick_wall
+0 2 0 lantern
+> sea_lamp | Glow Lamp | sea_lantern
+0 0 0 $wood_fence
+0 1 0 sea_lantern
+
+@DECOR
+> fern | Potted Fern | fern
+0 0 0 potted_fern
+> azalea | Potted Azalea | flowering_azalea
+0 0 0 potted_flowering_azalea_bush
+> tulip | Potted Tulip | red_tulip
+0 0 0 potted_red_tulip
+> cactus | Potted Cactus | cactus
+0 0 0 potted_cactus
+> bamboo_pot | Potted Bamboo | bamboo
+0 0 0 potted_bamboo
+> bush | Indoor Tree | flowering_azalea
+0 0 0 flowering_azalea
+> vase | Vase | decorated_pot
+0 0 0 decorated_pot[facing=@F]
+> banner | Wall Banner | $color_banner | wall
+0 0 0 $color_wall_banner[facing=@F]
+> amethyst | Crystal | amethyst_cluster
+0 0 0 amethyst_cluster[facing=up]
+> petals | Flower Petals | pink_petals
+0 0 0 pink_petals[flower_amount=4,facing=@F]
+> cake | Cake | cake
+0 0 0 cake
+> bell | Bell | bell
+0 0 0 bell[attachment=floor,facing=@F]
+> flower_box | Flower Box | moss_block | wall
+0 0 0 $wood_trapdoor[half=top,facing=@F]
+1 0 0 $wood_trapdoor[half=top,facing=@F]
+0 1 0 potted_red_tulip
+1 1 0 potted_blue_orchid
+> target | Dart Board | target | wall
+0 0 0 target
+
+@STORAGE
+> chest | Chest | chest
+0 0 0 chest[facing=@F]
+> double_chest | Double Chest | chest
+0 0 0 chest[facing=@F,type=right]
+1 0 0 chest[facing=@F,type=left]
+> barrel | Barrel | barrel
+0 0 0 barrel[facing=up]
+> crates | Crate Stack | barrel
+0 0 0 barrel[facing=@F]
+1 0 0 barrel[facing=up]
+0 1 0 barrel[facing=@F]
+> shulker | Storage Box | $color_shulker_box
+0 0 0 $color_shulker_box
+> shelf | Wall Shelf | $wood_slab | wall
+0 0 0 $wood_slab[type=top]
+1 0 0 $wood_slab[type=top]
+0 1 0 potted_fern
+1 1 0 candle[candles=2]
+> armory | Tool Rack | smithing_table
+0 0 0 smithing_table
+1 0 0 grindstone[face=floor,facing=@F]
+
+@OUTDOOR
+> bench | Park Bench | $wood_stairs
+-1 0 0 $wood_stairs[facing=@B]
+0 0 0 $wood_stairs[facing=@B]
+1 0 0 $wood_stairs[facing=@B]
+-2 0 0 $wood_trapdoor[open=true,facing=@L]
+2 0 0 $wood_trapdoor[open=true,facing=@R]
+> picnic | Picnic Table | $wood_trapdoor
+0 0 0 $wood_slab
+1 0 0 $wood_slab
+0 0 1 $wood_trapdoor[half=top]
+1 0 1 $wood_trapdoor[half=top]
+0 0 2 $wood_slab
+1 0 2 $wood_slab
+> umbrella_table | Umbrella Table | $color_wool
+0 0 0 $wood_fence
+0 1 0 $wood_fence
+-1 0 0 $wood_trapdoor[half=top]
+1 0 0 $wood_trapdoor[half=top]
+0 0 -1 $wood_trapdoor[half=top]
+0 0 1 $wood_trapdoor[half=top]
+-1 2 -1 $color_wool
+0 2 -1 $color_wool
+1 2 -1 $color_wool
+-1 2 0 $color_wool
+0 2 0 $color_wool
+1 2 0 $color_wool
+-1 2 1 $color_wool
+0 2 1 $color_wool
+1 2 1 $color_wool
+> fountain | Fountain | water_bucket
+-1 0 -1 stone_brick_slab
+0 0 -1 stone_brick_slab
+1 0 -1 stone_brick_slab
+-1 0 0 stone_brick_slab
+0 0 0 water_cauldron[level=3]
+1 0 0 stone_brick_slab
+-1 0 1 stone_brick_slab
+0 0 1 stone_brick_slab
+1 0 1 stone_brick_slab
+> campfire | Campfire Circle | campfire
+0 0 0 campfire[lit=true]
+-2 0 0 $log[axis=@FA]
+2 0 0 $log[axis=@FA]
+0 0 2 $log[axis=@RA]
+> well | Well | cobblestone_wall
+-1 0 -1 cobblestone_wall
+0 0 -1 cobblestone_wall
+1 0 -1 cobblestone_wall
+-1 0 0 cobblestone_wall
+0 0 0 water_cauldron[level=3]
+1 0 0 cobblestone_wall
+-1 0 1 cobblestone_wall
+0 0 1 cobblestone_wall
+1 0 1 cobblestone_wall
+-1 1 0 $wood_fence
+1 1 0 $wood_fence
+-1 2 0 $wood_fence
+1 2 0 $wood_fence
+-1 3 0 $wood_slab
+0 3 0 $wood_slab
+1 3 0 $wood_slab
+> mailbox | Mailbox | barrel
+0 0 0 $wood_fence
+0 1 0 barrel[facing=@F]
+> grill | BBQ Grill | campfire
+0 0 0 campfire[lit=true]
+0 1 0 iron_trapdoor[half=bottom]
+> roses | Rose Bushes | rose_bush
+-1 0 0 rose_bush[half=lower]
+-1 1 0 rose_bush[half=upper]
+0 0 0 peony[half=lower]
+0 1 0 peony[half=upper]
+1 0 0 lilac[half=lower]
+1 1 0 lilac[half=upper]
+> hedge | Hedge | oak_leaves
+-1 0 0 oak_leaves[persistent=true]
+0 0 0 oak_leaves[persistent=true]
+1 0 0 oak_leaves[persistent=true]
+> street_light | Street Light | lantern
+0 0 0 $wood_fence
+0 1 0 $wood_fence
+0 2 0 $wood_fence
+0 3 0 $wood_fence
+0 3 1 $wood_fence
+0 2 1 lantern[hanging=true]
+> beehive | Beehive | beehive
+0 0 0 beehive[facing=@F]
+
+@FUN
+> pool_table | Pool Table | green_carpet
+0 0 0 $wood_planks
+1 0 0 $wood_planks
+0 1 0 green_carpet
+1 1 0 green_carpet
+> arcade | Arcade Machine | note_block
+0 0 0 black_concrete
+0 1 0 lime_stained_glass
+0 2 0 black_concrete
+> jukebox | Jukebox | jukebox
+0 0 0 jukebox
+> music_corner | Music Corner | note_block
+0 0 0 note_block
+1 0 0 jukebox
+0 0 -1 $wood_stairs[facing=@B]
+> bookworm | Reading Nook | $color_wool
+0 0 0 $color_wool
+0 1 0 $color_wool
+1 0 0 $color_carpet
+1 0 1 bookshelf
+1 1 1 bookshelf
+> trophy | Trophy | gold_block
+0 0 0 $wood_fence
+0 1 0 gold_block
+> enchanting | Enchanting Corner | enchanting_table
+0 0 0 enchanting_table
+-1 0 1 bookshelf
+0 0 1 bookshelf
+1 0 1 bookshelf
