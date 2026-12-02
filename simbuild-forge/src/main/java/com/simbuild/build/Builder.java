@@ -39,7 +39,10 @@ public final class Builder {
     public static void handle(ServerPlayer player, Request req) {
         if (!checkPlayer(player, req.a(), req.b())) return;
         Edit edit = new Edit(player.serverLevel());
-        edit.weathering = req.mode() == Mode.FURNITURE ? 0 : req.settings().weathering;
+        edit.weathering = switch (req.mode()) {
+            case FURNITURE, ROAD, LAND, SIGN -> 0;
+            default -> req.settings().weathering;
+        };
         String error = plan(edit, req, player);
         String what = req.mode() == Mode.FURNITURE && findFurniture(req.extra(), player) != null
                 ? findFurniture(req.extra(), player).name : req.mode().label();
@@ -124,6 +127,9 @@ public final class Builder {
             case STAIRS -> stairs(edit, req);
             case FENCE -> fence(edit, a, b, s);
             case HOUSE -> House.build(edit, req);
+            case ROAD -> Outdoors.road(edit, a, b, s);
+            case LAND -> Outdoors.land(edit, a, b, s);
+            case SIGN -> Outdoors.sign(edit, req);
             default -> null;
         };
     }
@@ -705,6 +711,32 @@ public final class Builder {
             }
             case FENCE -> {
                 fence(e, new BlockPos(0, 0, 0), new BlockPos(6, 0, 4), s);
+                w.apply(e);
+            }
+            case ROAD -> {
+                for (int x = -1; x <= 9; x++) for (int z = -4; z <= 4; z++) w.blocks.put(new BlockPos(x, -1, z), Blocks.GRASS_BLOCK.defaultBlockState());
+                Outdoors.road(e, new BlockPos(0, -1, 0), new BlockPos(8, -1, 0), s);
+                w.apply(e);
+            }
+            case LAND -> {
+                BuildSettings g = s.copy();
+                if (g.land == LandAction.FLATTEN) g.land = LandAction.GARDEN;
+                Outdoors.land(e, new BlockPos(0, -1, 0), new BlockPos(6, -1, 6), g);
+                w.apply(e);
+            }
+            case SIGN -> {
+                for (int x = -6; x <= 6; x++) for (int y = 0; y < 7; y++) w.blocks.put(new BlockPos(x, y, 0), s.wall.block.defaultBlockState());
+                if (s.sign == SignStyle.LETTERS) {
+                    Outdoors.sign(e, new Request(Mode.SIGN, new BlockPos(0, 0, 0), BlockPos.ZERO, Direction.SOUTH, Direction.NORTH, 0,
+                            s.signText.length() > 3 ? s.signText.substring(0, 3) : s.signText, s));
+                } else {
+                    Outdoors.sign(e, new Request(Mode.SIGN, new BlockPos(0, 2, 0), BlockPos.ZERO, Direction.SOUTH, Direction.NORTH, 0, s.signText, s));
+                    if (s.sign != SignStyle.WALL) {
+                        BuildSettings wsign = s.copy();
+                        wsign.sign = SignStyle.WALL;
+                        Outdoors.sign(e, new Request(Mode.SIGN, new BlockPos(0, 2, 0), BlockPos.ZERO, Direction.SOUTH, Direction.NORTH, 0, s.signText, wsign));
+                    }
+                }
                 w.apply(e);
             }
             default -> {

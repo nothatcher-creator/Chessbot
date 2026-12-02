@@ -50,6 +50,9 @@ public final class ClientBuild {
     static final List<Preview> PREVIEW = new ArrayList<>();
     /** Exact blocks the current action would place, drawn see-through. */
     static Map<BlockPos, BlockState> ghost = Map.of();
+    /** Sub-block ghost (LittleTiles furniture), relative to {@link #ghostBoxOrigin}. */
+    static List<com.simbuild.furniture.PreviewBox> ghostBoxes = List.of();
+    static BlockPos ghostBoxOrigin;
     private static String ghostKey = "";
     private static String ghostError;
     static String status = "";
@@ -93,6 +96,7 @@ public final class ClientBuild {
         PREVIEW.clear();
         status = "";
         statusBad = false;
+        if (p != null) ClientPrefs.load();
         if (p == null || mc.level == null) {
             dragStart = null;
             ghost = Map.of();
@@ -299,7 +303,7 @@ public final class ClientBuild {
     /** Re-plan the ghost if anything relevant changed. */
     private static void updateGhost(Minecraft mc, Mode mode, BlockPos a, BlockPos b, Direction side, int sub) {
         Direction facing = turns(mode) ? furnitureFacing(mc.player) : Direction.NORTH;
-        String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : "";
+        String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : mode == Mode.SIGN ? SETTINGS.signText : "";
         String key = mode + "|" + a + "|" + b + "|" + side + "|" + facing + "|" + sub + "|" + extra + "|"
                 + Arrays.toString(SETTINGS.toArray()) + "|" + mc.level.getGameTime() / 10;
         if (key.equals(ghostKey)) return;
@@ -312,10 +316,19 @@ public final class ClientBuild {
         } catch (RuntimeException ex) {
             err = null;
         }
+        ghostBoxes = List.of();
         if ("preview".equals(err)) {
-            // realistic mode: can't simulate LittleTiles here
+            // realistic mode: can't simulate LittleTiles rooms here, but LittleTiles furniture can be drawn box by box
             ghostError = null;
             ghost = Map.of();
+            Furniture f = mode == Mode.FURNITURE ? FurnitureCatalog.byId(SETTINGS.furniture) : null;
+            if (f != null) {
+                BlockPos origin = Builder.furnitureOrigin(mc.level, f, a, side);
+                Direction fc = f.mount == Furniture.Mount.WALL ? side.getOpposite()
+                        : Builder.autoFace(mc.level, f, origin, facing, SETTINGS);
+                ghostBoxes = f.previewBoxes(fc, SETTINGS);
+                ghostBoxOrigin = origin;
+            }
             return;
         }
         ghostError = err;
@@ -330,7 +343,7 @@ public final class ClientBuild {
 
     /** Tools whose result faces a direction you can turn with R. */
     static boolean turns(Mode mode) {
-        return mode == Mode.FURNITURE || mode == Mode.STAIRS || mode == Mode.HOUSE;
+        return mode == Mode.FURNITURE || mode == Mode.STAIRS || mode == Mode.HOUSE || mode == Mode.SIGN;
     }
 
     /** Furniture faces away from you, turned by the R key. */
@@ -349,8 +362,9 @@ public final class ClientBuild {
 
     private static void send(Mode mode, BlockPos a, BlockPos b, Direction side, int sub) {
         Direction facing = turns(mode) ? furnitureFacing(Minecraft.getInstance().player) : Direction.NORTH;
-        String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : "";
+        String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : mode == Mode.SIGN ? SETTINGS.signText : "";
         Network.CHANNEL.sendToServer(new Network.BuildPacket(mode.ordinal(), a, b, side, facing, sub, extra, SETTINGS.toArray()));
+        if (mode == Mode.FURNITURE) ClientPrefs.used(SETTINGS.furniture);
         if (mode == Mode.FURNITURE && SETTINGS.randomColor) {
             Palette.Fabric[] all = Palette.Fabric.values();
             SETTINGS.fabric = all[new Random().nextInt(all.length)];

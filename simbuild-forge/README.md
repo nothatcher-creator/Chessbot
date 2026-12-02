@@ -4,7 +4,7 @@ Build in Minecraft the way you would in The Sims. Drag out rooms, click a wall t
 
 ## Install
 1. Install **Forge 1.20.1** (47.x).
-2. Put `simbuild-1.20.1-1.3.0.jar` in your `mods` folder.
+2. Put `simbuild-1.20.1-1.4.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** (the shimmering wand with a little house on top) from the *Tools & Utilities* tab.
 
 ## Build Mode (the Sims camera)
@@ -37,6 +37,18 @@ Your character stays where you left them.
 
 All keys can be rebound in Options → Controls → SimBuild.
 
+## The catalog (B)
+It's laid out like The Sims Build/Buy mode:
+- **Tools down the left.** Click one and its catalog page opens.
+- **Cards with live 3D renders** in the middle:
+  - every material is shown as a spinning block
+  - every piece of furniture is shown as a little model
+  - houses, roofs, fences, roads, landscaping and signs are shown as a mini sample built with that option
+- **A big preview on the right** that follows whatever you hover. Drag it to spin it. Buttons: ★ favorite, ↻ rotate, ⇄ mirror, ▶ Place it.
+- **Search** across everything, plus **★ Favorites** and **⟲ Recently used** lists.
+- A smooth scrolling list with a scrollbar you can drag, and click sounds.
+- **Your choices are remembered** between sessions.
+
 ## Previews
 - **In the world**: before you click, a see-through ghost shows the exact blocks you're about to place. This works for rooms, walls, floors, roofs, windows, doors, furniture and saved builds. It turns red with a reason when something won't fit.
 - **In the catalog**: a 3D model on the right spins and updates as you hover over options. For walls, roofs, windows and doors it shows a sample house in your chosen style. For furniture it shows the piece itself. Drag it to look around.
@@ -50,7 +62,10 @@ All keys can be rebound in Options → Controls → SimBuild.
 - **Window** / **Door**: click the side of a wall.
 - **Stairs**: click a floor. The stairs climb to the storey above and cut a hole through the ceiling. You can pick the material, a width of 1 to 3, and whether they're solid underneath.
 - **Fence**: drag a line, or a box to fence in a whole yard. There are 19 fences, walls, railings and hedges, a height of 1 to 3, an automatic gate, and optional lanterns on the posts.
-- **House**: click the ground and a whole house appears in your current style, with its front door facing you. There are 6 layouts: Tiny Home, Cottage, Family Home, Longhouse, a two-storey Townhouse with stairs, and a 4-room Villa. Houses can come **furnished**: a living room, bedroom, kitchen and bathroom, each filled to fit.
+- **Road**: drag along the ground for a straight road with center and edge lines, pavements with kerbs, and street lamps. There are 10 surfaces: asphalt, dark asphalt, concrete, cobblestone, brick, stone, dirt path, gravel, desert, and a yellow brick road.
+- **Landscape**: drag over the ground to **flatten** it, plant **grass & flowers**, **plant trees** (any wood), dig a **pond** (with sand edges and lily pads), **clear plants**, or lay **stepping stones**.
+- **Sign**: type up to 4 lines and pick wall, post or hanging signs, any wood, any text color, and glowing text. Or choose **Big Letters**, which spells your text out of blocks on a wall or the ground (A-Z, 0-9, punctuation).
+- **House**: click the ground and a whole house appears in your current style, with its front door facing you. There are 11 layouts: Tiny Home, Starter Home, Cottage, Bungalow, Family Home, Longhouse, Villa, Corner Shop, Barn, a two-storey Townhouse and a three-storey Tower, both with stairs. Pick **Furnished** or **Empty**.
 - **Furnish**: place furniture and your saved builds.
 - **Edit**: right-click anything you've built to change it (see below).
 - **Save**: drag a 3D box around a build, give it a name, and it's added to the catalog.
@@ -83,6 +98,7 @@ Right-click anything with the Edit tool. A menu shows a spinning preview of the 
 - **Change wood** and **Change colour** for furniture
 - **Move** furniture: pick it up, see it follow the cursor, turn it with R, and click to put it down
 - **Rotate** furniture 90°, **Remove object**, **Remove connected**
+- **Light up room**: hang lanterns all over a room's ceiling
 - **Eyedropper**: "Use as my wall/floor/roof/glass/trim" copies a material into your catalog choices
 
 Everything the Edit tool does can be undone with **Z** and redone with **Y**.

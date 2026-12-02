@@ -290,3 +290,219 @@
 0 23 15 16 24 16 gold_block
 0 1 15 1 23 16 gold_block
 15 1 15 16 23 16 gold_block
+
+# ---- 1.4: street, signs and more ----
+@STREET
+> lt_stop_sign | Stop Sign | red_concrete
+7 0 7 9 28 9 iron_block
+4 28 7 12 38 8 red_concrete
+3 30 7 4 36 8 red_concrete
+12 30 7 13 36 8 red_concrete
+5 32 8 11 34 9 white_concrete
+> lt_speed_sign | Speed Limit Sign | white_concrete
+7 0 7 9 32 9 iron_block
+2 28 9 14 36 10 white_concrete
+2 36 9 14 38 11 red_concrete
+2 26 9 14 28 11 red_concrete
+2 28 10 4 36 11 red_concrete
+12 28 10 14 36 11 red_concrete
+6 29 10 7 35 11 black_concrete
+9 29 10 11 35 11 black_concrete
+> lt_street_name | Street Name Sign | green_concrete
+7 0 7 9 32 9 iron_block
+-4 26 9 20 30 10 green_concrete
+-2 27 10 18 28 11 white_concrete
+> lt_traffic_light | Traffic Light | redstone_lamp
+7 0 7 9 36 9 gray_concrete
+5 36 5 11 52 11 black_concrete
+6 47 11 10 51 12 red_concrete
+6 42 11 10 46 12 yellow_concrete
+6 37 11 10 41 12 lime_concrete
+> lt_bus_stop | Bus Stop | glass
+0 0 12 2 36 14 iron_block
+46 0 12 48 36 14 iron_block
+2 0 13 46 34 14 glass
+2 34 12 46 36 14 iron_block
+0 36 0 48 38 16 light_gray_concrete
+6 8 6 42 10 12 $wood_planks
+8 0 8 10 8 10 iron_block
+38 0 8 40 8 10 iron_block
+> lt_park_bench | Park Bench | $wood_planks
+2 0 4 4 7 6 iron_block
+28 0 4 30 7 6 iron_block
+2 0 10 4 7 12 iron_block
+28 0 10 30 7 12 iron_block
+0 7 2 32 8 5 $wood_planks
+0 7 6 32 8 9 $wood_planks
+0 7 10 32 8 13 $wood_planks
+2 8 13 4 17 15 iron_block
+28 8 13 30 17 15 iron_block
+4 10 13 28 12 14 $wood_planks
+4 14 13 28 16 14 $wood_planks
+> lt_hydrant | Fire Hydrant | red_concrete
+4 0 4 12 2 12 red_concrete
+5 2 5 11 12 11 red_concrete
+6 12 6 10 14 10 red_concrete
+2 7 7 5 9 9 iron_block
+11 7 7 14 9 9 iron_block
+> lt_trash_bin | Street Bin | green_concrete
+3 0 3 13 14 13 green_concrete
+2 14 2 14 16 14 gray_concrete
+> lt_bollard | Bollard | yellow_concrete
+6 0 6 10 12 10 gray_concrete
+5 12 5 11 13 11 yellow_concrete
+> lt_cone | Traffic Cone | orange_concrete
+3 0 3 13 1 13 orange_concrete
+5 1 5 11 5 11 orange_concrete
+6 5 6 10 7 10 white_concrete
+6 7 6 10 10 10 orange_concrete
+7 10 7 9 13 9 orange_concrete
+> lt_street_lamp | Modern Street Lamp | sea_lantern
+7 0 7 9 56 9 gray_concrete
+7 56 7 9 58 24 gray_concrete
+5 53 18 11 56 26 gray_concrete
+6 52 19 10 53 25 sea_lantern
+> lt_phone_booth | Phone Booth | red_concrete
+0 0 15 16 48 16 red_concrete
+0 0 0 1 48 15 red_concrete
+15 0 0 16 48 15 red_concrete
+1 40 0 15 48 1 red_concrete
+1 0 0 15 40 1 glass
+0 48 0 16 50 16 red_concrete
+6 24 13 10 32 15 black_concrete
+> lt_road_arrow | Road Arrow | white_concrete
+6 0 0 10 1 20 white_concrete
+3 0 20 13 1 22 white_concrete
+4 0 22 12 1 24 white_concrete
+5 0 24 11 1 26 white_concrete
+6 0 26 10 1 28 white_concrete
+7 0 28 9 1 30 white_concrete
+> lt_crosswalk | Crosswalk Stripes | white_concrete
+0 0 1 48 1 4 white_concrete
+0 0 6 48 1 9 white_concrete
+0 0 11 48 1 14 white_concrete
+> lt_flag | Flag Pole | $color_wool
+7 0 7 9 64 9 white_concrete
+9 50 8 24 60 9 $color_wool
+> lt_fountain | Town Fountain | stone_bricks
+0 0 0 48 2 48 stone_bricks
+0 2 0 48 8 2 stone_bricks
+0 2 46 48 8 48 stone_bricks
+0 2 2 2 8 46 stone_bricks
+46 2 2 48 8 46 stone_bricks
+2 2 2 46 6 46 light_blue_stained_glass
+22 6 22 26 24 26 stone_bricks
+16 24 16 32 26 32 stone_bricks
+> lt_shop_sign | Hanging Shop Sign | $wood_planks | wall
+7 18 0 9 20 16 iron_block
+7 6 2 9 18 14 $wood_planks
+> lt_planter_lt | Street Planter | moss_block
+0 0 0 32 10 16 stone_bricks
+2 10 2 30 11 14 moss_block
+4 11 4 8 18 8 azalea_leaves
+22 11 6 28 17 12 flowering_azalea_leaves
+
+@BATHROOM
+> lt_towel_rail | Towel Rail | $color_wool | wall
+2 20 13 30 21 14 iron_block
+1 14 14 2 21 16 iron_block
+30 14 14 31 21 16 iron_block
+4 8 12 14 21 13 $color_wool
+> lt_mirror_cabinet | Mirror Cabinet | glass | wall
+0 0 12 16 20 16 white_concrete
+1 1 11 15 19 12 glass
+> lt_clawfoot | Clawfoot Bathtub | white_concrete
+1 3 0 15 4 32 white_concrete
+1 4 0 2 12 32 white_concrete
+14 4 0 15 12 32 white_concrete
+2 4 0 14 12 1 white_concrete
+2 4 31 14 12 32 white_concrete
+2 4 1 14 10 31 light_blue_stained_glass
+1 0 1 3 3 3 gold_block
+13 0 1 15 3 3 gold_block
+1 0 29 3 3 31 gold_block
+13 0 29 15 3 31 gold_block
+7 12 30 9 15 31 gold_block
+
+@KITCHEN
+> lt_microwave | Microwave | black_stained_glass
+1 0 4 15 8 15 white_concrete
+2 1 3 10 7 4 black_stained_glass
+11 1 3 14 7 4 gray_concrete
+> lt_kettle | Kettle | iron_block
+5 0 5 11 6 11 iron_block
+6 6 7 10 7 9 black_concrete
+11 2 7 13 4 9 iron_block
+> lt_fruit_bowl | Fruit Bowl | red_concrete
+4 0 4 12 2 12 $wood_planks
+5 2 5 8 5 8 red_concrete
+8 2 7 11 5 10 lime_concrete
+5 2 10 8 5 12 yellow_concrete
+> lt_plates | Stack of Plates | white_concrete
+4 0 4 12 2 12 white_concrete
+5 2 5 11 3 11 light_gray_concrete
+
+@LIVING
+> lt_table_lamp | Table Lamp | glowstone
+6 0 6 10 1 10 gold_block
+7 1 7 9 5 9 gold_block
+6 5 6 10 6 10 glowstone
+4 6 4 12 11 12 $color_wool
+> lt_books | Book Stack | red_concrete
+3 0 4 13 2 12 red_concrete
+4 2 5 12 4 11 blue_concrete
+3 4 4 12 6 12 green_concrete
+> lt_vase | Vase of Flowers | pink_wool
+6 0 6 10 6 10 $color_concrete
+7 6 7 9 10 9 green_concrete
+5 10 5 11 13 11 pink_wool
+> lt_beanbag | Beanbag | $color_wool
+1 0 1 15 6 15 $color_wool
+3 6 3 13 9 11 $color_wool
+2 6 11 14 12 15 $color_wool
+> lt_wall_tv | Wall TV | black_concrete | wall
+-8 4 14 24 22 15 black_concrete
+-9 3 15 25 23 16 gray_concrete
+
+@BEDROOM
+> lt_crib | Baby Crib | white_wool
+0 0 0 2 20 2 $wood_planks
+30 0 0 32 20 2 $wood_planks
+0 0 14 2 20 16 $wood_planks
+30 0 14 32 20 16 $wood_planks
+2 5 2 30 6 14 $wood_planks
+2 6 2 30 9 14 white_wool
+2 19 0 30 20 1 $wood_planks
+2 19 15 30 20 16 $wood_planks
+4 9 0 5 19 1 $wood_planks
+8 9 0 9 19 1 $wood_planks
+12 9 0 13 19 1 $wood_planks
+16 9 0 17 19 1 $wood_planks
+20 9 0 21 19 1 $wood_planks
+24 9 0 25 19 1 $wood_planks
+28 9 0 29 19 1 $wood_planks
+4 9 15 5 19 16 $wood_planks
+8 9 15 9 19 16 $wood_planks
+12 9 15 13 19 16 $wood_planks
+16 9 15 17 19 16 $wood_planks
+20 9 15 21 19 16 $wood_planks
+24 9 15 25 19 16 $wood_planks
+28 9 15 29 19 16 $wood_planks
+
+@OUTDOOR
+> lt_birdbath | Bird Bath | stone
+6 0 6 10 10 10 stone
+3 10 3 13 12 13 stone
+4 12 4 12 13 12 light_blue_stained_glass
+> lt_gnome | Garden Gnome | red_concrete
+5 0 5 11 6 11 blue_concrete
+6 6 6 10 9 10 white_concrete
+6 6 10 10 9 11 white_wool
+6 9 6 10 13 10 red_concrete
+> lt_bbq | Barbecue | black_concrete
+2 0 2 4 10 4 iron_block
+12 0 2 14 10 4 iron_block
+2 0 12 4 10 14 iron_block
+12 0 12 14 10 14 iron_block
+1 10 1 15 14 15 black_concrete
+2 14 2 14 15 14 gray_concrete

@@ -36,7 +36,10 @@ public final class BuildHud {
             }
             case STAIRS -> { sel = new ItemStack(s.stairMat.stairs); selName = s.stairMat.label() + " stairs, " + s.stairWidth + " wide"; }
             case FENCE -> { sel = new ItemStack(s.fence.block); selName = s.fence.label() + (s.fenceGate ? " with gate" : ""); }
-            case HOUSE -> { sel = new ItemStack(s.wall.block); selName = s.kit.label() + " (" + s.kit.info + ")"; }
+            case HOUSE -> { sel = new ItemStack(s.wall.block); selName = s.kit.label() + (s.furnished ? ", furnished" : ", empty"); }
+            case ROAD -> { sel = s.road.icon(); selName = s.road.label() + ", " + s.roadWidth + " wide"; }
+            case LAND -> { sel = s.land.icon(); selName = s.land.label(); }
+            case SIGN -> { sel = s.sign.icon(); selName = s.sign.label() + ": \"" + s.signText.replace("|", " / ") + "\""; }
             case EDIT -> { sel = ItemStack.EMPTY; selName = ClientBuild.moving != null ? "Moving - click to drop, R turns" : "Right-click something you built"; }
             case SAVE -> { sel = ItemStack.EMPTY; selName = "Drag a box around a build"; }
             default -> { sel = ItemStack.EMPTY; selName = ""; }

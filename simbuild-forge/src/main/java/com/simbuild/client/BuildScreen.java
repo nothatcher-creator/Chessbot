@@ -13,10 +13,13 @@ import com.simbuild.net.Network;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.*;
@@ -24,95 +27,127 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * The Sims-style "Build/Buy" catalog. Tools down the left, catalog tabs across the top,
- * a live 3D preview on the right that follows whatever you hover.
+ * The Sims-style Build/Buy catalog. Tools down the left; a grid of cards with little 3D renders
+ * in the middle; a big spinning preview with buttons on the right.
  */
 public class BuildScreen extends Screen {
-    enum Tab {
-        STYLE("Style"), WALLS("Walls"), FLOORS("Floors"), ROOFS("Roofs"), WINDOWS("Windows"), DOORS("Doors"),
-        STAIRS("Stairs"), FENCES("Fences"), HOUSES("Houses"), FURNITURE("Furniture"), EDIT("Edit"), SAVE("Save");
-        final String label;
-        Tab(String label) { this.label = label; }
-    }
+    enum Tab { STYLE, WALLS, FLOORS, ROOFS, WINDOWS, DOORS, STAIRS, FENCES, ROADS, LAND, HOUSES, SIGNS, FURNITURE, EDIT, SAVE }
+
+    /** What the furniture page is showing. */
+    enum View { ROOM, FAVORITES, RECENT, SEARCH }
 
     private static Tab tab = Tab.STYLE;
     private static Category category = Category.LIVING;
+    private static View view = View.ROOM;
     private static String query = "";
-    private static final int PAD = 6, TILE = 20, GAP = 2, TOOL_W = 84, PREVIEW_W = 150, HEADER = 20;
 
-    // colours
-    private static final int BG = 0xF0101620, PANEL = 0xC0182230, ACCENT = 0xFF4FA3E0, GOLD = 0xFFFFD34D, MUTED = 0xFF8A9BB0;
+    private static final int PAD = 6, PILL = 20, CARD = 34, GAP = 3, TOOL_W = 92, PREVIEW_W = 176, HEADER = 24;
+    private static final int BG = 0xF00E1420, PANEL = 0xC0162030, ACCENT = 0xFF4FA3E0, GOLD = 0xFFFFD34D, MUTED = 0xFF8A9BB0, CARD_BG = 0xB0000000;
 
-    /** A clickable tile. {@code apply} changes settings (and is also run on a copy to preview on hover). */
-    private record Tile(int x, int y, int w, ItemStack icon, String text, String tooltip, boolean selected,
-                        Consumer<BuildSettings> apply, Furniture furniture, boolean preview) {}
+    /**
+     * A clickable tile. {@code apply} changes settings (it is also run on a copy to preview on hover).
+     * Cards show a 3D render: a furniture piece, a block, or a sample built with {@code sample}.
+     */
+    private record Tile(int x, int y, int w, int h, ItemStack icon, String text, String tip, boolean selected,
+                        Consumer<BuildSettings> apply, Furniture furniture, BlockState block, Mode sample, boolean preview) {}
     private record Header(int x, int y, String text) {}
+    private record Button(int x, int y, int w, int h, String label, String tip, boolean on, Runnable run) {}
 
     private final List<Tile> tiles = new ArrayList<>();
     private final List<Header> headers = new ArrayList<>();
-    private int left, top, W, H, contentX, contentW, contentTop, contentH, viewH, scroll;
+    private final List<Button> buttons = new ArrayList<>();
+    private int left, top, W, H, contentX, contentW, contentTop, viewH, contentH;
     private int previewX, previewY, previewH;
+    private float scroll, scrollTarget;
+    private boolean draggingScroll, draggingPreview;
     private EditBox search;
+    private final EditBox[] signLines = new EditBox[4];
     private String flash = "";
-    private float yaw = 35, pitch = 25;
-    private boolean draggingPreview;
+    private float yaw = 35, pitch = 25, spin;
 
     private final BuildSettings s = ClientBuild.SETTINGS;
+
     /** Cache of built previews keyed by settings. */
     private static final Map<String, Map<BlockPos, BlockState>> PREVIEWS = new LinkedHashMap<>(16, 0.75f, true) {
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Map<BlockPos, BlockState>> e) {
-            return size() > 40;
+            return size() > 160;
         }
     };
 
     public BuildScreen() {
         super(Component.literal("SimBuild Catalog"));
+        ClientPrefs.load();
     }
+
+    // ================================================================== layout
 
     @Override
     protected void init() {
-        W = Math.min(width - 8, 620);
-        H = Math.min(height - 8, 380);
+        W = Math.min(width - 8, 700);
+        H = Math.min(height - 8, 420);
         left = (width - W) / 2;
         top = (height - H) / 2;
         contentX = left + PAD + TOOL_W + PAD;
         previewX = left + W - PAD - PREVIEW_W;
-        contentW = previewX - PAD - contentX;
-        contentTop = top + HEADER + 4;
-        previewY = top + HEADER + 4;
-        previewH = Math.min(170, H - HEADER - 90);
+        contentW = previewX - PAD * 2 - contentX;
+        contentTop = top + HEADER + 6;
+        viewH = top + H - 18 - contentTop;
+        previewY = top + HEADER + 6;
+        previewH = Math.min(150, H / 2 - 20);
 
-        if (tab == Tab.FURNITURE) {
-            search = new EditBox(font, contentX, contentTop, contentW, 14, Component.literal("Search"));
-            search.setHint(Component.literal("⌕ Search furniture...").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
-            search.setValue(query);
-            search.setResponder(v -> {
-                query = v;
-                scroll = 0;
-                layout();
-            });
-            addRenderableWidget(search);
-            contentTop += 18;
+        search = new EditBox(font, left + W - 150, top + 5, 120, 14, Component.literal("Search"));
+        search.setHint(Component.literal("⌕ Search everything").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        search.setValue(query);
+        search.setResponder(v -> {
+            query = v;
+            if (!v.isBlank()) {
+                tab = Tab.FURNITURE;
+                view = View.SEARCH;
+            } else if (view == View.SEARCH) view = View.ROOM;
+            scrollTarget = scroll = 0;
+            layout();
+        });
+        addRenderableWidget(search);
+
+        if (tab == Tab.SIGNS) {
+            String[] cur = s.signText.split("\\|", -1);
+            for (int i = 0; i < 4; i++) {
+                EditBox b = new EditBox(font, previewX + 4, previewY + previewH + 40 + i * 16, PREVIEW_W - 8, 14, Component.literal("Line " + (i + 1)));
+                b.setMaxLength(15);
+                b.setValue(i < cur.length ? cur[i] : "");
+                b.setHint(Component.literal("Line " + (i + 1)).withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+                b.setResponder(v -> updateSignText());
+                signLines[i] = b;
+                addRenderableWidget(b);
+            }
         } else {
-            search = null;
+            Arrays.fill(signLines, null);
         }
-        viewH = top + H - 16 - contentTop;
         layout();
+    }
+
+    private void updateSignText() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 4; i++) {
+            if (i > 0) sb.append('|');
+            sb.append(signLines[i] == null ? "" : signLines[i].getValue().replace("|", ""));
+        }
+        s.signText = sb.toString();
     }
 
     private void layout() {
         tiles.clear();
         headers.clear();
-        contentH = build(0);
-        scroll = Math.max(0, Math.min(scroll, contentH - viewH));
+        contentH = build(0) + 4;
+        scrollTarget = Math.max(0, Math.min(scrollTarget, Math.max(0, contentH - viewH)));
     }
 
     private boolean realistic() {
         return s.detailed && SimBuildApi.hasDetail();
     }
 
-    // ------------------------------------------------------------------ content
+    // ================================================================== pages
 
     private int build(int y) {
         switch (tab) {
@@ -120,230 +155,276 @@ public class BuildScreen extends Screen {
                 if (SimBuildApi.hasDetail()) {
                     y = header(y, "Build quality");
                     int x = contentX;
-                    x = text(x, y, "Blocky", "Classic full-block building", !s.detailed, c -> c.detailed = false);
-                    text(x, y, SimBuildApi.detail().name(), "Thin walls, real window frames, smooth roofs, detailed furniture", s.detailed, c -> c.detailed = true);
-                    y += TILE + 6;
+                    x = pill(x, y, "Blocky", "Classic full-block building", !s.detailed, c -> c.detailed = false);
+                    pill(x, y, "✦ " + SimBuildApi.detail().name(), "Thin walls, real window frames, smooth roofs, detailed furniture", s.detailed, c -> c.detailed = true);
+                    y += PILL + 8;
                 }
-                y = header(y, "Style packs - one click sets everything");
-                y = flow(y, Theme.values(), c -> null, (c, t) -> c.applyTheme(t), true);
-                y = header(y, "Weathering - mix in mossy, cracked and aged blocks");
-                int x = contentX;
-                String[] names = {"None", "Light", "Medium", "Heavy"};
-                for (int i = 0; i < 4; i++) {
-                    final int v = i;
-                    x = text(x, y, names[i], null, s.weathering == i, c -> c.weathering = v);
-                }
-                y += TILE + 6;
+                y = header(y, "Style packs – one click sets everything");
+                y = samples(y, Theme.values(), c -> null, (c, t) -> c.applyTheme(t), null, Mode.ROOM);
+                y = header(y, "Weathering – mix in mossy, cracked and aged blocks");
+                y = numbers(y, new String[]{"None", "Light", "Medium", "Heavy"}, 0, c -> c.weathering, (c, v) -> c.weathering = v, null);
             }
             case WALLS -> {
-                y = section(y, "Wall material", WallMat.values(), c -> c.wall, (c, v) -> c.wall = v, Mode.ROOM);
-                y = section(y, "Corner posts", Trim.values(), c -> c.trim, (c, v) -> c.trim = v, Mode.ROOM);
+                y = blocks(y, "Wall material", WallMat.values(), c -> c.wall, (c, v) -> c.wall = v, Mode.ROOM);
+                y = blocks(y, "Corner posts", Trim.values(), c -> c.trim, (c, v) -> c.trim = v, Mode.ROOM);
                 y = header(y, "Wall height");
-                int x = contentX;
-                for (int h = BuildSettings.MIN_HEIGHT; h <= BuildSettings.MAX_HEIGHT; h++) {
-                    final int hh = h;
-                    if (x + 22 > contentX + contentW) { x = contentX; y += TILE + GAP; }
-                    x = text(x, y, String.valueOf(h), h + " blocks high", s.height == h, c -> c.height = hh);
-                }
-                y += TILE + 6;
-                y = toggle(y, "Two-tone: bottom row in a second material", c -> c.twoTone, (c, v) -> c.twoTone = v);
-                if (s.twoTone) y = section(y, "Lower wall material", WallMat.values(), c -> c.wall2, (c, v) -> c.wall2 = v, Mode.ROOM);
+                y = numbers(y, range(BuildSettings.MIN_HEIGHT, BuildSettings.MAX_HEIGHT), BuildSettings.MIN_HEIGHT, c -> c.height, (c, v) -> c.height = v, Mode.ROOM);
+                y = toggle(y, "Two-tone walls (bottom row in a second material)", c -> c.twoTone, (c, v) -> c.twoTone = v);
+                if (s.twoTone) y = blocks(y, "Lower wall material", WallMat.values(), c -> c.wall2, (c, v) -> c.wall2 = v, Mode.ROOM);
                 y = toggle(y, "Beam along the top of the wall", c -> c.topBand, (c, v) -> c.topBand = v);
-                y = section(y, "Foundation", Foundation.values(), c -> c.foundation, (c, v) -> c.foundation = v, Mode.ROOM);
+                y = blocks(y, "Foundation", Foundation.values(), c -> c.foundation, (c, v) -> c.foundation = v, Mode.ROOM);
                 y = toggle(y, "Rooms inside a building match its height", c -> c.autoHeight, (c, v) -> c.autoHeight = v);
             }
             case FLOORS -> {
-                y = section(y, "Floor material", FloorMat.values(), c -> c.floor, (c, v) -> c.floor = v, null);
-                y = section(y, "Pattern", FloorPattern.values(), c -> c.floorPattern, (c, v) -> c.floorPattern = v, null);
-                if (s.floorPattern != FloorPattern.SOLID)
-                    y = section(y, "Second material", FloorMat.values(), c -> c.floor2, (c, v) -> c.floor2 = v, null);
+                y = blocks(y, "Floor material", FloorMat.values(), c -> c.floor, (c, v) -> c.floor = v, Mode.FLOOR);
+                y = pills(y, "Pattern", FloorPattern.values(), c -> c.floorPattern, (c, v) -> c.floorPattern = v, Mode.FLOOR);
+                if (s.floorPattern != FloorPattern.SOLID) y = blocks(y, "Second material", FloorMat.values(), c -> c.floor2, (c, v) -> c.floor2 = v, Mode.FLOOR);
                 y = toggle(y, "Rooms get a floor automatically", c -> c.autoFloor, (c, v) -> c.autoFloor = v);
                 y = toggle(y, "Rooms get a ceiling (the floor of the next storey)", c -> c.ceiling, (c, v) -> c.ceiling = v);
             }
+            case ROOFS -> {
+                y = samples(y, RoofStyle.values(), c -> c.roofStyle, (c, v) -> c.roofStyle = v, Mode.ROOF, Mode.ROOM);
+                y = blocks(y, "Roof material", RoofMat.values(), c -> c.roof, (c, v) -> c.roof = v, Mode.ROOF);
+                y = header(y, "Overhang");
+                y = numbers(y, new String[]{"None", "1 block", "2 blocks"}, 0, c -> c.overhang, (c, v) -> c.overhang = v, Mode.ROOF);
+                y = toggle(y, "Chimney with smoke", c -> c.chimney, (c, v) -> c.chimney = v);
+            }
+            case WINDOWS -> {
+                y = pills(y, "Size (wide x tall)", WindowStyle.values(), c -> c.window, (c, v) -> c.window = v, Mode.WINDOW);
+                y = blocks(y, "Glass", Glass.values(), c -> c.glass, (c, v) -> c.glass = v, Mode.WINDOW);
+                y = pills(y, "Decoration", Frame.values(), c -> c.frame, (c, v) -> c.frame = v, Mode.WINDOW);
+                y = blocks(y, "Frame, shutter & sill wood", Wood.values(), c -> c.wood, (c, v) -> c.wood = v, Mode.WINDOW);
+                y = toggle(y, "Snap to sill height (like the Sims)", c -> c.windowSnap, (c, v) -> c.windowSnap = v);
+                y = header(y, s.windowSnap ? "Raise above the sill" : "Height from where you click");
+                y = numbers(y, new String[]{"-1", "0", "+1", "+2"}, -1, c -> c.windowRaise, (c, v) -> c.windowRaise = v, Mode.WINDOW);
+            }
+            case DOORS -> {
+                y = pills(y, "Door type", DoorStyle.values(), c -> c.door, (c, v) -> c.door = v, Mode.DOOR);
+                y = blocks(y, "Material", Wood.values(), c -> c.wood, (c, v) -> c.wood = v, Mode.DOOR);
+                y = pills(y, "Extras", DoorExtra.values(), c -> c.doorExtra, (c, v) -> c.doorExtra = v, Mode.DOOR);
+            }
             case STAIRS -> {
-                y = header(y, "\u00a77Click a floor: stairs climb to the storey above and cut through the ceiling.");
-                y = section(y, "Stair material", RoofMat.values(), c -> c.stairMat, (c, v) -> c.stairMat = v, Mode.STAIRS);
-                y = number(y, "Width", 1, 3, c -> c.stairWidth, (c, v) -> c.stairWidth = v, Mode.STAIRS);
+                y = note(y, "Click a floor: stairs climb to the storey above and cut through the ceiling.");
+                y = blocks(y, "Stair material", RoofMat.values(), c -> c.stairMat, (c, v) -> c.stairMat = v, Mode.STAIRS);
+                y = header(y, "Width");
+                y = numbers(y, range(1, 3), 1, c -> c.stairWidth, (c, v) -> c.stairWidth = v, Mode.STAIRS);
                 y = toggle(y, "Solid underneath", c -> c.stairBase, (c, v) -> c.stairBase = v);
             }
             case FENCES -> {
-                y = header(y, "\u00a77Drag a line, or a box to fence in a whole yard.");
-                y = section(y, "Fence, wall or hedge", FenceMat.values(), c -> c.fence, (c, v) -> c.fence = v, Mode.FENCE);
-                y = number(y, "Height", 1, 3, c -> c.fenceHeight, (c, v) -> c.fenceHeight = v, Mode.FENCE);
+                y = note(y, "Drag a line, or a box to fence in a whole yard.");
+                y = samples(y, FenceMat.values(), c -> c.fence, (c, v) -> c.fence = v, Mode.FENCE, Mode.FENCE);
+                y = header(y, "Height");
+                y = numbers(y, range(1, 3), 1, c -> c.fenceHeight, (c, v) -> c.fenceHeight = v, Mode.FENCE);
                 y = toggle(y, "Add a gate", c -> c.fenceGate, (c, v) -> c.fenceGate = v);
                 y = toggle(y, "Lanterns on the posts", c -> c.fenceLamps, (c, v) -> c.fenceLamps = v);
             }
+            case ROADS -> {
+                y = note(y, "Drag along the ground. Roads go straight, with lines, pavements and lamps.");
+                y = samples(y, RoadMat.values(), c -> c.road, (c, v) -> c.road = v, Mode.ROAD, Mode.ROAD);
+                y = header(y, "Width");
+                y = numbers(y, new String[]{"1", "3", "5", "7", "9"}, 0, c -> c.roadWidth / 2, (c, v) -> c.roadWidth = v * 2 + 1, Mode.ROAD);
+                y = toggle(y, "Road markings", c -> c.roadLines, (c, v) -> c.roadLines = v);
+                y = toggle(y, "Pavements with kerbs", c -> c.roadSidewalk, (c, v) -> c.roadSidewalk = v);
+                y = toggle(y, "Street lamps", c -> c.roadLamps, (c, v) -> c.roadLamps = v);
+            }
+            case LAND -> {
+                y = note(y, "Drag across the ground. Everything can be undone with Z.");
+                y = samples(y, LandAction.values(), c -> c.land, (c, v) -> c.land = v, Mode.LAND, Mode.LAND);
+                y = blocks(y, "Tree type (for Plant Trees)", FurnWood.values(), c -> c.furnWood, (c, v) -> c.furnWood = v, Mode.LAND);
+            }
             case HOUSES -> {
-                y = header(y, "\u00a77Click the ground: a whole house appears, front door facing you.");
+                y = note(y, "Click the ground: a whole house appears, front door facing you. R turns it.");
+                y = header(y, "Inside");
                 int x = contentX;
-                for (HouseKit k : HouseKit.values()) {
-                    int w = font.width(k.label()) + 10;
-                    if (x + w > contentX + contentW) { x = contentX; y += TILE + GAP; }
-                    x = text(x, y, k.label(), k.label() + " - " + k.info, s.kit == k, c -> { c.kit = k; c.mode = Mode.HOUSE; });
-                }
-                y += TILE + 6;
-                y = toggle(y, "Furnished", c -> c.furnished, (c, v) -> c.furnished = v);
-                y = header(y, "Style - the house uses your walls, roof, windows and door");
-                y = flow(y, Theme.values(), c -> null, (c, t) -> { c.applyTheme(t); c.mode = Mode.HOUSE; }, true);
-                y = number(y, "Wall height", 3, 6, c -> c.height, (c, v) -> c.height = v, Mode.HOUSE);
+                x = pill(x, y, "⌂ Furnished", "Every room filled with furniture", s.furnished, c -> { c.furnished = true; c.mode = Mode.HOUSE; });
+                pill(x, y, "□ Empty", "Just the walls, floors, windows, doors and roof", !s.furnished, c -> { c.furnished = false; c.mode = Mode.HOUSE; });
+                y += PILL + 8;
+                y = samples(y, HouseKit.values(), c -> c.kit, (c, v) -> c.kit = v, Mode.HOUSE, Mode.HOUSE);
+                y = header(y, "Style – the house uses your walls, roof, windows and door");
+                y = samples(y, Theme.values(), c -> null, (c, t) -> { c.applyTheme(t); c.mode = Mode.HOUSE; }, null, Mode.HOUSE);
+                y = header(y, "Wall height");
+                y = numbers(y, range(3, 6), 3, c -> c.height, (c, v) -> c.height = v, Mode.HOUSE);
             }
-            case EDIT -> {
-                y = header(y, "\u00a77Right-click anything you built. These are what things change into:");
-                y = section(y, "Walls", WallMat.values(), c -> c.wall, (c, v) -> c.wall = v, null);
-                y = section(y, "Floors", FloorMat.values(), c -> c.floor, (c, v) -> c.floor = v, null);
-                y = section(y, "Roofs", RoofMat.values(), c -> c.roof, (c, v) -> c.roof = v, null);
-                y = section(y, "Glass", Glass.values(), c -> c.glass, (c, v) -> c.glass = v, null);
-                y = section(y, "Furniture wood", FurnWood.values(), c -> c.furnWood, (c, v) -> c.furnWood = v, null);
-                y = section(y, "Fabric colour", Fabric.values(), c -> c.fabric, (c, v) -> c.fabric = v, null);
-            }
-            case SAVE -> {
-                y = header(y, "\u00a77Drag a box around anything (up to 48 blocks each way),");
-                y = header(y, "\u00a77name it, and it appears in Furniture \u2192 My Builds.");
-                y = header(y, "\u00a77Saved builds belong to this world, so friends can use them too.");
-                y += 6;
-                text(contentX, y, "Open My Builds \u2192", null, false, c -> c.mode = Mode.FURNITURE);
-                y += TILE + 6;
-            }
-            case ROOFS -> {
-                y = section(y, "Roof shape", RoofStyle.values(), c -> c.roofStyle, (c, v) -> c.roofStyle = v, Mode.ROOF);
-                y = section(y, "Roof material", RoofMat.values(), c -> c.roof, (c, v) -> c.roof = v, Mode.ROOF);
-                y = header(y, "Overhang");
-                int x = contentX;
-                String[] names = {"None", "1 block", "2 blocks"};
-                for (int i = 0; i < 3; i++) {
-                    final int v = i;
-                    x = text(x, y, names[i], null, s.overhang == i, c -> { c.overhang = v; c.mode = Mode.ROOF; });
-                }
-                y += TILE + 6;
-                y = toggle(y, "Chimney", c -> c.chimney, (c, v) -> c.chimney = v);
-            }
-            case WINDOWS -> {
-                y = section(y, "Size (wide x tall)", WindowStyle.values(), c -> c.window, (c, v) -> c.window = v, Mode.WINDOW);
-                y = section(y, "Glass", Glass.values(), c -> c.glass, (c, v) -> c.glass = v, Mode.WINDOW);
-                y = section(y, "Decoration", Frame.values(), c -> c.frame, (c, v) -> c.frame = v, Mode.WINDOW);
-                y = section(y, "Frame, shutter & sill wood", Wood.values(), c -> c.wood, (c, v) -> c.wood = v, Mode.WINDOW);
-                y = toggle(y, "Snap to sill height (like the Sims)", c -> c.windowSnap, (c, v) -> c.windowSnap = v);
-                y = header(y, s.windowSnap ? "Raise above the sill" : "Height from where you click");
-                int x = contentX;
-                for (int i = -1; i <= 2; i++) {
-                    final int v = i;
-                    x = text(x, y, (i > 0 ? "+" : "") + i, null, s.windowRaise == i, c -> { c.windowRaise = v; c.mode = Mode.WINDOW; });
-                }
-                y += TILE + 6;
-            }
-            case DOORS -> {
-                y = section(y, "Door type", DoorStyle.values(), c -> c.door, (c, v) -> c.door = v, Mode.DOOR);
-                y = section(y, "Material", Wood.values(), c -> c.wood, (c, v) -> c.wood = v, Mode.DOOR);
-                y = section(y, "Extras", DoorExtra.values(), c -> c.doorExtra, (c, v) -> c.doorExtra = v, Mode.DOOR);
+            case SIGNS -> {
+                y = note(y, "Type your text on the right, then click where the sign goes.");
+                y = samples(y, SignStyle.values(), c -> c.sign, (c, v) -> c.sign = v, Mode.SIGN, Mode.SIGN);
+                y = blocks(y, "Text colour", Fabric.values(), c -> c.fabric, (c, v) -> c.fabric = v, Mode.SIGN);
+                y = blocks(y, "Sign wood", FurnWood.values(), c -> c.furnWood, (c, v) -> c.furnWood = v, Mode.SIGN);
+                y = toggle(y, "Glowing text", c -> c.signGlow, (c, v) -> c.signGlow = v);
+                y = blocks(y, "Big Letters material", WallMat.values(), c -> c.letters, (c, v) -> c.letters = v, Mode.SIGN);
             }
             case FURNITURE -> y = furniture(y);
+            case EDIT -> {
+                y = note(y, "Right-click anything you built. These are what things change into:");
+                y = blocks(y, "Walls", WallMat.values(), c -> c.wall, (c, v) -> c.wall = v, null);
+                y = blocks(y, "Floors", FloorMat.values(), c -> c.floor, (c, v) -> c.floor = v, null);
+                y = blocks(y, "Roofs", RoofMat.values(), c -> c.roof, (c, v) -> c.roof = v, null);
+                y = blocks(y, "Glass", Glass.values(), c -> c.glass, (c, v) -> c.glass = v, null);
+                y = blocks(y, "Furniture wood", FurnWood.values(), c -> c.furnWood, (c, v) -> c.furnWood = v, null);
+                y = blocks(y, "Fabric colour", Fabric.values(), c -> c.fabric, (c, v) -> c.fabric = v, null);
+            }
+            case SAVE -> {
+                y = note(y, "Drag a box around anything (up to 48 blocks each way),");
+                y = note(y, "name it, and it appears in Furniture → My Builds.");
+                y = note(y, "Saved builds belong to this world, so friends can use them too.");
+                y += 4;
+                pill(contentX, y, "Open My Builds →", null, false, c -> c.mode = Mode.FURNITURE);
+                y += PILL + 8;
+            }
         }
         return y;
     }
 
     private int furniture(int y) {
-        List<Furniture> items;
-        if (!query.isBlank()) {
-            items = FurnitureCatalog.search(query, realistic());
-            y = header(y, items.size() + " results for \"" + query + "\"");
-        } else {
-            int x = contentX;
-            for (Category c : Category.values()) {
-                int w = font.width(c.label) + 10;
-                if (x + w > contentX + contentW) { x = contentX; y += TILE + GAP; }
-                Category cc = c;
-                tiles.add(new Tile(x, y, w, ItemStack.EMPTY, c.label, null, category == c, st -> {
-                    category = cc;
-                    scroll = 0;
-                }, null, false));
-                x += w + GAP;
-            }
-            y += TILE + 6;
-            items = FurnitureCatalog.list(category, realistic());
-            y = header(y, category.label + " · " + items.size() + " items" + (realistic() ? " (realistic)" : ""));
+        int x = contentX;
+        // room chips, plus favourites and recent
+        x = chip(x, y, "★ Favorites", view == View.FAVORITES, () -> { view = View.FAVORITES; clearSearch(); });
+        x = chip(x, y, "⟲ Recent", view == View.RECENT, () -> { view = View.RECENT; clearSearch(); });
+        for (Category c : Category.values()) {
+            int w = font.width(c.label) + 10;
+            if (x + w > contentX + contentW) { x = contentX; y += PILL + 2; }
+            x = chip(x, y, c.label, view == View.ROOM && category == c, () -> { category = c; view = View.ROOM; clearSearch(); });
         }
+        y += PILL + 8;
+
+        List<Furniture> items;
+        String title;
+        switch (view) {
+            case SEARCH -> { items = new ArrayList<>(FurnitureCatalog.search(query, realistic())); title = items.size() + " results for \"" + query + "\""; }
+            case FAVORITES -> { items = idsToItems(ClientPrefs.FAVORITES); title = "Favorites · click ☆ on any item to add it"; }
+            case RECENT -> { items = idsToItems(ClientPrefs.RECENT); title = "Recently used"; }
+            default -> { items = FurnitureCatalog.list(category, realistic()); title = category.label + " · " + items.size() + " items" + (realistic() ? " (realistic)" : ""); }
+        }
+        y = header(y, title);
         if (items.isEmpty()) {
-            y = header(y, category == Category.SAVED && query.isBlank()
-                    ? "§7Nothing saved yet - use the Save tool to drag a box around a build."
-                    : "§7Nothing here" + (realistic() ? " in Realistic - try Blocky" : "") + ".");
+            y = note(y, view == View.ROOM && category == Category.SAVED ? "Nothing saved yet – use the Save tool to drag a box around a build."
+                    : view == View.ROOM && !realistic() && category == Category.STREET ? "Street items are LittleTiles items: switch Style → Realistic."
+                    : "Nothing here yet.");
         } else {
-            int x = contentX;
+            x = contentX;
             for (Furniture f : items) {
-                if (x + TILE > contentX + contentW) { x = contentX; y += TILE + GAP; }
-                String tip = f.name + "  §7" + f.width() + "x" + f.depth() + "x" + f.height()
-                        + (f.mount == Furniture.Mount.FLOOR ? "" : ", " + f.mount.name().toLowerCase());
-                tiles.add(new Tile(x, y, TILE, f.icon(s), null, tip, f.id.equals(s.furniture), c -> {
+                if (x + CARD > contentX + contentW) { x = contentX; y += CARD + GAP; }
+                String tip = f.name + (ClientPrefs.FAVORITES.contains(f.id) ? "  ★" : "");
+                tiles.add(new Tile(x, y, CARD, CARD, f.icon(s), null, tip, f.id.equals(s.furniture), c -> {
                     c.furniture = f.id;
                     c.mode = Mode.FURNITURE;
-                }, f, true));
-                x += TILE + GAP;
+                }, f, null, null, true));
+                x += CARD + GAP;
             }
-            y += TILE + 6;
+            y += CARD + 8;
         }
-        y = section(y, "Wood", FurnWood.values(), c -> c.furnWood, (c, v) -> c.furnWood = v, Mode.FURNITURE);
-        y = section(y, "Fabric colour", Fabric.values(), c -> c.fabric, (c, v) -> c.fabric = v, Mode.FURNITURE);
+        y = blocks(y, "Wood", FurnWood.values(), c -> c.furnWood, (c, v) -> c.furnWood = v, Mode.FURNITURE);
+        y = blocks(y, "Fabric colour", Fabric.values(), c -> c.fabric, (c, v) -> c.fabric = v, Mode.FURNITURE);
         y = toggle(y, "Turn to face away from walls automatically", c -> c.autoFace, (c, v) -> c.autoFace = v);
-        y = header(y, "Variation");
-        int x = contentX;
-        x = text(x, y, "↻ Turn " + s.rotation * 90 + "°", "Rotate (R)", false, c -> c.rotation = (c.rotation + 1) % 4);
-        x = text(x, y, "Mirror", "Flip left/right (M)", s.mirror, c -> c.mirror = !c.mirror);
-        text(x, y, "Random colour", "New fabric colour after every placement", s.randomColor, c -> c.randomColor = !c.randomColor);
-        return y + TILE + 6;
+        y = toggle(y, "New colour after every placement", c -> c.randomColor, (c, v) -> c.randomColor = v);
+        return y;
     }
 
-    // ------------------------------------------------------------------ tile helpers
-
-    private int header(int y, String text) {
-        headers.add(new Header(contentX, y, text));
-        return y + 11;
+    private void clearSearch() {
+        query = "";
+        if (search != null) search.setValue("");
     }
 
-    private int text(int x, int y, String text, String tip, boolean selected, Consumer<BuildSettings> apply) {
-        int w = font.width(text) + 10;
-        tiles.add(new Tile(x, y, w, ItemStack.EMPTY, text, tip, selected, apply, null, true));
-        return x + w + GAP;
+    private static List<Furniture> idsToItems(Collection<String> ids) {
+        List<Furniture> out = new ArrayList<>();
+        for (String id : ids) {
+            Furniture f = FurnitureCatalog.byId(id);
+            if (f != null) out.add(f);
+        }
+        return out;
     }
+
+    // ================================================================== tile helpers
 
     private interface Setter<T> { void set(BuildSettings s, T v); }
 
-    private int number(int y, String title, int lo, int hi, Function<BuildSettings, Integer> get, Setter<Integer> set, Mode tool) {
-        y = header(y, title);
+    private static String[] range(int lo, int hi) {
+        String[] out = new String[hi - lo + 1];
+        for (int i = lo; i <= hi; i++) out[i - lo] = String.valueOf(i);
+        return out;
+    }
+
+    private int header(int y, String text) {
+        headers.add(new Header(contentX, y, text));
+        return y + 12;
+    }
+
+    private int note(int y, String text) {
+        headers.add(new Header(contentX, y, "§7" + text));
+        return y + 12;
+    }
+
+    private int pill(int x, int y, String text, String tip, boolean selected, Consumer<BuildSettings> apply) {
+        int w = font.width(text) + 12;
+        tiles.add(new Tile(x, y, w, PILL, ItemStack.EMPTY, text, tip, selected, apply, null, null, null, true));
+        return x + w + GAP;
+    }
+
+    /** A chip that changes the page rather than the settings (so it's never previewed). */
+    private int chip(int x, int y, String text, boolean selected, Runnable run) {
+        int w = font.width(text) + 10;
+        tiles.add(new Tile(x, y, w, PILL, ItemStack.EMPTY, text, null, selected, c -> run.run(), null, null, null, false));
+        return x + w + 2;
+    }
+
+    private int numbers(int y, String[] labels, int first, Function<BuildSettings, Integer> get, Setter<Integer> set, Mode tool) {
         int x = contentX;
-        for (int i = lo; i <= hi; i++) {
-            final int v = i;
-            x = text(x, y, String.valueOf(i), null, get.apply(s) == i, c -> { set.set(c, v); if (tool != null) c.mode = tool; });
+        for (int i = 0; i < labels.length; i++) {
+            final int v = first + i;
+            if (x + font.width(labels[i]) + 12 > contentX + contentW) { x = contentX; y += PILL + 2; }
+            x = pill(x, y, labels[i], null, get.apply(s) == v, c -> { set.set(c, v); if (tool != null) c.mode = tool; });
         }
-        return y + TILE + 6;
+        return y + PILL + 8;
     }
 
     private int toggle(int y, String title, Function<BuildSettings, Boolean> get, Setter<Boolean> set) {
-        y = header(y, title);
-        int x = contentX;
-        x = text(x, y, "On", null, get.apply(s), c -> set.set(c, true));
-        text(x, y, "Off", null, !get.apply(s), c -> set.set(c, false));
-        return y + TILE + 6;
+        boolean on = get.apply(s);
+        int w = font.width(title) + 30;
+        tiles.add(new Tile(contentX, y, Math.min(w, contentW), PILL, ItemStack.EMPTY, (on ? "☑ " : "☐ ") + title, null, on,
+                c -> set.set(c, !get.apply(c)), null, null, null, true));
+        return y + PILL + 4;
     }
 
-    private <T extends Enum<T> & Palette.Option> int section(int y, String title, T[] values, Function<BuildSettings, T> get, Setter<T> set, Mode tool) {
+    /** Text options. */
+    private <T extends Enum<T> & Palette.Option> int pills(int y, String title, T[] values, Function<BuildSettings, T> get, Setter<T> set, Mode tool) {
         y = header(y, title);
-        return flow(y, values, get, (c, v) -> {
-            set.set(c, v);
-            if (tool != null && tabFor(c.mode) != tabFor(tool)) c.mode = tool;
-        }, false);
-    }
-
-    private <T extends Enum<T> & Palette.Option> int flow(int y, T[] values, Function<BuildSettings, T> get, Setter<T> set, boolean labelled) {
         int x = contentX;
-        T current = get.apply(s);
+        T cur = get.apply(s);
         for (T v : values) {
-            ItemStack icon = v.icon();
-            String text = labelled ? v.label() : (icon.isEmpty() ? v.label() : null);
-            int w = text == null ? TILE : (icon.isEmpty() ? 0 : 18) + font.width(text) + 10;
-            if (x + w > contentX + contentW) { x = contentX; y += TILE + GAP; }
-            tiles.add(new Tile(x, y, w, icon, text, v.label(), current == v, c -> set.set(c, v), null, true));
-            x += w + GAP;
+            int w = font.width(v.label()) + 12;
+            if (x + w > contentX + contentW) { x = contentX; y += PILL + 2; }
+            x = pill(x, y, v.label(), v.label(), cur == v, c -> { set.set(c, v); if (tool != null) c.mode = tool; });
         }
-        return y + TILE + 6;
+        return y + PILL + 8;
+    }
+
+    /** Materials: each card shows the block in 3D. */
+    private <T extends Enum<T> & Palette.Option> int blocks(int y, String title, T[] values, Function<BuildSettings, T> get, Setter<T> set, Mode tool) {
+        y = header(y, title);
+        int x = contentX, size = 26;
+        T cur = get.apply(s);
+        for (T v : values) {
+            if (x + size > contentX + contentW) { x = contentX; y += size + GAP; }
+            ItemStack icon = v.icon();
+            BlockState block = icon.getItem() instanceof BlockItem bi ? bi.getBlock().defaultBlockState() : null;
+            tiles.add(new Tile(x, y, size, size, icon, block == null && icon.isEmpty() ? v.label() : null, v.label(), cur == v,
+                    c -> { set.set(c, v); if (tool != null) c.mode = tool; }, null, block, null, true));
+            x += size + GAP;
+        }
+        return y + size + 8;
+    }
+
+    /** Options whose card is a little sample built with that option (houses, roofs, fences, roads...). */
+    private <T extends Enum<T> & Palette.Option> int samples(int y, T[] values, Function<BuildSettings, T> get, Setter<T> set, Mode tool, Mode sample) {
+        int x = contentX, size = 46;
+        T cur = get.apply(s);
+        for (T v : values) {
+            if (x + size > contentX + contentW) { x = contentX; y += size + 12; }
+            tiles.add(new Tile(x, y, size, size, v.icon(), v.label(), v.label(), cur == v,
+                    c -> { set.set(c, v); if (tool != null) c.mode = tool; }, null, null, sample, true));
+            x += size + GAP;
+        }
+        return y + size + 14;
     }
 
     private static Tab tabFor(Mode m) {
@@ -355,10 +436,45 @@ public class BuildScreen extends Screen {
             case DOOR -> Tab.DOORS;
             case STAIRS -> Tab.STAIRS;
             case FENCE -> Tab.FENCES;
+            case ROAD -> Tab.ROADS;
+            case LAND -> Tab.LAND;
             case HOUSE -> Tab.HOUSES;
+            case SIGN -> Tab.SIGNS;
             case FURNITURE -> Tab.FURNITURE;
-            case SAVE -> Tab.SAVE;
             case EDIT -> Tab.EDIT;
+            case SAVE -> Tab.SAVE;
+        };
+    }
+
+    private static Mode modeFor(Tab t) {
+        return switch (t) {
+            case WALLS -> Mode.ROOM;
+            case FLOORS -> Mode.FLOOR;
+            case ROOFS -> Mode.ROOF;
+            case WINDOWS -> Mode.WINDOW;
+            case DOORS -> Mode.DOOR;
+            case STAIRS -> Mode.STAIRS;
+            case FENCES -> Mode.FENCE;
+            case ROADS -> Mode.ROAD;
+            case LAND -> Mode.LAND;
+            case HOUSES -> Mode.HOUSE;
+            case SIGNS -> Mode.SIGN;
+            case FURNITURE -> Mode.FURNITURE;
+            case EDIT -> Mode.EDIT;
+            case SAVE -> Mode.SAVE;
+            case STYLE -> ClientBuild.SETTINGS.mode;
+        };
+    }
+
+    private static Mode sampleFor(Tab t) {
+        return switch (t) {
+            case HOUSES -> Mode.HOUSE;
+            case STAIRS -> Mode.STAIRS;
+            case FENCES -> Mode.FENCE;
+            case ROADS -> Mode.ROAD;
+            case LAND -> Mode.LAND;
+            case SIGNS -> Mode.SIGN;
+            default -> Mode.ROOM;
         };
     }
 
@@ -367,35 +483,50 @@ public class BuildScreen extends Screen {
             case ROOM -> "Hold right-click and drag out a room. Draw inside a house for inner rooms.";
             case WALL -> "Hold right-click and drag a straight wall.";
             case FLOOR -> "Drag across the ground to re-floor it with your pattern.";
-            case ROOF -> "Right-click any wall of a building - the roof sizes itself.";
+            case ROOF -> "Right-click any wall of a building – the roof sizes itself.";
             case WINDOW -> "Right-click the side of a wall.";
             case DOOR -> "Right-click the side of a wall. Doors snap to the floor.";
             case STAIRS -> "Right-click a floor. Stairs go up the way you face (R turns them).";
-            case FENCE -> "Drag a line or a box. Fences go around things, not through them.";
+            case FENCE -> "Drag a line or a box.";
+            case ROAD -> "Drag along the ground for a road with lines, pavements and lamps.";
+            case LAND -> "Drag to flatten, plant gardens or trees, dig a pond or lay stepping stones.";
             case HOUSE -> "Right-click the ground for a whole house. R turns it.";
+            case SIGN -> "Right-click a wall, the ground or a ceiling. Type the text in the catalog.";
             case FURNITURE -> "Right-click the floor, a wall or a ceiling. R rotates, M mirrors.";
-            case EDIT -> "Right-click anything you've built to repaint, re-floor, rotate or remove it.";
+            case EDIT -> "Right-click anything you've built to move, repaint, re-floor, rotate or remove it.";
             case SAVE -> "Drag a box around a build to save it to My Builds.";
         };
     }
 
-    // ------------------------------------------------------------------ preview
+    // ================================================================== previews
 
-    private Map<BlockPos, BlockState> previewFor(BuildSettings c, Furniture f) {
-        String key = f != null ? "f|" + f.id + "|" + c.furnWood + "|" + c.fabric + "|" + c.mirror
-                : "h|" + tab + "|" + Arrays.toString(c.toArray());
+    private Map<BlockPos, BlockState> sampleBlocks(BuildSettings c, Mode mode) {
+        String key = mode + "|" + Arrays.toString(c.toArray()) + "|" + c.signText;
         return PREVIEWS.computeIfAbsent(key, k -> {
-            if (f != null) return f.previewBlocks(BlockPos.ZERO, Direction.SOUTH, c);
             try {
-                return new LinkedHashMap<>(Builder.samplePreview(c, tab == Tab.HOUSES ? Mode.HOUSE : tab == Tab.STAIRS ? Mode.STAIRS
-                        : tab == Tab.FENCES ? Mode.FENCE : Mode.ROOM).blocks);
+                return new LinkedHashMap<>(Builder.samplePreview(c, mode).blocks);
             } catch (RuntimeException e) {
                 return Map.of();
             }
         });
     }
 
-    private void drawPreview(GuiGraphics g, Tile hovered, float pt) {
+    private void drawCard(GuiGraphics g, Tile t, int y, boolean over) {
+        float cardYaw = 30 + (over ? spin * 3 : 0);
+        if (t.furniture != null) {
+            MiniRender.draw(g, t.furniture, s, t.x + 1, y + 1, t.w - 2, t.h - 2, cardYaw, 25, 1f);
+        } else if (t.block != null) {
+            MiniRender.draw(g, Map.of(BlockPos.ZERO, t.block), t.x + 2, y + 2, t.w - 4, t.h - 4, cardYaw, 25, 1.25f);
+        } else if (t.sample != null) {
+            BuildSettings c = s.copy();
+            t.apply.accept(c);
+            Map<BlockPos, BlockState> blocks = sampleBlocks(c, t.sample);
+            if (blocks.isEmpty()) g.renderItem(t.icon, t.x + (t.w - 16) / 2, y + (t.h - 16) / 2);
+            else MiniRender.draw(g, blocks, t.x + 1, y + 1, t.w - 2, t.h - 2, cardYaw, 30, 1f);
+        }
+    }
+
+    private void drawPreview(GuiGraphics g, Tile hovered, int mx, int my, float pt) {
         g.fill(previewX, previewY, previewX + PREVIEW_W, previewY + previewH, PANEL);
         g.renderOutline(previewX, previewY, PREVIEW_W, previewH, 0xFF2A3A50);
         BuildSettings c = s;
@@ -405,152 +536,199 @@ public class BuildScreen extends Screen {
             hovered.apply.accept(c);
             f = hovered.furniture;
         }
-        boolean furnitureView = tab == Tab.FURNITURE || c.mode == Mode.FURNITURE;
+        boolean furnitureView = tab == Tab.FURNITURE;
         if (furnitureView && f == null) f = FurnitureCatalog.byId(c.furniture);
         if (!draggingPreview) yaw += pt * 0.6f;
 
         String title, sub;
         if (furnitureView && f != null) {
-            Map<BlockPos, BlockState> blocks = previewFor(c, f);
-            if (blocks.isEmpty()) {
-                // realistic (LittleTiles) items: show a big icon instead
-                g.pose().pushPose();
-                g.pose().translate(previewX + PREVIEW_W / 2f - 24, previewY + previewH / 2f - 24, 0);
-                g.pose().scale(3, 3, 1);
-                g.renderItem(f.icon(c), 0, 0);
-                g.pose().popPose();
-            } else {
-                MiniRender.draw(g, blocks, previewX, previewY, PREVIEW_W, previewH, yaw, pitch, 1f);
-            }
+            MiniRender.draw(g, f, c, previewX, previewY, PREVIEW_W, previewH, yaw, pitch, 1f);
             title = f.name;
-            sub = f.width() + " x " + f.depth() + " x " + f.height() + (f instanceof BlueprintFurniture bp ? "  by " + bp.blueprint.author : "");
+            sub = f.width() + " x " + f.depth() + " x " + f.height() + (f instanceof BlueprintFurniture bp ? "  by " + bp.blueprint.author : "")
+                    + (f.category == Category.ANIMATED ? "  · animated" : "");
         } else {
-            MiniRender.draw(g, previewFor(c, null), previewX, previewY, PREVIEW_W, previewH, yaw, pitch, 1f);
+            MiniRender.draw(g, sampleBlocks(c, sampleFor(tab)), previewX, previewY, PREVIEW_W, previewH, yaw, pitch, 1f);
             switch (tab) {
-                case HOUSES -> { title = c.kit.label(); sub = c.kit.info; }
+                case HOUSES -> { title = c.kit.label() + (c.furnished ? " (furnished)" : " (empty)"); sub = c.kit.info; }
                 case STAIRS -> { title = c.stairMat.label() + " stairs"; sub = c.stairWidth + " wide"; }
-                case FENCES -> { title = c.fence.label(); sub = c.fenceHeight + " high" + (c.fenceGate ? ", gate" : ""); }
+                case FENCES -> { title = c.fence.label(); sub = c.fenceHeight + " high" + (c.fenceGate ? ", with gate" : ""); }
+                case ROADS -> { title = c.road.label(); sub = c.roadWidth + " wide" + (c.roadSidewalk ? ", pavements" : ""); }
+                case LAND -> { title = c.land.label(); sub = "Drag over the ground"; }
+                case SIGNS -> { title = c.sign.label(); sub = "\"" + c.signText.replace("|", " / ") + "\""; }
                 default -> { title = c.wall.label() + " house"; sub = c.roofStyle.label() + " " + c.roof.label() + " roof"; }
             }
         }
+        g.drawString(font, "§8drag to spin", previewX + PREVIEW_W - font.width("drag to spin") - 3, previewY + previewH - 10, 0xFFFFFFFF);
         int ty = previewY + previewH + 4;
-        g.drawString(font, title, previewX + 2, ty, 0xFFFFFFFF);
-        g.drawString(font, sub, previewX + 2, ty + 10, MUTED);
-        if (realistic() && !furnitureView) g.drawString(font, "§dRealistic builds look finer", previewX + 2, ty + 20, 0xFFFFFFFF);
-        g.drawString(font, "§8drag to spin", previewX + PREVIEW_W - font.width("drag to spin") - 2, previewY + previewH - 10, 0xFFFFFFFF);
+        g.drawString(font, font.plainSubstrByWidth(title, PREVIEW_W), previewX + 2, ty, 0xFFFFFFFF);
+        g.drawString(font, font.plainSubstrByWidth(sub, PREVIEW_W), previewX + 2, ty + 10, MUTED);
 
-        // delete button for saved builds
-        if (f instanceof BlueprintFurniture && f.id.equals(s.furniture) && hovered == null) {
-            int by = ty + 34;
-            g.fill(previewX, by, previewX + 70, by + 16, 0xC0802020);
-            g.drawString(font, "Delete build", previewX + 5, by + 4, 0xFFFFFFFF);
+        // action buttons
+        buttons.clear();
+        int by = ty + 22;
+        if (tab == Tab.SIGNS) {
+            g.drawString(font, "Sign text:", previewX + 2, by + 6, 0xFFC8D6E5);
+            return;
+        }
+        int bx = previewX;
+        if (furnitureView && f != null) {
+            Furniture ff = f;
+            boolean fav = ClientPrefs.FAVORITES.contains(ff.id);
+            bx = addButton(bx, by, fav ? "★" : "☆", fav ? "Remove from favorites" : "Add to favorites", fav, () -> {
+                ClientPrefs.toggleFavorite(ff.id);
+                flash = fav ? "Removed from favorites" : "Added to favorites";
+            });
+            bx = addButton(bx, by, "↻ " + s.rotation * 90 + "°", "Rotate (R)", false, () -> s.rotation = (s.rotation + 1) % 4);
+            bx = addButton(bx, by, "⇄", "Mirror (M)", s.mirror, () -> s.mirror = !s.mirror);
+            if (ff instanceof BlueprintFurniture)
+                addButton(bx, by, "✖", "Delete this saved build", false, () -> {
+                    Network.CHANNEL.sendToServer(new Network.DeletePacket(ff.id));
+                    flash = "Deleting...";
+                });
+            by += 22;
+        }
+        if (tab != Tab.EDIT && tab != Tab.SAVE && tab != Tab.STYLE) {
+            addButton(previewX, by, "▶ Place it", "Close the catalog and start placing", false, () -> {
+                s.mode = modeFor(tab);
+                onClose();
+            });
+        }
+        for (Button b : buttons) {
+            boolean over = mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h;
+            g.fill(b.x, b.y, b.x + b.w, b.y + b.h, b.on ? 0xD0305A80 : over ? 0xC0305070 : 0xA0203040);
+            g.renderOutline(b.x, b.y, b.w, b.h, over ? 0xFFFFFFFF : b.on ? GOLD : 0xFF3A4452);
+            g.drawCenteredString(font, b.label, b.x + b.w / 2, b.y + (b.h - 8) / 2, b.on ? GOLD : 0xFFFFFFFF);
         }
     }
 
-    private boolean overDelete(double mx, double my) {
-        Furniture f = FurnitureCatalog.byId(s.furniture);
-        int by = previewY + previewH + 4 + 34;
-        return f instanceof BlueprintFurniture && mx >= previewX && mx < previewX + 70 && my >= by && my < by + 16;
+    private int addButton(int x, int y, String label, String tip, boolean on, Runnable run) {
+        int w = Math.max(22, font.width(label) + 12);
+        buttons.add(new Button(x, y, w, 18, label, tip, on, run));
+        return x + w + 3;
     }
 
-    // ------------------------------------------------------------------ rendering
+    // ================================================================== rendering
+
+    private int rowH() {
+        return Math.max(15, Math.min(22, (H - HEADER - 24) / (Mode.values().length + 1)));
+    }
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
+        spin += pt * 1.5f;
+        scroll += (scrollTarget - scroll) * Math.min(1, pt * 0.6f);
         renderBackground(g);
         g.fill(left, top, left + W, top + H, BG);
         g.renderOutline(left, top, W, H, ACCENT);
-        g.fill(left, top, left + W, top + HEADER, 0xFF14304C);
-        g.drawString(font, "§lSimBuild", left + 8, top + 6, 0xFF9FD4FF);
-        g.drawString(font, "Build Catalog" + (realistic() ? "  §d✦ Realistic" : ""), left + 62, top + 6, 0xFFFFFFFF);
-        String keys = "B close · Z undo · Y redo";
-        g.drawString(font, keys, left + W - font.width(keys) - 8, top + 6, MUTED);
+        g.fill(left, top, left + W, top + HEADER, 0xFF12304E);
+        g.drawString(font, "§lSimBuild", left + 8, top + 8, 0xFF9FD4FF);
+        g.drawString(font, "Build & Buy" + (realistic() ? "  §d✦ Realistic" : ""), left + 62, top + 8, 0xFFFFFFFF);
 
-        // sidebar: Style page + every tool (each tool opens its own catalog page)
-        int ty = top + HEADER + 4, rowH = rowH();
+        // sidebar: Style page + every tool
         String toolHover = null;
-        {
-            boolean sel = tab == Tab.STYLE, over = mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + rowH - 2;
-            g.fill(left + PAD, ty, left + PAD + TOOL_W, ty + rowH - 2, sel ? 0xE0305A80 : over ? 0x80304050 : 0x60000000);
+        int ty = top + HEADER + 6, rowH = rowH();
+        for (int i = -1; i < Mode.values().length; i++) {
+            Mode m = i < 0 ? null : Mode.values()[i];
+            boolean sel = m == null ? tab == Tab.STYLE : s.mode == m && tab != Tab.STYLE;
+            boolean over = mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + rowH - 2;
+            g.fill(left + PAD, ty, left + PAD + TOOL_W, ty + rowH - 2, sel ? 0xE0305A80 : over ? 0x80304050 : 0x50000000);
             if (sel) g.fill(left + PAD, ty, left + PAD + 2, ty + rowH - 2, GOLD);
-            g.renderItem(new ItemStack(net.minecraft.world.item.Items.PAINTING), left + PAD + 4, ty + (rowH - 18) / 2);
-            g.drawString(font, "Style", left + PAD + 24, ty + (rowH - 8) / 2 - 1, sel ? GOLD : 0xFFFFFFFF);
-            if (over) toolHover = "Style packs, build quality and weathering";
-            ty += rowH;
-        }
-        for (Mode m : Mode.values()) {
-            boolean sel = s.mode == m && tab != Tab.STYLE, over = mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + rowH - 2;
-            g.fill(left + PAD, ty, left + PAD + TOOL_W, ty + rowH - 2, sel ? 0xE0305A80 : over ? 0x80304050 : 0x60000000);
-            if (sel) g.fill(left + PAD, ty, left + PAD + 2, ty + rowH - 2, GOLD);
-            g.renderItem(m.icon(), left + PAD + 4, ty + (rowH - 18) / 2);
-            g.drawString(font, m.label(), left + PAD + 24, ty + (rowH - 8) / 2 - 1, sel ? GOLD : 0xFFFFFFFF);
-            if (over) toolHover = toolHelp(m);
+            g.renderItem(m == null ? new ItemStack(Items.PAINTING) : m.icon(), left + PAD + 4, ty + (rowH - 18) / 2);
+            g.drawString(font, m == null ? "Style" : m.label(), left + PAD + 24, ty + (rowH - 8) / 2 - 1, sel ? GOLD : 0xFFFFFFFF);
+            if (over) toolHover = m == null ? "Style packs, build quality and weathering" : toolHelp(m);
             ty += rowH;
         }
 
         // content
-        int viewTop = contentTop;
-        g.enableScissor(contentX - 1, viewTop - 1, contentX + contentW + 1, viewTop + viewH);
-        int oy = viewTop - scroll;
-        for (Header h : headers) g.drawString(font, h.text, h.x, h.y + oy, 0xFFC8D6E5);
+        int viewTop = contentTop, oy = viewTop - (int) scroll;
+        g.enableScissor(contentX - 2, viewTop - 2, contentX + contentW + 2, viewTop + viewH);
+        for (Header h : headers) {
+            int hy = h.y + oy;
+            if (hy > viewTop - 12 && hy < viewTop + viewH) g.drawString(font, h.text, h.x, hy, 0xFFC8D6E5);
+        }
         Tile hovered = null;
         for (Tile t : tiles) {
             int y = t.y + oy;
-            if (y + TILE < viewTop || y > viewTop + viewH) continue;
-            boolean over = my >= viewTop && my < viewTop + viewH && mx >= t.x && mx < t.x + t.w && my >= y && my < y + TILE;
+            if (y + t.h + 12 < viewTop || y > viewTop + viewH) continue;
+            boolean over = my >= viewTop && my < viewTop + viewH && mx >= t.x && mx < t.x + t.w && my >= y && my < y + t.h;
             if (over) hovered = t;
-            g.fill(t.x, y, t.x + t.w, y + TILE, t.selected ? 0xD0284A2C : over ? 0xC0263A52 : 0xA0000000);
-            g.renderOutline(t.x, y, t.w, TILE, t.selected ? GOLD : over ? 0xFFFFFFFF : 0xFF3A4452);
-            int textX = t.x + 5;
-            if (!t.icon.isEmpty()) {
-                g.renderItem(t.icon, t.text == null ? t.x + 2 : t.x + 3, y + 2);
-                textX = t.x + 21;
+            boolean card = t.furniture != null || t.block != null || t.sample != null;
+            g.fill(t.x, y, t.x + t.w, y + t.h, t.selected ? 0xD0284A2C : over ? 0xC0263A52 : CARD_BG);
+            if (card) {
+                drawCard(g, t, y, over); // its scissor nests inside ours (GuiGraphics keeps a stack)
+            } else {
+                int tx = t.x + 6;
+                if (!t.icon.isEmpty()) { g.renderItem(t.icon, t.x + 3, y + 2); tx = t.x + 22; }
+                if (t.text != null) g.drawString(font, t.text, tx, y + (t.h - 8) / 2, t.selected ? GOLD : 0xFFFFFFFF);
             }
-            if (t.text != null) g.drawString(font, t.text, textX, y + 6, t.selected ? GOLD : 0xFFFFFFFF);
+            if (card && t.sample != null && t.text != null)
+                g.drawCenteredString(font, font.plainSubstrByWidth(t.text, t.w + 2), t.x + t.w / 2, y + t.h + 2, t.selected ? GOLD : MUTED);
+            if (card && t.furniture != null && ClientPrefs.FAVORITES.contains(t.furniture.id))
+                g.drawString(font, "★", t.x + t.w - 8, y + 1, GOLD);
+            g.renderOutline(t.x, y, t.w, t.h, t.selected ? GOLD : over ? 0xFFFFFFFF : 0xFF2E3846);
         }
         g.disableScissor();
+
+        // scrollbar (drag it, or use the wheel)
         if (contentH > viewH) {
-            int barH = Math.max(12, viewH * viewH / contentH);
-            int barY = viewTop + (viewH - barH) * scroll / Math.max(1, contentH - viewH);
-            g.fill(contentX + contentW + 2, viewTop, contentX + contentW + 4, viewTop + viewH, 0x40FFFFFF);
-            g.fill(contentX + contentW + 2, barY, contentX + contentW + 4, barY + barH, 0xC0FFFFFF);
+            int barX = contentX + contentW + 3;
+            int barH = Math.max(16, viewH * viewH / contentH);
+            int barY = viewTop + (int) ((viewH - barH) * scroll / Math.max(1, contentH - viewH));
+            g.fill(barX, viewTop, barX + 4, viewTop + viewH, 0x40FFFFFF);
+            g.fill(barX, barY, barX + 4, barY + barH, draggingScroll ? 0xFFFFFFFF : 0xC0FFFFFF);
         }
 
-        drawPreview(g, hovered, pt);
+        drawPreview(g, hovered, mx, my, pt);
 
         // footer
         String foot = toolHover != null ? toolHover : flash.isEmpty() ? toolHelp(s.mode) : "§a" + flash;
-        g.fill(left, top + H - 14, left + W, top + H, 0x80000000);
-        g.drawString(font, foot, left + 8, top + H - 11, MUTED);
+        g.fill(left, top + H - 15, left + W, top + H, 0x80000000);
+        g.drawString(font, font.plainSubstrByWidth(foot, W - 200), left + 8, top + H - 11, MUTED);
+        String keys = "B close · Z/Y undo/redo · G Build Mode";
+        g.drawString(font, keys, left + W - font.width(keys) - 8, top + H - 11, 0xFF5A6B80);
 
         super.render(g, mx, my, pt);
-        if (hovered != null && hovered.tooltip != null) g.renderTooltip(font, Component.literal(hovered.tooltip), mx, my);
+        String tip = hovered != null ? hovered.tip : null;
+        for (Button b : buttons) if (mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h) tip = b.tip;
+        if (tip != null) g.renderTooltip(font, Component.literal(tip), mx, my);
     }
 
-    // ------------------------------------------------------------------ input
+    // ================================================================== input
+
+    private void click() {
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.2f, 0.35f));
+    }
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (super.mouseClicked(mx, my, button)) return true;
         // sidebar
-        int ty = top + HEADER + 4, rowH = rowH();
-        if (mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + rowH) {
-            setTab(Tab.STYLE);
-            return true;
-        }
-        ty += rowH;
-        for (Mode m : Mode.values()) {
+        int ty = top + HEADER + 6, rowH = rowH();
+        for (int i = -1; i < Mode.values().length; i++) {
             if (mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + rowH) {
-                s.mode = m;
-                setTab(tabFor(m));
+                click();
+                if (i < 0) setTab(Tab.STYLE);
+                else {
+                    s.mode = Mode.values()[i];
+                    setTab(tabFor(s.mode));
+                }
                 flash = "";
                 return true;
             }
             ty += rowH;
         }
-        if (overDelete(mx, my)) {
-            Network.CHANNEL.sendToServer(new Network.DeletePacket(s.furniture));
-            flash = "Deleting...";
+        for (Button b : buttons) {
+            if (mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h) {
+                click();
+                b.run.run();
+                if (minecraft.screen == this) layout();
+                return true;
+            }
+        }
+        // scrollbar
+        int barX = contentX + contentW + 3;
+        if (contentH > viewH && mx >= barX - 2 && mx < barX + 6 && my >= contentTop && my < contentTop + viewH) {
+            draggingScroll = true;
             return true;
         }
         if (mx >= previewX && mx < previewX + PREVIEW_W && my >= previewY && my < previewY + previewH) {
@@ -558,28 +736,28 @@ public class BuildScreen extends Screen {
             return true;
         }
         if (my < contentTop || my >= contentTop + viewH) return false;
-        int oy = contentTop - scroll;
+        int oy = contentTop - (int) scroll;
         for (Tile t : tiles) {
-            if (mx >= t.x && mx < t.x + t.w && my >= t.y + oy && my < t.y + oy + TILE) {
+            if (mx >= t.x && mx < t.x + t.w && my >= t.y + oy && my < t.y + oy + t.h) {
+                click();
                 t.apply.accept(s);
-                flash = t.furniture != null ? "Selected " + t.furniture.name + " - right-click to place" : "";
-                layout();
+                if (t.furniture != null) flash = "Selected " + t.furniture.name + " – right-click in the world to place";
+                Tab want = tabFor(s.mode);
+                if (tab != Tab.STYLE && tab != Tab.EDIT && want != tab && t.furniture == null) setTab(want);
+                else layout();
                 return true;
             }
         }
         return false;
     }
 
-    /** Sidebar row height, squeezed on small screens. */
-    private int rowH() {
-        return Math.max(16, Math.min(22, (H - HEADER - 20) / (Mode.values().length + 1)));
-    }
-
     private void setTab(Tab t) {
         if (tab != t) {
             tab = t;
-            scroll = 0;
+            scroll = scrollTarget = 0;
             rebuildWidgets();
+        } else {
+            layout();
         }
     }
 
@@ -590,27 +768,34 @@ public class BuildScreen extends Screen {
             pitch = Math.max(-10, Math.min(80, pitch + (float) dy));
             return true;
         }
+        if (draggingScroll) {
+            float frac = (float) (my - contentTop) / viewH;
+            scroll = scrollTarget = Math.max(0, Math.min(contentH - viewH, frac * contentH - viewH / 2f));
+            return true;
+        }
         return super.mouseDragged(mx, my, button, dx, dy);
     }
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
         draggingPreview = false;
+        draggingScroll = false;
         return super.mouseReleased(mx, my, button);
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
         if (contentH <= viewH) return false;
-        scroll = Math.max(0, Math.min(contentH - viewH, scroll - (int) (delta * 18)));
+        scrollTarget = Math.max(0, Math.min(contentH - viewH, scrollTarget - (float) delta * 30));
         return true;
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        if (search != null && search.isFocused()) {
+        boolean typing = (search != null && search.isFocused()) || Arrays.stream(signLines).anyMatch(b -> b != null && b.isFocused());
+        if (typing) {
             if (key == 256) { onClose(); return true; }
-            return search.keyPressed(key, scan, mods) || search.canConsumeInput() || super.keyPressed(key, scan, mods);
+            return super.keyPressed(key, scan, mods);
         }
         if (ClientModEvents.CATALOG.matches(key, scan)) {
             onClose();
@@ -620,10 +805,16 @@ public class BuildScreen extends Screen {
     }
 
     @Override
+    public void removed() {
+        ClientPrefs.save();
+    }
+
+    @Override
     public void tick() {
+        if (search != null) search.tick();
+        for (EditBox b : signLines) if (b != null) b.tick();
         // saved builds can arrive while the screen is open
-        if (tab == Tab.FURNITURE && category == Category.SAVED && minecraft != null && minecraft.level != null
-                && minecraft.level.getGameTime() % 10 == 0) layout();
+        if (tab == Tab.FURNITURE && minecraft != null && minecraft.level != null && minecraft.level.getGameTime() % 20 == 0) layout();
     }
 
     @Override

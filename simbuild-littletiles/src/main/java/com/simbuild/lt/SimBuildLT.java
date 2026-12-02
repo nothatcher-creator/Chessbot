@@ -1,12 +1,27 @@
 package com.simbuild.lt;
 
 import com.simbuild.api.SimBuildApi;
+import com.simbuild.furniture.Furniture;
 import com.simbuild.furniture.FurnitureCatalog;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.loading.FMLPaths;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.stream.Stream;
 
 @Mod(SimBuildLT.MODID)
 public class SimBuildLT {
     public static final String MODID = "simbuild_lt";
+    private static final Logger LOG = LoggerFactory.getLogger("SimBuild-LT");
 
     public SimBuildLT() {
         SimBuildApi.setDetailProvider(new RealisticBuilder());
@@ -20,5 +35,61 @@ public class SimBuildLT {
                     }
                     return f.parts.isEmpty() ? null : f;
                 });
+        loadBuiltInCreations();
+        loadUserCreations();
+    }
+
+    /** Built-in LittleTiles creations: {@code creations/index.txt} lists id | name | room | icon | file. */
+    private static void loadBuiltInCreations() {
+        InputStream index = SimBuildLT.class.getResourceAsStream("/assets/simbuild_lt/creations/index.txt");
+        if (index == null) return;
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(index, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                line = line.trim();
+                if (line.isEmpty() || line.startsWith("#")) continue;
+                String[] p = line.split("\\|");
+                if (p.length < 5) continue;
+                try (InputStream in = SimBuildLT.class.getResourceAsStream("/assets/simbuild_lt/creations/" + p[4].trim())) {
+                    if (in == null) continue;
+                    String snbt = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                    FurnitureCatalog.register(new CreationFurniture(p[0].trim(), p[1].trim(), p[3].trim(),
+                            Furniture.Category.valueOf(p[2].trim().toUpperCase(Locale.ROOT)), snbt));
+                } catch (Exception e) {
+                    LOG.error("Couldn't load creation {}", p[0], e);
+                }
+            }
+        } catch (IOException e) {
+            LOG.error("Couldn't read creations index", e);
+        }
+    }
+
+    /**
+     * Your own LittleTiles exports: put the text you get from LittleTiles' export into
+     * {@code config/simbuild/littletiles/<name>.txt} and it appears under Furniture -> Animated.
+     * (On a server, the server needs the same files.)
+     */
+    private static void loadUserCreations() {
+        Path dir = FMLPaths.CONFIGDIR.get().resolve("simbuild").resolve("littletiles");
+        try {
+            Files.createDirectories(dir);
+            try (Stream<Path> files = Files.list(dir)) {
+                files.filter(f -> f.toString().endsWith(".txt") || f.toString().endsWith(".snbt")).sorted().forEach(f -> {
+                    String file = f.getFileName().toString();
+                    String base = file.substring(0, file.lastIndexOf('.'));
+                    try {
+                        String snbt = Files.readString(f, StandardCharsets.UTF_8);
+                        String name = base.replace('_', ' ').replace('-', ' ');
+                        FurnitureCatalog.register(new CreationFurniture("user_" + base.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_"),
+                                name, "", Furniture.Category.ANIMATED, snbt));
+                        LOG.info("Loaded LittleTiles creation {}", file);
+                    } catch (Exception e) {
+                        LOG.error("Couldn't load {}", file, e);
+                    }
+                });
+            }
+        } catch (IOException e) {
+            LOG.error("Couldn't read {}", dir, e);
+        }
     }
 }

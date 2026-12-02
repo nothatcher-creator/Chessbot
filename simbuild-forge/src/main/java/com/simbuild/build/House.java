@@ -21,7 +21,7 @@ import java.util.List;
 public final class House {
     private House() {}
 
-    enum RoomType { LIVING, BEDROOM, KITCHEN, BATH }
+    enum RoomType { LIVING, BEDROOM, KITCHEN, BATH, SHOP, BARN }
 
     enum Side { FRONT, BACK, LEFT, RIGHT }
 
@@ -61,6 +61,21 @@ public final class House {
                             new Room(RoomType.BEDROOM, -5, 6, 0, 9), new Room(RoomType.BATH, 2, 6, 5, 9)),
                     List.of(new Win(-4, 0, Side.FRONT), new Win(4, 0, Side.FRONT), new Win(-3, 10, Side.BACK), new Win(3, 10, Side.BACK),
                             new Win(-6, 2, Side.LEFT), new Win(6, 2, Side.RIGHT), new Win(-6, 7, Side.LEFT), new Win(6, 7, Side.RIGHT)));
+            case BUNGALOW -> new Layout(-4, 0, 4, 6, -2, List.of(new Line(0, 0, 0, 6)), List.of(new Spot(0, 3)),
+                    List.of(new Room(RoomType.LIVING, -3, 1, -1, 5), new Room(RoomType.BEDROOM, 1, 1, 3, 5)),
+                    List.of(new Win(2, 0, Side.FRONT), new Win(-4, 3, Side.LEFT), new Win(4, 3, Side.RIGHT), new Win(-2, 6, Side.BACK), new Win(2, 6, Side.BACK)));
+            case SHOP -> new Layout(-4, 0, 4, 6, 0, List.of(), List.of(),
+                    List.of(new Room(RoomType.SHOP, -3, 1, 3, 5)),
+                    List.of(new Win(-2, 0, Side.FRONT), new Win(2, 0, Side.FRONT), new Win(-4, 3, Side.LEFT), new Win(4, 3, Side.RIGHT)));
+            case BARN -> new Layout(-5, 0, 5, 8, 0, List.of(), List.of(),
+                    List.of(new Room(RoomType.BARN, -4, 1, 4, 7)),
+                    List.of(new Win(-5, 4, Side.LEFT), new Win(5, 4, Side.RIGHT), new Win(-3, 8, Side.BACK), new Win(3, 8, Side.BACK)));
+            case STARTER -> new Layout(-3, 0, 3, 6, -1, List.of(new Line(1, 0, 1, 6)), List.of(new Spot(1, 4)),
+                    List.of(new Room(RoomType.LIVING, -2, 1, 0, 5), new Room(RoomType.BATH, 2, 1, 2, 5)),
+                    List.of(new Win(-2, 6, Side.BACK), new Win(-3, 3, Side.LEFT), new Win(3, 2, Side.RIGHT)));
+            case TOWER -> new Layout(-3, 0, 3, 6, 0, List.of(), List.of(),
+                    List.of(new Room(RoomType.LIVING, -2, 1, 2, 5)),
+                    List.of(new Win(2, 0, Side.FRONT), new Win(-3, 3, Side.LEFT), new Win(3, 3, Side.RIGHT), new Win(0, 6, Side.BACK)));
         };
     }
 
@@ -71,6 +86,8 @@ public final class House {
             case BEDROOM -> List.of("nightstand", "double_bed", "nightstand", "wardrobe");
             case KITCHEN -> List.of("fridge", "stove", "counter", "sink", "counter");
             case BATH -> List.of("toilet", "bath_sink", "bathtub");
+            case SHOP -> List.of("pantry_shelves", "counter_3", "crates", "barrel");
+            case BARN -> List.of("crates", "barrel", "harvest", "barrel", "crates");
         };
     }
 
@@ -80,6 +97,8 @@ public final class House {
             case BEDROOM -> List.of("rug");
             case KITCHEN -> List.of("table_4", "table_2");
             case BATH -> List.of("bath_mat");
+            case SHOP -> List.of("buffet", "rug");
+            case BARN -> List.of("scarecrow");
         };
     }
 
@@ -97,24 +116,28 @@ public final class House {
         HouseKit kit = s.kit;
         Layout l = layout(kit);
 
-        if (kit == HouseKit.TOWNHOUSE) {
+        if (kit == HouseKit.TOWNHOUSE || kit == HouseKit.TOWER) {
+            int floors = kit == HouseKit.TOWER ? 3 : 2;
             s.height = Math.min(s.height, 4);
-            BuildSettings ground = s.copy();
-            ground.ceiling = true;
-            storey(e, origin, d, l, ground, 0, true);
-            BuildSettings upper = s.copy();
-            upper.ceiling = false;
-            int up = s.height + 1;
-            Layout top = new Layout(l.r0(), l.f0(), l.r1(), l.f1(), 99, List.of(), List.of(),
-                    List.of(new Room(RoomType.BEDROOM, -2, 1, 2, 5)), l.windows());
-            storey(e, origin, d, top, upper, up, false);
-            // stairs up the left wall, cut through the ceiling
-            Builder.stairRun(e, loc(origin, d, -2, 0, 1), d, s.height + 1, 1, s.stairMat, s.stairBase);
-            if (s.furnished) {
-                furnish(e, origin, d, l, s, 0);
-                furnish(e, origin, d, top, s, up);
+            int step = s.height + 1;
+            for (int i = 0; i < floors; i++) {
+                BuildSettings fs = s.copy();
+                fs.ceiling = i < floors - 1;
+                Layout lay = i == 0 ? l : new Layout(l.r0(), l.f0(), l.r1(), l.f1(), 99, List.of(), List.of(),
+                        List.of(new Room(i == floors - 1 ? RoomType.BEDROOM : RoomType.LIVING, -2, 1, 2, 5)), l.windows());
+                storey(e, origin, d, lay, fs, i * step, i == 0);
             }
-            roof(e, origin, d, l, s, up + s.height - 1);
+            // stairs up the left wall on every floor, cutting through each ceiling
+            for (int i = 0; i < floors - 1; i++)
+                Builder.stairRun(e, loc(origin, d, i % 2 == 0 ? -2 : 2, i * step, 1), d, s.height + 1, 1, s.stairMat, s.stairBase);
+            if (s.furnished) {
+                for (int i = 0; i < floors; i++) {
+                    Layout lay = new Layout(l.r0(), l.f0(), l.r1(), l.f1(), 99, List.of(), List.of(),
+                            List.of(new Room(i == floors - 1 ? RoomType.BEDROOM : RoomType.LIVING, -1, 1, 1, 5)), List.of());
+                    furnish(e, origin, d, lay, s, i * step);
+                }
+            }
+            roof(e, origin, d, l, s, (floors - 1) * step + s.height - 1);
         } else {
             storey(e, origin, d, l, s, 0, true);
             if (s.furnished) furnish(e, origin, d, l, s, 0);

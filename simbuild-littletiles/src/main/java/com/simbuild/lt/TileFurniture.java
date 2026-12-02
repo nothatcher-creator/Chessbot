@@ -34,6 +34,29 @@ public class TileFurniture extends Furniture {
         return true;
     }
 
+    /** The same boxes {@link #place} would make, in blocks relative to the origin cell's corner (for previews). */
+    @Override
+    public java.util.List<com.simbuild.furniture.PreviewBox> previewBoxes(Direction facing, BuildSettings s) {
+        TileBatchPreview p = new TileBatchPreview();
+        place(p, BlockPos.ZERO, facing, s, 0);
+        return p.boxes;
+    }
+
+    /** Collects boxes instead of placing them. */
+    static class TileBatchPreview extends TileBatch {
+        final java.util.List<com.simbuild.furniture.PreviewBox> boxes = new java.util.ArrayList<>();
+
+        TileBatchPreview() {
+            super(false);
+        }
+
+        @Override
+        public void box(BlockState state, int x0, int y0, int z0, int x1, int y1, int z1) {
+            if (state == null || x0 >= x1 || y0 >= y1 || z0 >= z1) return;
+            boxes.add(new com.simbuild.furniture.PreviewBox(x0 / 16f, y0 / 16f, z0 / 16f, x1 / 16f, y1 / 16f, z1 / 16f, state, -1));
+        }
+    }
+
     /**
      * Add this piece to a batch. {@code pushPx} moves everything that many pixels along {@code facing}
      * (used to sit wall items flush against a thin LittleTiles wall).

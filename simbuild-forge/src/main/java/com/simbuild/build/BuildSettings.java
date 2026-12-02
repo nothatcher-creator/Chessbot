@@ -66,6 +66,18 @@ public class BuildSettings {
     // house kits
     public HouseKit kit = HouseKit.COTTAGE;
     public boolean furnished = true;
+    // roads
+    public RoadMat road = RoadMat.ASPHALT;
+    public int roadWidth = 5;
+    public boolean roadLines = true, roadSidewalk = true, roadLamps = true;
+    // landscape
+    public LandAction land = LandAction.FLATTEN;
+    // signs
+    public SignStyle sign = SignStyle.WALL;
+    public boolean signGlow = false;
+    public WallMat letters = WallMat.WHITE;
+    /** Sign / letters text, lines separated by '|' (sent as the packet's extra string). */
+    public String signText = "Welcome|Home";
     /** Selected furniture / saved build id (sent separately as a string). */
     public String furniture = "sofa";
 
@@ -75,7 +87,10 @@ public class BuildSettings {
     }
 
     public BuildSettings copy() {
-        return fromArray(toArray());
+        BuildSettings c = fromArray(toArray());
+        c.furniture = furniture;
+        c.signText = signText;
+        return c;
     }
 
     public int[] toArray() {
@@ -86,13 +101,15 @@ public class BuildSettings {
                 floor2.ordinal(), floorPattern.ordinal(), ceiling ? 1 : 0, overhang, chimney ? 1 : 0,
                 windowRaise, doorExtra.ordinal(), mirror ? 1 : 0, randomColor ? 1 : 0,
                 autoFace ? 1 : 0, windowSnap ? 1 : 0, fence.ordinal(), fenceHeight, fenceLamps ? 1 : 0, fenceGate ? 1 : 0,
-                stairMat.ordinal(), stairWidth, stairBase ? 1 : 0, kit.ordinal(), furnished ? 1 : 0};
+                stairMat.ordinal(), stairWidth, stairBase ? 1 : 0, kit.ordinal(), furnished ? 1 : 0,
+                road.ordinal(), roadWidth, roadLines ? 1 : 0, roadSidewalk ? 1 : 0, roadLamps ? 1 : 0,
+                land.ordinal(), sign.ordinal(), signGlow ? 1 : 0, letters.ordinal()};
     }
 
     /** Untrusted input from the network: every index is wrapped/clamped into range. */
     public static BuildSettings fromArray(int[] a) {
         BuildSettings s = new BuildSettings();
-        if (a.length < 43) return s;
+        if (a.length < 52) return s;
         s.mode = Palette.get(Mode.values(), a[0]);
         s.wall = Palette.get(WallMat.values(), a[1]);
         s.trim = Palette.get(Trim.values(), a[2]);
@@ -136,6 +153,15 @@ public class BuildSettings {
         s.stairBase = a[40] != 0;
         s.kit = Palette.get(HouseKit.values(), a[41]);
         s.furnished = a[42] != 0;
+        s.road = Palette.get(RoadMat.values(), a[43]);
+        s.roadWidth = clamp(a[44], 1, 9);
+        s.roadLines = a[45] != 0;
+        s.roadSidewalk = a[46] != 0;
+        s.roadLamps = a[47] != 0;
+        s.land = Palette.get(LandAction.values(), a[48]);
+        s.sign = Palette.get(SignStyle.values(), a[49]);
+        s.signGlow = a[50] != 0;
+        s.letters = Palette.get(WallMat.values(), a[51]);
         return s;
     }
 

@@ -118,7 +118,7 @@ public final class FurnitureCatalog {
     public static List<Furniture> list(Category cat, boolean detailed) {
         ensureLoaded();
         List<Furniture> out = new ArrayList<>();
-        for (Furniture f : ALL) if (f.category == cat && (f.detailed() == detailed || cat == Category.SAVED)) out.add(f);
+        for (Furniture f : ALL) if (f.category == cat && (f.detailed() == detailed || always(cat))) out.add(f);
         return out;
     }
 
@@ -128,8 +128,19 @@ public final class FurnitureCatalog {
         String q = query.toLowerCase(Locale.ROOT);
         List<Furniture> out = new ArrayList<>();
         for (Furniture f : ALL)
-            if ((f.detailed() == detailed || f.category == Category.SAVED) && f.name.toLowerCase(Locale.ROOT).contains(q)) out.add(f);
+            if ((f.detailed() == detailed || always(f.category)) && f.name.toLowerCase(Locale.ROOT).contains(q)) out.add(f);
         return out;
+    }
+
+    /** Rooms shown in both qualities (saved builds and animated LittleTiles creations). */
+    private static boolean always(Category c) {
+        return c == Category.SAVED || c == Category.ANIMATED;
+    }
+
+    /** Look an item up by id. */
+    public static List<Furniture> all() {
+        ensureLoaded();
+        return new ArrayList<>(ALL);
     }
 
     public static int count(boolean detailed) {

@@ -16,7 +16,7 @@ public abstract class Furniture {
     public enum Category {
         LIVING("Living"), BEDROOM("Bedroom"), KITCHEN("Kitchen"), BATHROOM("Bathroom"), DINING("Dining"),
         OFFICE("Office"), LIGHTING("Lights"), DECOR("Decor"), STORAGE("Storage"), OUTDOOR("Outdoor"), FUN("Fun"),
-        SAVED("My Builds");
+        STREET("Street"), ANIMATED("Animated"), SAVED("My Builds");
         public final String label;
         Category(String label) { this.label = label; }
     }
@@ -77,6 +77,14 @@ public abstract class Furniture {
 
     public List<BlockPos> cells(BlockPos origin, Direction facing) {
         return cells(origin, facing, false);
+    }
+
+    /**
+     * Sub-block boxes to draw for previews (LittleTiles items), relative to {@code origin}'s corner.
+     * Whole-block furniture returns an empty list and uses {@link #previewBlocks} instead.
+     */
+    public List<PreviewBox> previewBoxes(Direction facing, BuildSettings s) {
+        return List.of();
     }
 
     /** States to draw for the catalog/ghost preview, keyed by local-to-world position. Empty if not previewable. */

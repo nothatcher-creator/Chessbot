@@ -29,7 +29,8 @@ public final class Modify {
         RECOLOR("Change colour", "Change the fabric colour of this piece"),
         ROTATE("Rotate", "Turn this piece of furniture 90 degrees"),
         REMOVE_OBJECT("Remove object", "Delete this piece of furniture"),
-        REMOVE_SAME("Remove connected", "Delete every connected block of this exact type");
+        REMOVE_SAME("Remove connected", "Delete every connected block of this exact type"),
+        LIGHT_ROOM("Light up room", "Hang lanterns from the ceiling all over this room");
 
         public final String label, help;
         Action(String label, String help) { this.label = label; this.help = help; }
@@ -60,6 +61,7 @@ public final class Modify {
                 yield null;
             }
             case REMOVE_SAME -> replaceSame(e, pos, clicked, 32, st -> Blocks.AIR.defaultBlockState());
+            case LIGHT_ROOM -> Outdoors.lightRoom(e, pos);
         };
         Builder.commit(player, e, err, action.label, clicked, pos);
     }

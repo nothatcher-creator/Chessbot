@@ -72,6 +72,7 @@ public class EditScreen extends Screen {
             add(Action.ROTATE, new ItemStack(Items.COMPASS));
             add(Action.REMOVE_OBJECT, new ItemStack(Items.BARRIER));
         }
+        add(Action.LIGHT_ROOM, new ItemStack(Items.LANTERN));
         add(Action.REMOVE_SAME, new ItemStack(Items.TNT));
 
         // eyedropper

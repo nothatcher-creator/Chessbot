@@ -31,7 +31,7 @@ public final class GhostRenderer {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
         Minecraft mc = Minecraft.getInstance();
         if (!ClientBuild.holdingWand(mc.player)) return;
-        if (ClientBuild.PREVIEW.isEmpty() && ClientBuild.ghost.isEmpty()) return;
+        if (ClientBuild.PREVIEW.isEmpty() && ClientBuild.ghost.isEmpty() && ClientBuild.ghostBoxes.isEmpty()) return;
 
         PoseStack ps = event.getPoseStack();
         Vec3 cam = event.getCamera().getPosition();
@@ -57,6 +57,17 @@ public final class GhostRenderer {
                 }
                 ps.popPose();
             }
+            buffers.endBatch(RenderType.translucent());
+            buffers.endBatch();
+        }
+
+        // sub-block (LittleTiles) ghosts
+        if (!ClientBuild.ghostBoxes.isEmpty() && ClientBuild.ghostBoxOrigin != null) {
+            BlockPos o = ClientBuild.ghostBoxOrigin;
+            ps.pushPose();
+            ps.translate(o.getX(), o.getY(), o.getZ());
+            MiniRender.renderBoxes(ps, buffers, ClientBuild.ghostBoxes, pulse + 0.1f);
+            ps.popPose();
             buffers.endBatch(RenderType.translucent());
             buffers.endBatch();
         }

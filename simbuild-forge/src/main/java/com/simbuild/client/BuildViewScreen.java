@@ -28,7 +28,11 @@ public class BuildViewScreen extends Screen {
     private static Category stripCategory = Category.LIVING;
     private long lastNanos = System.nanoTime();
 
-    private record Btn(int x, int y, int w, int h, ItemStack icon, String text, String tip, boolean selected, Runnable run) {}
+    private record Btn(int x, int y, int w, int h, ItemStack icon, String text, String tip, boolean selected, Runnable run, Furniture furniture) {
+        Btn(int x, int y, int w, int h, ItemStack icon, String text, String tip, boolean selected, Runnable run) {
+            this(x, y, w, h, icon, text, tip, selected, run, null);
+        }
+    }
     private final List<Btn> buttons = new ArrayList<>();
     private int barTop, stripX, stripW;
 
@@ -102,7 +106,7 @@ public class BuildViewScreen extends Screen {
             Btn b = items.get(i);
             int w = b.text != null ? Math.max(ITEM, font.width(b.text) + 8) : ITEM;
             if (x + w > stripX + stripW) break;
-            buttons.add(new Btn(x, barTop + 22, w, ITEM, b.icon, b.text, b.tip, b.selected, b.run));
+            buttons.add(new Btn(x, barTop + 22, w, ITEM, b.icon, b.text, b.tip, b.selected, b.run, b.furniture));
             x += w + 2;
         }
         if (stripScroll > 0) buttons.add(new Btn(stripX - 12, barTop + 22, 10, ITEM, ItemStack.EMPTY, "<", "More", false, () -> stripScroll -= perPage));
@@ -146,13 +150,19 @@ public class BuildViewScreen extends Screen {
             }
             case STAIRS -> options(out, RoofMat.values(), s.stairMat, v -> s.stairMat = v);
             case FENCE -> options(out, FenceMat.values(), s.fence, v -> s.fence = v);
+            case ROAD -> options(out, RoadMat.values(), s.road, v -> s.road = v);
+            case LAND -> options(out, LandAction.values(), s.land, v -> s.land = v);
+            case SIGN -> {
+                options(out, SignStyle.values(), s.sign, v -> s.sign = v);
+                options(out, Fabric.values(), s.fabric, v -> s.fabric = v);
+            }
             case HOUSE -> {
                 options(out, HouseKit.values(), s.kit, v -> s.kit = v);
                 options(out, Theme.values(), null, s::applyTheme);
             }
             case FURNITURE -> {
                 for (Furniture f : FurnitureCatalog.list(stripCategory, s.detailed && com.simbuild.api.SimBuildApi.hasDetail())) {
-                    out.add(new Btn(0, 0, 0, 0, f.icon(s), null, f.name, f.id.equals(s.furniture), () -> s.furniture = f.id));
+                    out.add(new Btn(0, 0, 0, 0, f.icon(s), null, f.name, f.id.equals(s.furniture), () -> s.furniture = f.id, f));
                 }
             }
             default -> {}
@@ -189,7 +199,7 @@ public class BuildViewScreen extends Screen {
 
         // top: status + controls
         String status = ClientBuild.status;
-        String hint = "WASD move · Q/E turn · scroll zoom · right-drag look · PgUp/PgDn level · R rotate · G exit";
+        String hint = "B catalog \u00b7 WASD move · Q/E turn · scroll zoom · right-drag look · PgUp/PgDn level · R rotate · G exit";
         int tw = Math.max(font.width(hint), font.width(status)) + 16;
         g.fill(width / 2 - tw / 2, 4, width / 2 + tw / 2, status.isEmpty() ? 18 : 29, 0xA0101620);
         g.drawCenteredString(font, "§7" + hint, width / 2, 8, 0xFFFFFFFF);
@@ -209,7 +219,8 @@ public class BuildViewScreen extends Screen {
             if (over) hover = b;
             g.fill(b.x, b.y, b.x + b.w, b.y + b.h, b.selected ? 0xD0305A80 : over ? 0xC0263A52 : 0xA0000000);
             g.renderOutline(b.x, b.y, b.w, b.h, b.selected ? 0xFFFFD34D : over ? 0xFFFFFFFF : 0xFF3A4452);
-            if (!b.icon.isEmpty()) g.renderItem(b.icon, b.x + (b.w - 16) / 2, b.y + (b.h - 16) / 2);
+            if (b.furniture != null) MiniRender.draw(g, b.furniture, s, b.x + 1, b.y + 1, b.w - 2, b.h - 2, over ? (System.currentTimeMillis() % 3600) / 10f : 30, 25, 1f);
+            else if (!b.icon.isEmpty()) g.renderItem(b.icon, b.x + (b.w - 16) / 2, b.y + (b.h - 16) / 2);
             else if (b.text != null) g.drawCenteredString(font, b.text, b.x + b.w / 2, b.y + (b.h - 8) / 2, b.selected ? 0xFFFFD34D : 0xFFFFFFFF);
         }
         super.render(g, mx, my, pt);

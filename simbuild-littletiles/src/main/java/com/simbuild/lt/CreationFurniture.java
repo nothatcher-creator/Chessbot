@@ -1,0 +1,219 @@
+package com.simbuild.lt;
+
+import com.simbuild.build.BuildSettings;
+import com.simbuild.build.Edit;
+import com.simbuild.furniture.Furniture;
+import com.simbuild.furniture.PreviewBox;
+import com.simbuild.furniture.Specs;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import team.creative.creativecore.common.util.math.base.Facing;
+import team.creative.creativecore.common.util.math.transformation.Rotation;
+import team.creative.littletiles.common.action.LittleActionException;
+import team.creative.littletiles.common.block.little.tile.group.LittleGroup;
+import team.creative.littletiles.common.block.little.tile.group.LittleGroupAbsolute;
+import team.creative.littletiles.common.math.vec.LittleVec;
+import team.creative.littletiles.common.math.vec.LittleVecGrid;
+import team.creative.littletiles.common.placement.Placement;
+import team.creative.littletiles.common.placement.PlacementPreview;
+import team.creative.littletiles.common.placement.mode.PlacementMode;
+
+import java.util.*;
+
+/**
+ * A LittleTiles creation imported from LittleTiles' own text export (the SNBT you get from a blueprint),
+ * placed exactly as built - including animated parts like doors and lids. The text may use
+ * {@code $wood} and {@code $color} tokens so the catalog's wood/fabric choices apply.
+ *
+ * <p>The export is treated as facing a viewer on its south side (front towards +z); R turns it.</p>
+ */
+public class CreationFurniture extends Furniture {
+    private static final Logger LOG = LoggerFactory.getLogger("SimBuild-LT");
+
+    private final String snbt;
+    private final ItemStack iconStack;
+    /** Parsed tags and preview geometry, per expanded text. */
+    private final Map<String, Parsed> cache = new HashMap<>();
+
+    private record Box(int x0, int y0, int z0, int x1, int y1, int z1, String block, int color, int grid) {}
+
+    private record Parsed(CompoundTag tag, List<Box> boxes, int grid, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {}
+
+    public CreationFurniture(String id, String name, String iconSpec, Category cat, String snbt) {
+        super(id, name, iconSpec, cat, Mount.FLOOR);
+        this.snbt = snbt;
+        Parsed p = parse(snbt.replace("$stripped", "stripped_oak_log").replace("$log", "oak_log").replace("$wood", "oak").replace("$color", "white"));
+        if (p == null) throw new IllegalArgumentException("Couldn't read LittleTiles export for " + id);
+        // cells in our local frame: r = +x, f = away from the viewer = -z
+        int g = p.grid;
+        int nx = Math.floorDiv(p.maxX - 1, g) - Math.floorDiv(p.minX, g) + 1;
+        int ny = Math.floorDiv(p.maxY - 1, g) - Math.floorDiv(p.minY, g) + 1;
+        int nz = Math.floorDiv(p.maxZ - 1, g) - Math.floorDiv(p.minZ, g) + 1;
+        for (int x = 0; x < nx; x++)
+            for (int y = 0; y < ny; y++)
+                for (int z = 0; z < nz; z++) include(x, y, nz - 1 - z);
+        this.iconStack = iconSpec.isEmpty() ? new ItemStack(net.minecraft.world.item.Items.ARMOR_STAND) : Specs.item(iconSpec);
+    }
+
+    @Override
+    public boolean detailed() {
+        return true;
+    }
+
+    @Override
+    public ItemStack icon(BuildSettings s) {
+        return iconStack.copy();
+    }
+
+    private Parsed parsed(BuildSettings s) {
+        String text = snbt.replace("$stripped", "stripped_" + s.furnWood.log).replace("$log", s.furnWood.log)
+                .replace("$wood", s.furnWood.id).replace("$color", s.fabric.dye.getName());
+        return cache.computeIfAbsent(text, CreationFurniture::parse);
+    }
+
+    /** Read an export and collect its boxes (root and all children) for previews and bounds. */
+    static Parsed parse(String text) {
+        try {
+            return parse(TagParser.parseTag(text.trim()));
+        } catch (Exception e) {
+            LOG.error("Bad LittleTiles export", e);
+            return null;
+        }
+    }
+
+    static Parsed parse(CompoundTag tag) {
+        try {
+            int rootGrid = tag.contains("grid") ? tag.getInt("grid") : 16;
+            List<Box> boxes = new ArrayList<>();
+            collect(tag, rootGrid, boxes);
+            if (boxes.isEmpty()) return null;
+            int minX = Integer.MAX_VALUE, minY = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxY = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+            for (Box b : boxes) {
+                // normalise everything to the root grid
+                int k = rootGrid / Math.max(1, b.grid);
+                minX = Math.min(minX, b.x0 * k); minY = Math.min(minY, b.y0 * k); minZ = Math.min(minZ, b.z0 * k);
+                maxX = Math.max(maxX, b.x1 * k); maxY = Math.max(maxY, b.y1 * k); maxZ = Math.max(maxZ, b.z1 * k);
+            }
+            return new Parsed(tag, boxes, rootGrid, minX, minY, minZ, maxX, maxY, maxZ);
+        } catch (Exception e) {
+            LOG.error("Bad LittleTiles export", e);
+            return null;
+        }
+    }
+
+    private static void collect(CompoundTag group, int parentGrid, List<Box> out) {
+        int grid = group.contains("grid") ? group.getInt("grid") : parentGrid;
+        CompoundTag tiles = group.getCompound("t");
+        for (String block : tiles.getAllKeys()) {
+            ListTag list = tiles.getList(block, Tag.TAG_INT_ARRAY);
+            int color = -1;
+            for (int i = 0; i < list.size(); i++) {
+                int[] a = list.getIntArray(i);
+                if (a.length == 1) color = a[0];
+                else if (a.length >= 6) out.add(new Box(a[0], a[1], a[2], a[3], a[4], a[5], block, color, grid));
+            }
+        }
+        for (Tag c : group.getList("c", Tag.TAG_COMPOUND)) collect((CompoundTag) c, grid, out);
+    }
+
+    private static int turns(Direction facing) {
+        return switch (facing) {
+            case EAST -> 1;
+            case SOUTH -> 2;
+            case WEST -> 3;
+            default -> 0;
+        };
+    }
+
+    /** Where the item's footprint starts, relative to the origin cell, once it has been turned. */
+    private BlockPos cornerOffset(Direction facing) {
+        int mx = Integer.MAX_VALUE, my = Integer.MAX_VALUE, mz = Integer.MAX_VALUE;
+        for (BlockPos c : cells(BlockPos.ZERO, facing)) {
+            mx = Math.min(mx, c.getX()); my = Math.min(my, c.getY()); mz = Math.min(mz, c.getZ());
+        }
+        return new BlockPos(mx, my, mz);
+    }
+
+    @Override
+    public List<PreviewBox> previewBoxes(Direction facing, BuildSettings s) {
+        Parsed p = parsed(s);
+        if (p == null) return List.of();
+        int g = p.grid;
+        int cellsX = Math.floorDiv(p.maxX - 1, g) - Math.floorDiv(p.minX, g) + 1, cellsZ = Math.floorDiv(p.maxZ - 1, g) - Math.floorDiv(p.minZ, g) + 1;
+        float w = cellsX, d = cellsZ;
+        // centre the export inside its cells, measured from the cell grid it sits on
+        float ox = (Math.floorDiv(p.minX, g) * g) / (float) g, oz = (Math.floorDiv(p.minZ, g) * g) / (float) g, oy = (Math.floorDiv(p.minY, g) * g) / (float) g;
+        int k = turns(facing);
+        BlockPos corner = cornerOffset(facing);
+        List<PreviewBox> out = new ArrayList<>(p.boxes.size());
+        for (Box b : p.boxes) {
+            int m = g / Math.max(1, b.grid);
+            float x0 = b.x0 * m / (float) g - ox, x1 = b.x1 * m / (float) g - ox;
+            float z0 = b.z0 * m / (float) g - oz, z1 = b.z1 * m / (float) g - oz;
+            float y0 = b.y0 * m / (float) g - oy, y1 = b.y1 * m / (float) g - oy;
+            float W = w, D = d;
+            for (int i = 0; i < k; i++) {
+                // clockwise (north -> east) about the footprint: (x, z) -> (D - z, x)
+                float nx0 = D - z1, nx1 = D - z0, nz0 = x0, nz1 = x1;
+                x0 = nx0; x1 = nx1; z0 = nz0; z1 = nz1;
+                float t = W; W = D; D = t;
+            }
+            BlockState st = previewState(b.block);
+            out.add(new PreviewBox(corner.getX() + x0, corner.getY() + y0, corner.getZ() + z0,
+                    corner.getX() + x1, corner.getY() + y1, corner.getZ() + z1, st, b.color));
+        }
+        return out;
+    }
+
+    private static BlockState previewState(String block) {
+        if (block.contains("water")) return Blocks.LIGHT_BLUE_STAINED_GLASS.defaultBlockState();
+        BlockState st = Specs.state(block.startsWith("minecraft:") ? block.substring(10) : block);
+        return st == null || st.isAir() ? Blocks.WHITE_CONCRETE.defaultBlockState() : st;
+    }
+
+    /** Place it with LittleTiles itself, so animations and structures work. */
+    public String place(ServerPlayer player, Edit edit, BlockPos origin, Direction facing, BuildSettings s) {
+        Parsed p = parsed(s);
+        if (p == null) return "This creation couldn't be read.";
+        for (BlockPos c : cells(origin, facing)) edit.touch(c);
+        BlockPos at = origin.offset(cornerOffset(facing));
+        int k = turns(facing);
+        CompoundTag tag = p.tag.copy();
+        edit.then(() -> {
+            try {
+                LittleGroup group = LittleGroup.load(tag);
+                Rotation rot = Rotation.getRotation(net.minecraft.world.level.block.Rotation.CLOCKWISE_90);
+                for (int i = 0; i < k; i++) group.rotate(rot, new LittleVec(0, 0, 0));
+                // shift so the creation sits at the corner of its cells, keeping its offset inside the cell
+                Parsed q = parse(LittleGroup.save(group));
+                if (q != null) {
+                    int g = q.grid;
+                    int dx = -Math.floorDiv(q.minX, g) * g, dy = -Math.floorDiv(q.minY, g) * g, dz = -Math.floorDiv(q.minZ, g) * g;
+                    group.move(new LittleVecGrid(new LittleVec(dx, dy, dz), group.getGrid()));
+                }
+                LittleGroupAbsolute abs = new LittleGroupAbsolute(at, group);
+                PlacementPreview preview = PlacementPreview.absolute(edit.level(), PlacementMode.getStructureDefault(), abs, Facing.UP);
+                if (new Placement(player, preview).place() == null)
+                    player.displayClientMessage(Component.literal("LittleTiles couldn't place that here").withStyle(ChatFormatting.RED), true);
+            } catch (LittleActionException ex) {
+                player.displayClientMessage(Component.literal("LittleTiles: " + ex.getMessage()).withStyle(ChatFormatting.RED), true);
+            } catch (RuntimeException ex) {
+                LOG.error("Placing creation failed", ex);
+                player.displayClientMessage(Component.literal("LittleTiles placement failed, see log").withStyle(ChatFormatting.RED), true);
+            }
+        });
+        return null;
+    }
+}

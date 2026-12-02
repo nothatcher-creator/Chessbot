@@ -55,6 +55,7 @@ public class RealisticBuilder implements SimBuildApi.DetailProvider {
 
     @Override
     public String placeFurniture(ServerPlayer player, Edit edit, Furniture furniture, BlockPos origin, Direction facing, Request r) {
+        if (furniture instanceof CreationFurniture cf) return cf.place(player, edit, origin, facing, r.settings());
         if (!(furniture instanceof TileFurniture tf)) return "Not a realistic item.";
         int push = 0;
         // Clicked the face of a thin LittleTiles wall: slide the piece back so it sits flush against that face

@@ -3,7 +3,7 @@
 An addon for **SimBuild** that uses **LittleTiles** to build at 1/16th-block detail. It uses the same controls and catalog, but everything looks much more like a real house.
 
 ## Requirements (Forge 1.20.1)
-- SimBuild 1.3.0+
+- SimBuild 1.4.0+
 - LittleTiles 1.6.0 (pre150 or newer)
 - CreativeCore 2.12.30+
 
@@ -25,7 +25,30 @@ Wall decorations (paintings, shelves, mirrors) sit flush against thin walls.
 Realistic furniture can be **mirrored (M)** and windows follow the **height offset** option.
 You can **save realistic builds to My Builds** too, and the LittleTiles detail is kept.
 Saved LittleTiles builds place correctly in the direction you saved them. If you rotate them, the tiles inside each block don't turn with the build.
-In-world ghost previews can't simulate LittleTiles, so Realistic mode shows outlines instead.
+Realistic walls, roofs and windows can't be simulated ahead of time, so they show outlines. Realistic furniture shows a proper see-through ghost.
+
+## Animated creations (Furniture → Animated)
+These are real LittleTiles structures with parts that move when you right-click them:
+- **Swinging Door**, **Glass Door**, **Double Doors**, **Picket Gate**
+- **Wardrobe**, **Kitchen Cabinet**, **Fridge**, **Oven** (the door drops down)
+- **Treasure Chest**, **Laptop**, **Grand Piano Lid**, **Cuckoo Clock**
+- **Floor Hatch**, **Opening Shutters**, **Drawbridge**, **Mailbox**
+- **Toilet (lid opens)**, and **Toilet Ibrahim**: your own detailed toilet, imported exactly as you exported it, with its opening lid and moving water
+- **Sliding Glass Door**, **Garage Door** (rolls up), **Lift Platform** (rises 3 blocks)
+
+They use your chosen **wood** wherever they're made of planks, and **R** turns them.
+
+### Add your own LittleTiles creations
+1. In LittleTiles, export your build as text (the same kind of file as `Toilet_Ibrahim.txt`).
+2. Save it as `config/simbuild/littletiles/<Any Name>.txt`.
+3. Restart. It appears under **Furniture → Animated** with a 3D preview, and places with its animations intact.
+
+On a server, the server needs the same files too.
+
+## Detailed items
+There are 73 detailed (1/16th-scale) items in total, including a whole **Street** room: stop sign, speed limit sign, street name sign, traffic light, bus stop, park bench, fire hydrant, street bin, bollard, traffic cone, modern street lamp, phone booth, road arrow, crosswalk, flag pole, town fountain, hanging shop sign and street planter.
+New elsewhere: towel rail, mirror cabinet, clawfoot bathtub, microwave, kettle, fruit bowl, plates, table lamp, books, vase, beanbag, wall TV, baby crib, bird bath, garden gnome and barbecue.
+LittleTiles items now show as **real 3D previews** in the catalog and as **see-through ghosts** before you place them.
 
 ## Adding furniture
 Detailed furniture is in `src/main/resources/assets/simbuild_lt/furniture/detailed.txt`.
@@ -38,3 +61,7 @@ Build `../simbuild-forge` first, since this compiles against its classes. Then:
 ./gradlew build
 ```
 LittleTiles and CreativeCore are downloaded from Modrinth's Maven repository.
+
+## Generating the animated creations
+`python3 tools/gen_creations.py` rebuilds the built-in creations from their designs and checks that no boxes overlap.
+They use the same format as a LittleTiles export.

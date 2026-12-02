@@ -29,7 +29,10 @@ public final class Palette {
         DOOR("Door", Items.SPRUCE_DOOR),
         STAIRS("Stairs", Items.OAK_STAIRS),
         FENCE("Fence", Items.OAK_FENCE),
+        ROAD("Road", Items.BLACK_CONCRETE),
+        LAND("Landscape", Items.GRASS_BLOCK),
         HOUSE("House", Items.BRICKS),
+        SIGN("Sign", Items.OAK_SIGN),
         FURNITURE("Furnish", Items.RED_BED),
         EDIT("Edit", Items.BRUSH),
         SAVE("Save", Items.WRITABLE_BOOK);
@@ -38,7 +41,7 @@ public final class Palette {
         Mode(String label, net.minecraft.world.item.Item icon) { this.label = label; this.icon = icon; }
         public String label() { return label; }
         public ItemStack icon() { return new ItemStack(icon); }
-        public boolean isDrag() { return this == ROOM || this == WALL || this == FLOOR || this == SAVE || this == FENCE; }
+        public boolean isDrag() { return this == ROOM || this == WALL || this == FLOOR || this == SAVE || this == FENCE || this == ROAD || this == LAND; }
     }
 
     public enum WallMat implements Option {
@@ -309,11 +312,53 @@ public final class Palette {
     public enum HouseKit implements Option {
         TINY("Tiny Home", "1 room, 5x5"), COTTAGE("Cottage", "2 rooms, 7x9"), FAMILY("Family Home", "3 rooms, 11x9"),
         LONGHOUSE("Longhouse", "3 rooms in a row, 13x7"), TOWNHOUSE("Townhouse", "2 storeys with stairs, 7x7"),
-        VILLA("Villa", "4 rooms, 13x11");
+        VILLA("Villa", "4 rooms, 13x11"), BUNGALOW("Bungalow", "2 rooms side by side, 9x7"),
+        SHOP("Corner Shop", "shop floor with counters, 9x7"), BARN("Barn", "big open barn, 11x9"),
+        TOWER("Tower", "3 storeys with stairs, 7x7"), STARTER("Starter Home", "living room + bathroom, 7x7");
         private final String label; public final String info;
         HouseKit(String label, String info) { this.label = label; this.info = info; }
         public String label() { return label; }
         public ItemStack icon() { return ItemStack.EMPTY; }
+    }
+
+    /** Road surfaces for the Road tool. Null parts are left out. */
+    public enum RoadMat implements Option {
+        ASPHALT("Asphalt", Blocks.BLACK_CONCRETE, Blocks.YELLOW_CONCRETE, Blocks.WHITE_CONCRETE, Blocks.SMOOTH_STONE, Blocks.SMOOTH_STONE_SLAB),
+        DARK("Dark Asphalt", Blocks.POLISHED_BLACKSTONE, Blocks.WHITE_CONCRETE, Blocks.LIGHT_GRAY_CONCRETE, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB),
+        CONCRETE("Concrete", Blocks.LIGHT_GRAY_CONCRETE, Blocks.YELLOW_CONCRETE, Blocks.WHITE_CONCRETE, Blocks.SMOOTH_STONE, Blocks.SMOOTH_STONE_SLAB),
+        COBBLE("Cobblestone Street", Blocks.COBBLESTONE, null, null, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB),
+        BRICK("Brick Road", Blocks.BRICKS, null, null, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB),
+        STONE("Stone Street", Blocks.STONE_BRICKS, null, Blocks.CHISELED_STONE_BRICKS, Blocks.POLISHED_ANDESITE, Blocks.POLISHED_ANDESITE_SLAB),
+        DIRT("Dirt Path", Blocks.DIRT_PATH, null, null, null, null),
+        GRAVEL("Gravel Path", Blocks.GRAVEL, null, null, null, null),
+        SAND("Desert Road", Blocks.SMOOTH_SANDSTONE, null, Blocks.CUT_SANDSTONE, Blocks.SANDSTONE, Blocks.SANDSTONE_SLAB),
+        YELLOW("Yellow Brick Road", Blocks.YELLOW_TERRACOTTA, null, Blocks.ORANGE_TERRACOTTA, null, null);
+        private final String label; public final Block surface, line, edge, sidewalk, curb;
+        RoadMat(String label, Block surface, Block line, Block edge, Block sidewalk, Block curb) {
+            this.label = label; this.surface = surface; this.line = line; this.edge = edge; this.sidewalk = sidewalk; this.curb = curb;
+        }
+        public String label() { return label; }
+        public ItemStack icon() { return new ItemStack(surface); }
+    }
+
+    /** What the Landscape tool does to the area you drag. */
+    public enum LandAction implements Option {
+        FLATTEN("Flatten", Items.GRASS_BLOCK), GARDEN("Grass & Flowers", Items.POPPY), TREES("Plant Trees", Items.OAK_SAPLING),
+        POND("Pond", Items.WATER_BUCKET), CLEAR("Clear Plants", Items.SHEARS), PATH("Stepping Stones", Items.STONE_BUTTON);
+        private final String label; private final net.minecraft.world.item.Item icon;
+        LandAction(String label, net.minecraft.world.item.Item icon) { this.label = label; this.icon = icon; }
+        public String label() { return label; }
+        public ItemStack icon() { return new ItemStack(icon); }
+    }
+
+    /** Kinds of sign. */
+    public enum SignStyle implements Option {
+        WALL("Wall Sign", Items.OAK_SIGN), STANDING("Post Sign", Items.OAK_SIGN), HANGING("Hanging Sign", Items.OAK_HANGING_SIGN),
+        LETTERS("Big Letters", Items.WHITE_CONCRETE);
+        private final String label; private final net.minecraft.world.item.Item icon;
+        SignStyle(String label, net.minecraft.world.item.Item icon) { this.label = label; this.icon = icon; }
+        public String label() { return label; }
+        public ItemStack icon() { return new ItemStack(icon); }
     }
 
     /** Fabric colour for furniture ($color token). */
