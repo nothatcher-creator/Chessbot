@@ -3,7 +3,7 @@
 An addon for **SimBuild** that uses **LittleTiles** to build at 1/16th-block detail. It uses the same controls and catalog, but everything looks much more like a real house.
 
 ## Requirements (Forge 1.20.1)
-- SimBuild 1.5.0+
+- SimBuild 1.6.0+
 - LittleTiles 1.6.0 (pre150 or newer)
 - CreativeCore 2.12.30+
 

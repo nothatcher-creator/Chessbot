@@ -31,7 +31,7 @@ import java.util.function.Function;
  * in the middle; a big spinning preview with buttons on the right.
  */
 public class BuildScreen extends Screen {
-    enum Tab { STYLE, WALLS, FLOORS, ROOFS, WINDOWS, DOORS, STAIRS, FENCES, ROADS, LAND, HOUSES, SIGNS, TOWN, FURNITURE, EDIT, SAVE }
+    enum Tab { STYLE, WALLS, FLOORS, ROOFS, WINDOWS, DOORS, STAIRS, FENCES, ROADS, LAND, HOUSES, SIGNS, TOWN, DRAWING, FURNITURE, EDIT, SAVE }
 
     /** What the furniture page is showing. */
     enum View { ROOM, FAVORITES, RECENT, SEARCH }
@@ -278,6 +278,45 @@ public class BuildScreen extends Screen {
                 y = blocks(y, "Road surface", RoadMat.values(), c -> c.road, (c, v) -> c.road = v, Mode.TOWN);
                 if (s.townStyle == TownStyle.PLAN) y = blocks(y, "Floor (Floor Plan style)", FloorMat.values(), c -> c.floor, (c, v) -> c.floor = v, Mode.TOWN);
             }
+            case DRAWING -> {
+                y = note(y, "Turn a drawing of a layout into walls. Draw on paper and take a photo,");
+                y = note(y, "or use any paint program. Dark lines become walls.");
+                y = note(y, "\u00a7cRed\u00a77 = doors  \u00a79Blue\u00a77 = windows  \u00a7aGreen\u00a77 = garden  \u00a76Yellow/brown\u00a77 = floor");
+                y += 4;
+                int x = contentX;
+                x = pill(x, y, "\u2750 Choose a picture...", "Opens your computer's file picker", false, c -> ImageDrawing.choose());
+                pill(x, y, "Open drawings folder", "config/simbuild/drawings - pictures here appear below", false,
+                        c -> net.minecraft.Util.getPlatform().openFile(ImageDrawing.folder().toFile()));
+                y += PILL + 6;
+                y = note(y, "You can also drag a picture straight onto this window.");
+                java.util.List<java.nio.file.Path> files = ImageDrawing.folderImages();
+                if (!files.isEmpty()) {
+                    y = header(y, "In your drawings folder");
+                    x = contentX;
+                    for (java.nio.file.Path f : files) {
+                        String n = f.getFileName().toString();
+                        int w = font.width(n) + 12;
+                        if (x + w > contentX + contentW) { x = contentX; y += PILL + 2; }
+                        boolean sel = f.toString().equals(ImageDrawing.file);
+                        x = pill(x, y, n, null, sel, c -> ImageDrawing.load(f));
+                    }
+                    y += PILL + 8;
+                }
+                y = header(y, "Size (blocks wide)");
+                y = numbers(y, java.util.Arrays.stream(BuildSettings.IMG_WIDTHS).mapToObj(String::valueOf).toArray(String[]::new), 0,
+                        c -> c.imgWidth, (c, v) -> c.imgWidth = v, Mode.IMAGE);
+                y = header(y, "Line sensitivity (higher picks up fainter pencil)");
+                y = numbers(y, new String[]{"Low", "Normal", "High"}, 0, c -> c.imgSense, (c, v) -> c.imgSense = v, Mode.IMAGE);
+                y = toggle(y, "Colours mean doors, windows, garden and floor", c -> c.imgColors, (c, v) -> c.imgColors = v);
+                y = toggle(y, "Fill rooms with floor", c -> c.imgFloors, (c, v) -> c.imgFloors = v);
+                y = toggle(y, "Invert (light lines on a dark background)", c -> c.imgInvert, (c, v) -> c.imgInvert = v);
+                y = header(y, "Wall height");
+                y = numbers(y, range(2, 8), 2, c -> c.height, (c, v) -> c.height = v, Mode.IMAGE);
+                y = blocks(y, "Walls", WallMat.values(), c -> c.wall, (c, v) -> c.wall = v, Mode.IMAGE);
+                y = blocks(y, "Floors", FloorMat.values(), c -> c.floor, (c, v) -> c.floor = v, Mode.IMAGE);
+                y = blocks(y, "Window glass", Glass.values(), c -> c.glass, (c, v) -> c.glass = v, Mode.IMAGE);
+                y = blocks(y, "Doors", Wood.values(), c -> c.wood, (c, v) -> c.wood = v, Mode.IMAGE);
+            }
             case FURNITURE -> y = furniture(y);
             case EDIT -> {
                 y = note(y, "Right-click anything you built. These are what things change into:");
@@ -466,6 +505,7 @@ public class BuildScreen extends Screen {
             case HOUSE -> Tab.HOUSES;
             case SIGN -> Tab.SIGNS;
             case TOWN -> Tab.TOWN;
+            case IMAGE -> Tab.DRAWING;
             case FURNITURE -> Tab.FURNITURE;
             case EDIT -> Tab.EDIT;
             case SAVE -> Tab.SAVE;
@@ -486,6 +526,7 @@ public class BuildScreen extends Screen {
             case HOUSES -> Mode.HOUSE;
             case SIGNS -> Mode.SIGN;
             case TOWN -> Mode.TOWN;
+            case DRAWING -> Mode.IMAGE;
             case FURNITURE -> Mode.FURNITURE;
             case EDIT -> Mode.EDIT;
             case SAVE -> Mode.SAVE;
@@ -520,6 +561,7 @@ public class BuildScreen extends Screen {
             case HOUSE -> "Right-click the ground for a whole house. R turns it.";
             case SIGN -> "Right-click a wall, the ground or a ceiling. Type the text in the catalog.";
             case TOWN -> "Look a town up in the catalog, then right-click the ground where its centre should go.";
+            case IMAGE -> "Load a drawing in the catalog, then right-click the ground. R turns it.";
             case FURNITURE -> "Right-click the floor, a wall or a ceiling. R rotates, M mirrors.";
             case EDIT -> "Right-click anything you've built to move, repaint, re-floor, rotate or remove it.";
             case SAVE -> "Drag a box around a build to save it to My Builds.";
@@ -569,6 +611,10 @@ public class BuildScreen extends Screen {
         if (!draggingPreview) yaw += pt * 0.6f;
         if (tab == Tab.TOWN) {
             drawTownMap(g, c, mx, my);
+            return;
+        }
+        if (tab == Tab.DRAWING) {
+            drawPlan(g, c, mx, my);
             return;
         }
 
@@ -673,6 +719,63 @@ public class BuildScreen extends Screen {
             g.renderOutline(b.x, b.y, b.w, b.h, over ? 0xFFFFFFFF : 0xFF3A4452);
             g.drawCenteredString(font, b.label, b.x + b.w / 2, b.y + (b.h - 8) / 2, 0xFFFFFFFF);
         }
+    }
+
+    /** The floor plan read from the drawing, as a coloured map. */
+    private void drawPlan(GuiGraphics g, BuildSettings c, int mx, int my) {
+        int x0 = previewX + 2, y0 = previewY + 2, w = PREVIEW_W - 4, h = previewH - 4;
+        g.fill(x0, y0, x0 + w, y0 + h, 0xFFF2EEE2);
+        com.simbuild.build.ImageAnalyzer.Plan p = ImageDrawing.plan(c);
+        if (p != null) {
+            float k = Math.min(w / (float) p.w(), h / (float) p.h());
+            int ox = x0 + (int) ((w - p.w() * k) / 2), oy = y0 + (int) ((h - p.h() * k) / 2);
+            for (int y = 0; y < p.h(); y++)
+                for (int x = 0; x < p.w(); x++) {
+                    int col = switch (p.grid()[y * p.w() + x]) {
+                        case com.simbuild.build.ImagePlan.WALL -> 0xFF2A2A30;
+                        case com.simbuild.build.ImagePlan.WINDOW -> 0xFF4070E0;
+                        case com.simbuild.build.ImagePlan.DOOR -> 0xFFD03030;
+                        case com.simbuild.build.ImagePlan.GARDEN -> 0xFF5AAA50;
+                        case com.simbuild.build.ImagePlan.FLOOR, com.simbuild.build.ImagePlan.INSIDE -> c.imgFloors ? 0xFFD8B880 : 0;
+                        default -> 0;
+                    };
+                    if (col == 0) continue;
+                    g.fill(ox + (int) (x * k), oy + (int) (y * k), ox + (int) ((x + 1) * k), oy + (int) ((y + 1) * k), col);
+                }
+            g.drawString(font, "\u2191 away from you", x0 + 2, y0 + 2, 0xFF606060, false);
+        } else {
+            g.drawCenteredString(font, "\u00a78No drawing yet", x0 + w / 2, y0 + h / 2 - 4, 0xFFFFFFFF);
+        }
+        int ty = previewY + previewH + 4;
+        g.drawString(font, font.plainSubstrByWidth(ImageDrawing.name(), PREVIEW_W), previewX + 2, ty, 0xFFFFFFFF);
+        g.drawString(font, font.plainSubstrByWidth(ImageDrawing.status, PREVIEW_W), previewX + 2, ty + 10, MUTED);
+        buttons.clear();
+        int bx = addButton(previewX, ty + 24, "\u2750 Choose...", "Pick a picture with your file picker", false, ImageDrawing::choose);
+        addButton(bx, ty + 24, "\u25b6 Place it", "Close the catalog, then right-click the ground", false, () -> {
+            s.mode = Mode.IMAGE;
+            onClose();
+        });
+        for (Button b : buttons) {
+            boolean over = mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h;
+            g.fill(b.x, b.y, b.x + b.w, b.y + b.h, over ? 0xC0305070 : 0xA0203040);
+            g.renderOutline(b.x, b.y, b.w, b.h, over ? 0xFFFFFFFF : 0xFF3A4452);
+            g.drawCenteredString(font, b.label, b.x + b.w / 2, b.y + (b.h - 8) / 2, 0xFFFFFFFF);
+        }
+    }
+
+    /** Drag a picture onto the catalog to load it as a drawing. */
+    @Override
+    public void onFilesDrop(java.util.List<java.nio.file.Path> paths) {
+        for (java.nio.file.Path p : paths) {
+            if (ImageDrawing.isImage(p)) {
+                ImageDrawing.load(p);
+                s.mode = Mode.IMAGE;
+                setTab(Tab.DRAWING);
+                flash = "Loaded " + p.getFileName();
+                return;
+            }
+        }
+        flash = "That isn't a picture (PNG, JPG, BMP or GIF)";
     }
 
     private static void mapLine(GuiGraphics g, int cx, int cy, float k, int ax, int az, int bx, int bz, int color) {

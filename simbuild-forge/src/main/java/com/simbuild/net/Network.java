@@ -24,7 +24,7 @@ import java.util.function.Supplier;
 public final class Network {
     private Network() {}
 
-    private static final String PROTOCOL = "4";
+    private static final String PROTOCOL = "5";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(SimBuild.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -43,6 +43,8 @@ public final class Network {
                 .encoder(RedoPacket::encode).decoder(RedoPacket::new).consumerMainThread(RedoPacket::handle).add();
         CHANNEL.messageBuilder(MovePacket.class, 7, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(MovePacket::encode).decoder(MovePacket::new).consumerMainThread(MovePacket::handle).add();
+        CHANNEL.messageBuilder(DrawingPacket.class, 8, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(DrawingPacket::encode).decoder(DrawingPacket::new).consumerMainThread(DrawingPacket::handle).add();
         CHANNEL.messageBuilder(BlueprintPacket.class, 5, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(BlueprintPacket::encode).decoder(BlueprintPacket::new).consumerMainThread(BlueprintPacket::handle).add();
     }
@@ -209,6 +211,34 @@ public final class Network {
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ServerPlayer player = ctx.get().getSender();
             if (player != null) Modify.move(player, src, dest, Math.floorMod(turns, 4));
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: build a floor plan read from a drawing. */
+    public record DrawingPacket(BlockPos origin, Direction facing, int w, int h, byte[] grid, int[] settings) {
+        public DrawingPacket(FriendlyByteBuf buf) {
+            this(buf.readBlockPos(), buf.readEnum(Direction.class), buf.readVarInt(), buf.readVarInt(), buf.readByteArray(30000), buf.readVarIntArray(96));
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeBlockPos(origin);
+            buf.writeEnum(facing);
+            buf.writeVarInt(w);
+            buf.writeVarInt(h);
+            buf.writeByteArray(grid);
+            buf.writeVarIntArray(settings);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null && Builder.checkPlayer(player, origin, origin)) {
+                BuildSettings s = BuildSettings.fromArray(settings);
+                com.simbuild.build.Edit e = new com.simbuild.build.Edit(player.serverLevel());
+                e.maxBlocks = 200_000;
+                String err = com.simbuild.build.ImagePlan.draw(e, grid, w, h, origin, facing, s);
+                Builder.commit(player, e, err, "Drawing built", s.wall.block.defaultBlockState(), origin);
+            }
             ctx.get().setPacketHandled(true);
         }
     }

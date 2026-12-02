@@ -37,6 +37,7 @@ public final class BuildHud {
             case STAIRS -> { sel = new ItemStack(s.stairMat.stairs); selName = s.stairMat.label() + " stairs, " + s.stairWidth + " wide"; }
             case FENCE -> { sel = new ItemStack(s.fence.block); selName = s.fence.label() + (s.fenceGate ? " with gate" : ""); }
             case HOUSE -> { sel = new ItemStack(s.wall.block); selName = s.kit.label() + (s.furnished ? ", furnished" : ", empty"); }
+            case IMAGE -> { sel = new ItemStack(net.minecraft.world.item.Items.PAPER); selName = ImageDrawing.name(); }
             case TOWN -> { sel = new ItemStack(net.minecraft.world.item.Items.FILLED_MAP); selName = s.townQuery.isBlank() ? "No town chosen (B)" : s.townQuery + " \u00b7 " + s.townStyle.label(); }
             case ROAD -> { sel = s.road.icon(); selName = s.road.label() + ", " + s.roadWidth + " wide"; }
             case LAND -> { sel = s.land.icon(); selName = s.land.label(); }

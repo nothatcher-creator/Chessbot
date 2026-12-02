@@ -168,6 +168,39 @@ public final class ClientBuild {
                     PREVIEW.add(new Preview(Box.of(a, a), 1f, 1f, 1f, false));
                 }
             }
+        } else if (mode == Mode.IMAGE) {
+            dragStart = null;
+            com.simbuild.build.ImageAnalyzer.Plan plan = ImageDrawing.plan(SETTINGS);
+            if (hit == null || plan == null) {
+                ghost = Map.of();
+                if (plan == null) status = ImageDrawing.status;
+            } else {
+                BlockPos o = hit.getBlockPos();
+                Direction facing = furnitureFacing(p);
+                String key = "img|" + o + "|" + facing + "|" + ImageDrawing.keyOf(SETTINGS) + "|" + Arrays.toString(SETTINGS.toArray());
+                if (!key.equals(ghostKey)) {
+                    ghostKey = key;
+                    Edit e = new Edit(mc.level);
+                    com.simbuild.build.ImagePlan.draw(e, plan.grid(), plan.w(), plan.h(), o, facing, SETTINGS);
+                    Map<BlockPos, BlockState> g = new HashMap<>();
+                    if (e.changes().size() <= MAX_GHOST) e.changes().forEach((q, st) -> { if (!st.isAir()) g.put(q, st); });
+                    ghost = g;
+                }
+                if (ghost.isEmpty()) {
+                    BlockPos a = com.simbuild.build.ImagePlan.cell(o, facing, plan.w(), plan.h(), 0, 0);
+                    BlockPos b = com.simbuild.build.ImagePlan.cell(o, facing, plan.w(), plan.h(), plan.w() - 1, plan.h() - 1);
+                    PREVIEW.add(new Preview(Box.of(a.above(), b.above(SETTINGS.height)), 0.4f, 0.8f, 1f, false));
+                }
+                status = ImageDrawing.name() + " \u00b7 " + plan.w() + "x" + plan.h() + " \u00b7 R turns it \u00b7 click to build";
+                if (pressed) {
+                    if (hit.getDirection() != Direction.UP) {
+                        status = "Click the ground";
+                        statusBad = true;
+                    } else {
+                        Network.CHANNEL.sendToServer(new Network.DrawingPacket(o, facing, plan.w(), plan.h(), plan.grid(), SETTINGS.toArray()));
+                    }
+                }
+            }
         } else if (mode == Mode.TOWN) {
             dragStart = null;
             ghost = Map.of();

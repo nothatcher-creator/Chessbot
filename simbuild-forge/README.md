@@ -4,7 +4,7 @@ Build in Minecraft the way you would in The Sims. Drag out rooms, click a wall t
 
 ## Install
 1. Install **Forge 1.20.1** (47.x).
-2. Put `simbuild-1.20.1-1.5.0.jar` in your `mods` folder.
+2. Put `simbuild-1.20.1-1.6.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** (the shimmering wand with a little house on top) from the *Tools & Utilities* tab.
 
 ## Build Mode (the Sims camera)
@@ -90,6 +90,37 @@ Options:
 
 The whole town is one step, so **Z** undoes it.
 Map data © OpenStreetMap contributors (ODbL). It's looked up on OpenStreetMap's free services (Nominatim/Photon to find the place, Overpass or the main OpenStreetMap server for the map), so it needs an internet connection. In multiplayer it's the server that downloads the map.
+
+## Drawing: build a layout you drew
+Draw a floor plan from above, on paper (take a photo) or in any paint program, and SimBuild turns it into walls:
+1. Open the catalog (**B**) → **Drawing**.
+2. Load the picture in any of these ways:
+   - press **❐ Choose a picture...** for your computer's file picker
+   - **drag the picture onto the catalog window**
+   - put it in `config/simbuild/drawings/` and click its name
+
+   An example (`example_house.jpg`, below) is put there the first time.
+3. The preview shows the plan it read. Close the catalog and you'll see the whole layout as a ghost. **R** turns it. Right-click the ground and it's built.
+
+How it reads your drawing:
+| You draw | It builds |
+|---|---|
+| dark lines (pen, pencil, marker) | walls, at your wall height and material |
+| red marks on a wall | doors |
+| blue marks on a wall | windows (glass, with wall above and below) |
+| green areas | garden (grass and flowers) |
+| yellow / brown areas | floor |
+| areas closed in by walls | rooms with floors (optional) |
+
+Options:
+- **Size**: 16 to 128 blocks wide. The height follows the drawing's shape, and empty margins are trimmed.
+- **Line sensitivity**: Low, Normal or High. Use High for faint pencil.
+- **Colours** on/off, **Fill rooms with floor**, and **Invert** for white lines on a dark background (e.g. a chalkboard).
+- Materials for walls, floors, glass and doors.
+
+The top of the picture points away from you. It's all one step, so **Z** undoes it.
+
+![Example drawing](docs/example_drawing.jpg)
 
 ## Rooms inside rooms
 Draw a room inside a building you've already made and it becomes an inner room:

@@ -87,6 +87,13 @@ public class BuildSettings {
     public int townScale = 0;
     /** Town name or "lat, lon" (sent as the packet's extra string). */
     public String townQuery = "";
+    // drawings
+    public static final int[] IMG_WIDTHS = {16, 24, 32, 48, 64, 96, 128};
+    /** How dark a pencil line has to be to count, per sensitivity setting. */
+    public static final int[] IMG_THRESHOLDS = {70, 110, 150};
+    public int imgWidth = 2;
+    public int imgSense = 1;
+    public boolean imgFloors = true, imgColors = true, imgInvert = false;
     /** Selected furniture / saved build id (sent separately as a string). */
     public String furniture = "sofa";
 
@@ -114,13 +121,14 @@ public class BuildSettings {
                 stairMat.ordinal(), stairWidth, stairBase ? 1 : 0, kit.ordinal(), furnished ? 1 : 0,
                 road.ordinal(), roadWidth, roadLines ? 1 : 0, roadSidewalk ? 1 : 0, roadLamps ? 1 : 0,
                 land.ordinal(), sign.ordinal(), signGlow ? 1 : 0, letters.ordinal(),
-                townRadius, townStyle.ordinal(), townRoads ? 1 : 0, townScale};
+                townRadius, townStyle.ordinal(), townRoads ? 1 : 0, townScale,
+                imgWidth, imgSense, imgFloors ? 1 : 0, imgColors ? 1 : 0, imgInvert ? 1 : 0};
     }
 
     /** Untrusted input from the network: every index is wrapped/clamped into range. */
     public static BuildSettings fromArray(int[] a) {
         BuildSettings s = new BuildSettings();
-        if (a.length < 56) return s;
+        if (a.length < 61) return s;
         s.mode = Palette.get(Mode.values(), a[0]);
         s.wall = Palette.get(WallMat.values(), a[1]);
         s.trim = Palette.get(Trim.values(), a[2]);
@@ -177,6 +185,11 @@ public class BuildSettings {
         s.townStyle = Palette.get(TownStyle.values(), a[53]);
         s.townRoads = a[54] != 0;
         s.townScale = clamp(a[55], 0, TOWN_SCALES.length - 1);
+        s.imgWidth = clamp(a[56], 0, IMG_WIDTHS.length - 1);
+        s.imgSense = clamp(a[57], 0, IMG_THRESHOLDS.length - 1);
+        s.imgFloors = a[58] != 0;
+        s.imgColors = a[59] != 0;
+        s.imgInvert = a[60] != 0;
         return s;
     }
 

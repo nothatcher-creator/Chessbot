@@ -152,6 +152,7 @@ public class BuildViewScreen extends Screen {
             case FENCE -> options(out, FenceMat.values(), s.fence, v -> s.fence = v);
             case ROAD -> options(out, RoadMat.values(), s.road, v -> s.road = v);
             case TOWN -> options(out, TownStyle.values(), s.townStyle, v -> s.townStyle = v);
+            case IMAGE -> options(out, WallMat.values(), s.wall, v -> s.wall = v);
             case LAND -> options(out, LandAction.values(), s.land, v -> s.land = v);
             case SIGN -> {
                 options(out, SignStyle.values(), s.sign, v -> s.sign = v);

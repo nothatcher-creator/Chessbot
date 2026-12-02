@@ -34,6 +34,7 @@ public final class Palette {
         HOUSE("House", Items.BRICKS),
         SIGN("Sign", Items.OAK_SIGN),
         TOWN("Real Town", Items.FILLED_MAP),
+        IMAGE("Drawing", Items.PAPER),
         FURNITURE("Furnish", Items.RED_BED),
         EDIT("Edit", Items.BRUSH),
         SAVE("Save", Items.WRITABLE_BOOK);

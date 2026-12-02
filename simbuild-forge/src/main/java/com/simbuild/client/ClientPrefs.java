@@ -43,6 +43,7 @@ public final class ClientPrefs {
                     case "furniture" -> ClientBuild.SETTINGS.furniture = v;
                     case "sign" -> ClientBuild.SETTINGS.signText = v;
                     case "town" -> ClientBuild.SETTINGS.townQuery = v;
+                    case "drawing" -> ImageDrawing.lastFile = v;
                     default -> {}
                 }
             }
@@ -66,6 +67,7 @@ public final class ClientPrefs {
         to.fenceGate = r.fenceGate; to.stairMat = r.stairMat; to.stairWidth = r.stairWidth; to.stairBase = r.stairBase; to.kit = r.kit;
         to.furnished = r.furnished; to.road = r.road; to.roadWidth = r.roadWidth; to.roadLines = r.roadLines; to.roadSidewalk = r.roadSidewalk;
         to.roadLamps = r.roadLamps; to.land = r.land; to.sign = r.sign; to.signGlow = r.signGlow; to.letters = r.letters;
+        to.imgWidth = r.imgWidth; to.imgSense = r.imgSense; to.imgFloors = r.imgFloors; to.imgColors = r.imgColors; to.imgInvert = r.imgInvert;
         to.townRadius = r.townRadius; to.townStyle = r.townStyle; to.townRoads = r.townRoads; to.townScale = r.townScale;
     }
 
@@ -79,6 +81,7 @@ public final class ClientPrefs {
             out.add("furniture=" + s.furniture);
             out.add("sign=" + s.signText);
             out.add("town=" + s.townQuery);
+            if (ImageDrawing.file != null) out.add("drawing=" + ImageDrawing.file);
             for (String fav : FAVORITES) out.add("fav=" + fav);
             for (String r : RECENT) out.add("recent=" + r);
             Files.write(f, out, StandardCharsets.UTF_8);
