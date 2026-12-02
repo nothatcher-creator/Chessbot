@@ -168,6 +168,26 @@ public final class ClientBuild {
                     PREVIEW.add(new Preview(Box.of(a, a), 1f, 1f, 1f, false));
                 }
             }
+        } else if (mode == Mode.TOWN) {
+            dragStart = null;
+            ghost = Map.of();
+            if (hit != null) {
+                BlockPos o = hit.getBlockPos();
+                int r = (int) (BuildSettings.TOWN_RADII[SETTINGS.townRadius] * BuildSettings.TOWN_SCALES[SETTINGS.townScale]);
+                PREVIEW.add(new Preview(new Box(o.getX() - r, o.getY() + 1, o.getZ() - r, o.getX() + r, o.getY() + 1, o.getZ() + r), 0.4f, 0.8f, 1f, false));
+                if (TownPreview.matches(SETTINGS)) {
+                    int n = 0;
+                    for (com.simbuild.build.TownData.Shape b : TownPreview.result.buildings()) {
+                        if (n++ > 800) break;
+                        PREVIEW.add(new Preview(new Box(o.getX() + b.minX(), o.getY() + 1, o.getZ() + b.minZ(),
+                                o.getX() + b.maxX(), o.getY() + 1, o.getZ() + b.maxZ()), 1f, 0.75f, 0.3f, true));
+                    }
+                    status = TownPreview.result.name() + " \u00b7 " + TownPreview.result.buildings().size() + " buildings \u00b7 click to mark it out";
+                } else {
+                    status = SETTINGS.townQuery.isBlank() ? "Type a town in the catalog (B)" : "\"" + SETTINGS.townQuery + "\" \u00b7 click to mark it out";
+                }
+                if (pressed) send(mode, o, o, hit.getDirection(), 0);
+            }
         } else if (mode == Mode.EDIT && moving != null) {
             dragStart = null;
             ghost = Map.of();
@@ -303,7 +323,7 @@ public final class ClientBuild {
     /** Re-plan the ghost if anything relevant changed. */
     private static void updateGhost(Minecraft mc, Mode mode, BlockPos a, BlockPos b, Direction side, int sub) {
         Direction facing = turns(mode) ? furnitureFacing(mc.player) : Direction.NORTH;
-        String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : mode == Mode.SIGN ? SETTINGS.signText : "";
+        String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : mode == Mode.SIGN ? SETTINGS.signText : mode == Mode.TOWN ? SETTINGS.townQuery : "";
         String key = mode + "|" + a + "|" + b + "|" + side + "|" + facing + "|" + sub + "|" + extra + "|"
                 + Arrays.toString(SETTINGS.toArray()) + "|" + mc.level.getGameTime() / 10;
         if (key.equals(ghostKey)) return;
@@ -362,7 +382,7 @@ public final class ClientBuild {
 
     private static void send(Mode mode, BlockPos a, BlockPos b, Direction side, int sub) {
         Direction facing = turns(mode) ? furnitureFacing(Minecraft.getInstance().player) : Direction.NORTH;
-        String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : mode == Mode.SIGN ? SETTINGS.signText : "";
+        String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : mode == Mode.SIGN ? SETTINGS.signText : mode == Mode.TOWN ? SETTINGS.townQuery : "";
         Network.CHANNEL.sendToServer(new Network.BuildPacket(mode.ordinal(), a, b, side, facing, sub, extra, SETTINGS.toArray()));
         if (mode == Mode.FURNITURE) ClientPrefs.used(SETTINGS.furniture);
         if (mode == Mode.FURNITURE && SETTINGS.randomColor) {

@@ -78,6 +78,15 @@ public class BuildSettings {
     public WallMat letters = WallMat.WHITE;
     /** Sign / letters text, lines separated by '|' (sent as the packet's extra string). */
     public String signText = "Welcome|Home";
+    // real towns (OpenStreetMap)
+    public static final int[] TOWN_RADII = {50, 100, 150, 250, 400};
+    public static final double[] TOWN_SCALES = {1.0, 0.5, 2.0};
+    public int townRadius = 1;
+    public TownStyle townStyle = TownStyle.OUTLINE;
+    public boolean townRoads = true;
+    public int townScale = 0;
+    /** Town name or "lat, lon" (sent as the packet's extra string). */
+    public String townQuery = "";
     /** Selected furniture / saved build id (sent separately as a string). */
     public String furniture = "sofa";
 
@@ -90,6 +99,7 @@ public class BuildSettings {
         BuildSettings c = fromArray(toArray());
         c.furniture = furniture;
         c.signText = signText;
+        c.townQuery = townQuery;
         return c;
     }
 
@@ -103,13 +113,14 @@ public class BuildSettings {
                 autoFace ? 1 : 0, windowSnap ? 1 : 0, fence.ordinal(), fenceHeight, fenceLamps ? 1 : 0, fenceGate ? 1 : 0,
                 stairMat.ordinal(), stairWidth, stairBase ? 1 : 0, kit.ordinal(), furnished ? 1 : 0,
                 road.ordinal(), roadWidth, roadLines ? 1 : 0, roadSidewalk ? 1 : 0, roadLamps ? 1 : 0,
-                land.ordinal(), sign.ordinal(), signGlow ? 1 : 0, letters.ordinal()};
+                land.ordinal(), sign.ordinal(), signGlow ? 1 : 0, letters.ordinal(),
+                townRadius, townStyle.ordinal(), townRoads ? 1 : 0, townScale};
     }
 
     /** Untrusted input from the network: every index is wrapped/clamped into range. */
     public static BuildSettings fromArray(int[] a) {
         BuildSettings s = new BuildSettings();
-        if (a.length < 52) return s;
+        if (a.length < 56) return s;
         s.mode = Palette.get(Mode.values(), a[0]);
         s.wall = Palette.get(WallMat.values(), a[1]);
         s.trim = Palette.get(Trim.values(), a[2]);
@@ -162,6 +173,10 @@ public class BuildSettings {
         s.sign = Palette.get(SignStyle.values(), a[49]);
         s.signGlow = a[50] != 0;
         s.letters = Palette.get(WallMat.values(), a[51]);
+        s.townRadius = clamp(a[52], 0, TOWN_RADII.length - 1);
+        s.townStyle = Palette.get(TownStyle.values(), a[53]);
+        s.townRoads = a[54] != 0;
+        s.townScale = clamp(a[55], 0, TOWN_SCALES.length - 1);
         return s;
     }
 

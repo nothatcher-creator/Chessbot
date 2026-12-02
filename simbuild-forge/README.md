@@ -4,7 +4,7 @@ Build in Minecraft the way you would in The Sims. Drag out rooms, click a wall t
 
 ## Install
 1. Install **Forge 1.20.1** (47.x).
-2. Put `simbuild-1.20.1-1.4.0.jar` in your `mods` folder.
+2. Put `simbuild-1.20.1-1.5.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** (the shimmering wand with a little house on top) from the *Tools & Utilities* tab.
 
 ## Build Mode (the Sims camera)
@@ -69,6 +69,27 @@ It's laid out like The Sims Build/Buy mode:
 - **Furnish**: place furniture and your saved builds.
 - **Edit**: right-click anything you've built to change it (see below).
 - **Save**: drag a 3D box around a build, give it a name, and it's added to the catalog.
+
+## Real Town: copy a real place's floor plan
+Mark out every building of a real town, village or neighbourhood, exactly where it stands in real life, ready to build up:
+1. Open the catalog (**B**) → **Real Town**.
+2. On the right, type a **town name** ("Bibury", "Hobbiton, New Zealand", "Main Street, Springfield") or **coordinates** ("51.7584, -1.8321").
+3. Press **⌕ Look up**. A top-down map of the buildings and roads appears.
+4. Close the catalog. Every building shows as a ghost frame where it will go. Right-click the ground for the town's center.
+
+Options:
+- **Radius**: 50, 100, 150, 250 or 400 m.
+- **Draw buildings as**:
+  - **Outlines** (1 block high)
+  - **Low Walls** (your wall height)
+  - **Real Heights**, taken from OpenStreetMap where it records building height or floors
+  - **Floor Plan**, with every building's floor filled in
+- **Scale**: real size (1 block = 1 m), half size or double size.
+- **Roads**: big roads use your road surface and are drawn at their real widths. Small roads are gravel and footpaths are dirt path.
+- Materials: the outlines use your wall material, with corner posts at each building corner.
+
+The whole town is one step, so **Z** undoes it.
+Map data © OpenStreetMap contributors (ODbL). It's looked up on OpenStreetMap's free services (Nominatim/Photon to find the place, Overpass or the main OpenStreetMap server for the map), so it needs an internet connection. In multiplayer it's the server that downloads the map.
 
 ## Rooms inside rooms
 Draw a room inside a building you've already made and it becomes an inner room:

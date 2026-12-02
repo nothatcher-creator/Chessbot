@@ -53,7 +53,9 @@ public class Edit {
 
     public int size() { return Math.max(after.size(), before.size()); }
     public boolean isEmpty() { return after.isEmpty() && post.isEmpty(); }
-    public boolean tooBig() { return after.size() > MAX_BLOCKS || before.size() > MAX_BLOCKS; }
+    /** Most blocks one edit may change (towns get more room). */
+    public int maxBlocks = MAX_BLOCKS;
+    public boolean tooBig() { return after.size() > maxBlocks || before.size() > maxBlocks; }
     /** Planned changes (position -> new state). */
     public Map<BlockPos, BlockState> changes() { return Collections.unmodifiableMap(after); }
 

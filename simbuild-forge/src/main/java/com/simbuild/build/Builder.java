@@ -37,6 +37,10 @@ public final class Builder {
     private static final Map<UUID, Deque<Edit>> REDO = new HashMap<>();
 
     public static void handle(ServerPlayer player, Request req) {
+        if (req.mode() == Mode.TOWN) {
+            Town.start(player, req);
+            return;
+        }
         if (!checkPlayer(player, req.a(), req.b())) return;
         Edit edit = new Edit(player.serverLevel());
         edit.weathering = switch (req.mode()) {

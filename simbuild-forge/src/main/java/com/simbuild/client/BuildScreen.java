@@ -31,7 +31,7 @@ import java.util.function.Function;
  * in the middle; a big spinning preview with buttons on the right.
  */
 public class BuildScreen extends Screen {
-    enum Tab { STYLE, WALLS, FLOORS, ROOFS, WINDOWS, DOORS, STAIRS, FENCES, ROADS, LAND, HOUSES, SIGNS, FURNITURE, EDIT, SAVE }
+    enum Tab { STYLE, WALLS, FLOORS, ROOFS, WINDOWS, DOORS, STAIRS, FENCES, ROADS, LAND, HOUSES, SIGNS, TOWN, FURNITURE, EDIT, SAVE }
 
     /** What the furniture page is showing. */
     enum View { ROOM, FAVORITES, RECENT, SEARCH }
@@ -62,6 +62,7 @@ public class BuildScreen extends Screen {
     private boolean draggingScroll, draggingPreview;
     private EditBox search;
     private final EditBox[] signLines = new EditBox[4];
+    private EditBox townBox;
     private String flash = "";
     private float yaw = 35, pitch = 25, spin;
 
@@ -123,6 +124,15 @@ public class BuildScreen extends Screen {
             }
         } else {
             Arrays.fill(signLines, null);
+        }
+        townBox = null;
+        if (tab == Tab.TOWN) {
+            townBox = new EditBox(font, previewX + 2, previewY + previewH + 36, PREVIEW_W - 4, 14, Component.literal("Town"));
+            townBox.setMaxLength(60);
+            townBox.setValue(s.townQuery);
+            townBox.setHint(Component.literal("Town name or lat, lon").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+            townBox.setResponder(v -> s.townQuery = v);
+            addRenderableWidget(townBox);
         }
         layout();
     }
@@ -252,6 +262,21 @@ public class BuildScreen extends Screen {
                 y = blocks(y, "Sign wood", FurnWood.values(), c -> c.furnWood, (c, v) -> c.furnWood = v, Mode.SIGN);
                 y = toggle(y, "Glowing text", c -> c.signGlow, (c, v) -> c.signGlow = v);
                 y = blocks(y, "Big Letters material", WallMat.values(), c -> c.letters, (c, v) -> c.letters = v, Mode.SIGN);
+            }
+            case TOWN -> {
+                y = note(y, "Copy a real place: type a town or \"lat, lon\" on the right, press Look up,");
+                y = note(y, "then click the ground. Every building is marked out where it really is.");
+                y = note(y, "\u00a78Map data \u00a9 OpenStreetMap contributors. 1 block = 1 metre.");
+                y += 4;
+                y = header(y, "How far around the centre");
+                y = numbers(y, new String[]{"50 m", "100 m", "150 m", "250 m", "400 m"}, 0, c -> c.townRadius, (c, v) -> c.townRadius = v, Mode.TOWN);
+                y = pills(y, "Draw buildings as", TownStyle.values(), c -> c.townStyle, (c, v) -> c.townStyle = v, Mode.TOWN);
+                y = header(y, "Scale");
+                y = numbers(y, new String[]{"Real size", "Half size", "Double size"}, 0, c -> c.townScale, (c, v) -> c.townScale = v, Mode.TOWN);
+                y = toggle(y, "Include roads and paths", c -> c.townRoads, (c, v) -> c.townRoads = v);
+                y = blocks(y, "Wall / outline material", WallMat.values(), c -> c.wall, (c, v) -> c.wall = v, Mode.TOWN);
+                y = blocks(y, "Road surface", RoadMat.values(), c -> c.road, (c, v) -> c.road = v, Mode.TOWN);
+                if (s.townStyle == TownStyle.PLAN) y = blocks(y, "Floor (Floor Plan style)", FloorMat.values(), c -> c.floor, (c, v) -> c.floor = v, Mode.TOWN);
             }
             case FURNITURE -> y = furniture(y);
             case EDIT -> {
@@ -440,6 +465,7 @@ public class BuildScreen extends Screen {
             case LAND -> Tab.LAND;
             case HOUSE -> Tab.HOUSES;
             case SIGN -> Tab.SIGNS;
+            case TOWN -> Tab.TOWN;
             case FURNITURE -> Tab.FURNITURE;
             case EDIT -> Tab.EDIT;
             case SAVE -> Tab.SAVE;
@@ -459,6 +485,7 @@ public class BuildScreen extends Screen {
             case LAND -> Mode.LAND;
             case HOUSES -> Mode.HOUSE;
             case SIGNS -> Mode.SIGN;
+            case TOWN -> Mode.TOWN;
             case FURNITURE -> Mode.FURNITURE;
             case EDIT -> Mode.EDIT;
             case SAVE -> Mode.SAVE;
@@ -492,6 +519,7 @@ public class BuildScreen extends Screen {
             case LAND -> "Drag to flatten, plant gardens or trees, dig a pond or lay stepping stones.";
             case HOUSE -> "Right-click the ground for a whole house. R turns it.";
             case SIGN -> "Right-click a wall, the ground or a ceiling. Type the text in the catalog.";
+            case TOWN -> "Look a town up in the catalog, then right-click the ground where its centre should go.";
             case FURNITURE -> "Right-click the floor, a wall or a ceiling. R rotates, M mirrors.";
             case EDIT -> "Right-click anything you've built to move, repaint, re-floor, rotate or remove it.";
             case SAVE -> "Drag a box around a build to save it to My Builds.";
@@ -539,6 +567,10 @@ public class BuildScreen extends Screen {
         boolean furnitureView = tab == Tab.FURNITURE;
         if (furnitureView && f == null) f = FurnitureCatalog.byId(c.furniture);
         if (!draggingPreview) yaw += pt * 0.6f;
+        if (tab == Tab.TOWN) {
+            drawTownMap(g, c, mx, my);
+            return;
+        }
 
         String title, sub;
         if (furnitureView && f != null) {
@@ -599,6 +631,53 @@ public class BuildScreen extends Screen {
             g.renderOutline(b.x, b.y, b.w, b.h, over ? 0xFFFFFFFF : b.on ? GOLD : 0xFF3A4452);
             g.drawCenteredString(font, b.label, b.x + b.w / 2, b.y + (b.h - 8) / 2, b.on ? GOLD : 0xFFFFFFFF);
         }
+    }
+
+    /** A top-down map of the looked-up town in the preview box, plus Look up / Place buttons. */
+    private void drawTownMap(GuiGraphics g, BuildSettings c, int mx, int my) {
+        int x0 = previewX + 2, y0 = previewY + 2, w = PREVIEW_W - 4, h = previewH - 4;
+        g.fill(x0, y0, x0 + w, y0 + h, 0xFF1B2A1E);
+        com.simbuild.build.TownData.Result r = TownPreview.result;
+        if (r != null) {
+            float radius = (float) (BuildSettings.TOWN_RADII[c.townRadius] * BuildSettings.TOWN_SCALES[c.townScale]);
+            float k = Math.min(w, h) / (2f * radius);
+            int cx = x0 + w / 2, cy = y0 + h / 2;
+            g.enableScissor(x0, y0, x0 + w, y0 + h);
+            if (c.townRoads) for (com.simbuild.build.TownData.Shape road : r.roads()) {
+                for (int i = 0; i + 1 < road.xs().length; i++) mapLine(g, cx, cy, k, road.xs()[i], road.zs()[i], road.xs()[i + 1], road.zs()[i + 1], 0xFF8A8F99);
+            }
+            for (com.simbuild.build.TownData.Shape b : r.buildings()) {
+                for (int i = 0; i + 1 < b.xs().length; i++) mapLine(g, cx, cy, k, b.xs()[i], b.zs()[i], b.xs()[i + 1], b.zs()[i + 1], 0xFFFFC870);
+            }
+            g.fill(cx - 1, cy - 1, cx + 2, cy + 2, 0xFFFF4040);
+            g.disableScissor();
+            g.drawString(font, "N \u2191", x0 + 3, y0 + 3, 0xFFFFFFFF);
+        } else {
+            g.drawCenteredString(font, "\u00a77No town yet", x0 + w / 2, y0 + h / 2 - 4, 0xFFFFFFFF);
+        }
+        int ty = previewY + previewH + 4;
+        String title = r != null ? r.name() : "Real Town";
+        g.drawString(font, font.plainSubstrByWidth(title, PREVIEW_W), previewX + 2, ty, 0xFFFFFFFF);
+        g.drawString(font, font.plainSubstrByWidth(TownPreview.loading ? "Looking up..." : TownPreview.status, PREVIEW_W), previewX + 2, ty + 10, MUTED);
+        g.drawString(font, "Town or coordinates:", previewX + 2, ty + 22, 0xFFC8D6E5);
+        buttons.clear();
+        int by = ty + 50;
+        int bx = addButton(previewX, by, TownPreview.loading ? "\u231b..." : "\u2315 Look up", "Find it on OpenStreetMap and show a map", false, () -> TownPreview.lookup(s));
+        addButton(bx, by, "\u25b6 Place it", "Close the catalog, then right-click the ground for the town centre", false, () -> {
+            s.mode = Mode.TOWN;
+            onClose();
+        });
+        for (Button b : buttons) {
+            boolean over = mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h;
+            g.fill(b.x, b.y, b.x + b.w, b.y + b.h, over ? 0xC0305070 : 0xA0203040);
+            g.renderOutline(b.x, b.y, b.w, b.h, over ? 0xFFFFFFFF : 0xFF3A4452);
+            g.drawCenteredString(font, b.label, b.x + b.w / 2, b.y + (b.h - 8) / 2, 0xFFFFFFFF);
+        }
+    }
+
+    private static void mapLine(GuiGraphics g, int cx, int cy, float k, int ax, int az, int bx, int bz, int color) {
+        int x0 = cx + Math.round(ax * k), y0 = cy + Math.round(az * k), x1 = cx + Math.round(bx * k), y1 = cy + Math.round(bz * k);
+        for (int[] p : com.simbuild.build.TownData.line(x0, y0, x1, y1)) g.fill(p[0], p[1], p[0] + 1, p[1] + 1, color);
     }
 
     private int addButton(int x, int y, String label, String tip, boolean on, Runnable run) {
@@ -792,7 +871,12 @@ public class BuildScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        boolean typing = (search != null && search.isFocused()) || Arrays.stream(signLines).anyMatch(b -> b != null && b.isFocused());
+        boolean typing = (search != null && search.isFocused()) || (townBox != null && townBox.isFocused())
+                || Arrays.stream(signLines).anyMatch(b -> b != null && b.isFocused());
+        if (townBox != null && townBox.isFocused() && (key == 257 || key == 335)) {
+            TownPreview.lookup(s);
+            return true;
+        }
         if (typing) {
             if (key == 256) { onClose(); return true; }
             return super.keyPressed(key, scan, mods);
@@ -813,6 +897,7 @@ public class BuildScreen extends Screen {
     public void tick() {
         if (search != null) search.tick();
         for (EditBox b : signLines) if (b != null) b.tick();
+        if (townBox != null) townBox.tick();
         // saved builds can arrive while the screen is open
         if (tab == Tab.FURNITURE && minecraft != null && minecraft.level != null && minecraft.level.getGameTime() % 20 == 0) layout();
     }

@@ -33,6 +33,7 @@ public final class Palette {
         LAND("Landscape", Items.GRASS_BLOCK),
         HOUSE("House", Items.BRICKS),
         SIGN("Sign", Items.OAK_SIGN),
+        TOWN("Real Town", Items.FILLED_MAP),
         FURNITURE("Furnish", Items.RED_BED),
         EDIT("Edit", Items.BRUSH),
         SAVE("Save", Items.WRITABLE_BOOK);
@@ -359,6 +360,15 @@ public final class Palette {
         SignStyle(String label, net.minecraft.world.item.Item icon) { this.label = label; this.icon = icon; }
         public String label() { return label; }
         public ItemStack icon() { return new ItemStack(icon); }
+    }
+
+    /** How the Real Town tool draws each building. */
+    public enum TownStyle implements Option {
+        OUTLINE("Outlines"), WALLS("Low Walls"), REAL("Real Heights"), PLAN("Floor Plan");
+        private final String label;
+        TownStyle(String label) { this.label = label; }
+        public String label() { return label; }
+        public ItemStack icon() { return ItemStack.EMPTY; }
     }
 
     /** Fabric colour for furniture ($color token). */

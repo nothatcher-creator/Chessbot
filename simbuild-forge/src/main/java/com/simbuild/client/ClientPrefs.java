@@ -42,6 +42,7 @@ public final class ClientPrefs {
                     }
                     case "furniture" -> ClientBuild.SETTINGS.furniture = v;
                     case "sign" -> ClientBuild.SETTINGS.signText = v;
+                    case "town" -> ClientBuild.SETTINGS.townQuery = v;
                     default -> {}
                 }
             }
@@ -65,6 +66,7 @@ public final class ClientPrefs {
         to.fenceGate = r.fenceGate; to.stairMat = r.stairMat; to.stairWidth = r.stairWidth; to.stairBase = r.stairBase; to.kit = r.kit;
         to.furnished = r.furnished; to.road = r.road; to.roadWidth = r.roadWidth; to.roadLines = r.roadLines; to.roadSidewalk = r.roadSidewalk;
         to.roadLamps = r.roadLamps; to.land = r.land; to.sign = r.sign; to.signGlow = r.signGlow; to.letters = r.letters;
+        to.townRadius = r.townRadius; to.townStyle = r.townStyle; to.townRoads = r.townRoads; to.townScale = r.townScale;
     }
 
     public static void save() {
@@ -76,6 +78,7 @@ public final class ClientPrefs {
             out.add("settings=" + String.join(",", Arrays.stream(s.toArray()).mapToObj(String::valueOf).toList()));
             out.add("furniture=" + s.furniture);
             out.add("sign=" + s.signText);
+            out.add("town=" + s.townQuery);
             for (String fav : FAVORITES) out.add("fav=" + fav);
             for (String r : RECENT) out.add("recent=" + r);
             Files.write(f, out, StandardCharsets.UTF_8);
