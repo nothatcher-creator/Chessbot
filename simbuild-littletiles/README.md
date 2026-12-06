@@ -3,7 +3,7 @@
 An addon for **SimBuild** that uses **LittleTiles** to build at 1/16th-block detail. It uses the same controls and catalog, but everything looks much more like a real house.
 
 ## Requirements (Forge 1.20.1)
-- SimBuild 1.6.0+
+- SimBuild 1.7.0+
 - LittleTiles 1.6.0 (pre150 or newer)
 - CreativeCore 2.12.30+
 
@@ -38,12 +38,22 @@ These are real LittleTiles structures with parts that move when you right-click 
 
 They use your chosen **wood** wherever they're made of planks, and **R** turns them.
 
-### Add your own LittleTiles creations
+### Import LittleTiles builds in game (no size limit)
+Open the catalog → **Furniture** → **＋ Import LittleTiles**. Then **paste** your export from the clipboard, **choose a file**, or **drag a .txt file** onto the Minecraft window. You'll see a 3D preview. Give it a name and press **Add to catalog**.
+There's no character limit (the export is sent in pieces, up to 256 MB), so huge builds work. On a server the build is sent to the server and saved there too. Imports are saved to `config/simbuild/littletiles/` and load again on restart.
+Very big builds (thousands of tiles) are previewed in a simplified form so the catalog stays smooth, but they're placed with every tile.
+
+### Add your own LittleTiles creations by hand
 1. In LittleTiles, export your build as text (the same kind of file as `Toilet_Ibrahim.txt`).
 2. Save it as `config/simbuild/littletiles/<Any Name>.txt`.
 3. Restart. It appears under **Furniture → Animated** with a 3D preview, and places with its animations intact.
 
 On a server, the server needs the same files too.
+
+## Nothatcher Roadside Pack
+35 detailed LittleTiles builds (thanks Nothatcher!):
+- **Street**: stop, yield, speed limit 50, pedestrian crossing, curve warning, no parking and one-way signs, street name signs, a **railway crossing gate that opens**, two telephone poles (glass insulators / transformer and light), a steel street light, a freeway overhead gantry and exit sign, classic and monopole billboards, manhole, storm drain and utility covers, and guard rail ends and middle sections.
+- **Outdoor**: boxwood, juniper, hydrangea, rose bush, ornamental grass, ferns, wild grass and weeds, cattails, dwarf spruce, and full-size oak, maple, birch-clump and spruce trees.
 
 ## Detailed items
 There are 73 detailed (1/16th-scale) items in total, including a whole **Street** room: stop sign, speed limit sign, street name sign, traffic light, bus stop, park bench, fire hydrant, street bin, bollard, traffic cone, modern street lamp, phone booth, road arrow, crosswalk, flag pole, town fountain, hanging shop sign and street planter.

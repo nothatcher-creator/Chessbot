@@ -20,3 +20,40 @@ lt_garage | Garage Door | animated | white_concrete | lt_garage.snbt
 lt_lift | Lift Platform | animated | smooth_stone_slab | lt_lift.snbt
 lt_piano | Grand Piano Lid | animated | black_concrete | lt_piano.snbt
 lt_clock | Cuckoo Clock | animated | clock | lt_clock.snbt
+
+# Nothatcher Roadside Pack (LittleTiles exports)
+rs_stop_sign | Stop Sign | street | red_concrete | rs_stop_sign.snbt
+rs_yield_sign | Yield Sign | street | white_concrete | rs_yield_sign.snbt
+rs_speed_limit_50 | Speed Limit 50 Sign | street | white_concrete | rs_speed_limit_50.snbt
+rs_pedestrian_crossing_sign | Pedestrian Crossing Sign | street | yellow_concrete | rs_pedestrian_crossing_sign.snbt
+rs_curve_warning_sign | Curve Warning Sign | street | yellow_concrete | rs_curve_warning_sign.snbt
+rs_no_parking_sign | No Parking Sign | street | red_concrete | rs_no_parking_sign.snbt
+rs_one_way_sign | One Way Sign | street | black_concrete | rs_one_way_sign.snbt
+rs_street_name_signs | Street Name Signs | street | green_concrete | rs_street_name_signs.snbt
+rs_railway_crossing_gate | Railway Crossing Gate (opens) | street | red_concrete | rs_railway_crossing_gate.snbt
+rs_telephone_pole_glass_insulators | Telephone Pole (glass insulators) | street | spruce_log | rs_telephone_pole_glass_insulators.snbt
+rs_telephone_pole_transformer_light | Telephone Pole (transformer + light) | street | spruce_log | rs_telephone_pole_transformer_light.snbt
+rs_steel_street_light_pole | Steel Street Light Pole | street | iron_block | rs_steel_street_light_pole.snbt
+rs_freeway_overhead_gantry | Freeway Overhead Gantry | street | iron_block | rs_freeway_overhead_gantry.snbt
+rs_freeway_exit_sign | Freeway Exit Sign | street | green_concrete | rs_freeway_exit_sign.snbt
+rs_billboard_classic | Billboard Classic | street | white_concrete | rs_billboard_classic.snbt
+rs_billboard_monopole | Billboard Monopole | street | white_concrete | rs_billboard_monopole.snbt
+rs_manhole_sewer | Manhole Sewer | street | iron_block | rs_manhole_sewer.snbt
+rs_storm_drain_grate | Storm Drain Grate | street | iron_block | rs_storm_drain_grate.snbt
+rs_utility_cover | Utility Cover | street | iron_block | rs_utility_cover.snbt
+rs_boxwood | Boxwood | outdoor | oak_leaves | rs_boxwood.snbt
+rs_juniper | Juniper | outdoor | spruce_leaves | rs_juniper.snbt
+rs_hydrangea | Hydrangea | outdoor | blue_orchid | rs_hydrangea.snbt
+rs_rose_bush | Rose Bush | outdoor | rose_bush | rs_rose_bush.snbt
+rs_ornamental_grass | Ornamental Grass | outdoor | tall_grass | rs_ornamental_grass.snbt
+rs_ferns | Ferns | outdoor | fern | rs_ferns.snbt
+rs_wild_grass_and_weeds | Wild Grass And Weeds | outdoor | tall_grass | rs_wild_grass_and_weeds.snbt
+rs_cattails | Cattails | outdoor | sugar_cane | rs_cattails.snbt
+rs_dwarf_spruce | Dwarf Spruce | outdoor | spruce_leaves | rs_dwarf_spruce.snbt
+rs_tree_oak | Oak Tree | outdoor | oak_sapling | rs_tree_oak.snbt
+rs_tree_maple | Maple Tree | outdoor | acacia_sapling | rs_tree_maple.snbt
+rs_tree_birch_clump | Birch Tree Clump | outdoor | birch_sapling | rs_tree_birch_clump.snbt
+rs_tree_spruce | Spruce Tree | outdoor | spruce_sapling | rs_tree_spruce.snbt
+rs_guard_rail_end_left | Guard Rail End (left) | street | iron_block | rs_guard_rail_end_left.snbt
+rs_guard_rail_middle | Guard Rail Middle | street | iron_block | rs_guard_rail_middle.snbt
+rs_guard_rail_end_right | Guard Rail End (right) | street | iron_block | rs_guard_rail_end_right.snbt

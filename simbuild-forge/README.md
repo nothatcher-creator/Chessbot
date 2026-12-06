@@ -4,7 +4,7 @@ Build in Minecraft the way you would in The Sims. Drag out rooms, click a wall t
 
 ## Install
 1. Install **Forge 1.20.1** (47.x).
-2. Put `simbuild-1.20.1-1.6.0.jar` in your `mods` folder.
+2. Put `simbuild-1.20.1-1.7.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** (the shimmering wand with a little house on top) from the *Tools & Utilities* tab.
 
 ## Build Mode (the Sims camera)
@@ -70,10 +70,27 @@ It's laid out like The Sims Build/Buy mode:
 - **Edit**: right-click anything you've built to change it (see below).
 - **Save**: drag a 3D box around a build, give it a name, and it's added to the catalog.
 
+## Real Place: a whole real town as a new world
+When you **create a new world**, go to **More** → **World Type** and pick **Real Place**, then press **Customize**:
+1. Type a town ("Perth, Ontario"), an address, or coordinates ("44.899, -76.249") and press **Find** (or Enter). It shows the town it found and how big the map will be.
+2. Choose your settings, then press **Done** and **Create New World**.
+
+Settings (hover any button for a hint):
+- **Area**: **Whole town** (the town's own outline, up to 10 km across) or a 1, 2, 4 or 8 km square.
+- **Buildings**: **None**, **Flat outlines** (a 1-block footprint to build on yourself), **Flat floor plans** (the whole floor filled in at ground level), **One storey**, or **Full height** (real heights and storeys from OpenStreetMap, otherwise a sensible height for the kind of building).
+- **Pitched roofs**, **Windows**, **Floors inside**, **Doorways**: what full-height buildings get. Houses get hip roofs that fit any shape; big or tall buildings stay flat-topped.
+- **Roads** (grey with yellow centre lines; footpaths are dirt path), **Pavements**, **Water** (rivers, lakes, ponds), **Train tracks**, **Parks & fields** (parks, woods, farmland, beaches, car parks), **Trees**.
+- **Real hills**: real ground heights (downloaded too), with **Hill height** to flatten or exaggerate them. Off makes the town perfectly flat.
+- **Outside town**: grass, forest or ocean past the edge of the map.
+- **Ground height**: the Y level of the town's middle.
+
+The first time the world opens it downloads the town (the loading screen shows the progress, and a big town can take a few minutes). The map is saved in the world folder (`simbuild_real`), so opening it again doesn't need the internet. You start on a street near the middle.
+If the download fails, the world is plain grass and the chat tells you why. Check your connection and open the world again.
+
 ## Real Town: copy a real place's floor plan
 Mark out every building of a real town, village or neighbourhood, exactly where it stands in real life, ready to build up:
 1. Open the catalog (**B**) → **Real Town**.
-2. On the right, type a **town name** ("Bibury", "Hobbiton, New Zealand", "Main Street, Springfield") or **coordinates** ("51.7584, -1.8321").
+2. On the right, type a **town name** (it now prefers towns and cities over counties or regions with the same name, so "Perth, Ontario" finds the town) ("Bibury", "Hobbiton, New Zealand", "Main Street, Springfield") or **coordinates** ("51.7584, -1.8321").
 3. Press **⌕ Look up**. A top-down map of the buildings and roads appears.
 4. Close the catalog. Every building shows as a ghost frame where it will go. Right-click the ground for the town's center.
 

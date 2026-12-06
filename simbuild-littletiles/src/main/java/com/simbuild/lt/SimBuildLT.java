@@ -37,6 +37,18 @@ public class SimBuildLT {
                 });
         loadBuiltInCreations();
         loadUserCreations();
+        // the in-game importer (Furniture -> Import LittleTiles) has no size limit
+        SimBuildApi.setImporter(new SimBuildApi.LittleImporter() {
+            @Override
+            public Furniture create(String id, String name, String text) {
+                return new CreationFurniture(id, name, "", Furniture.Category.ANIMATED, text);
+            }
+
+            @Override
+            public Path folder() {
+                return FMLPaths.CONFIGDIR.get().resolve("simbuild").resolve("littletiles");
+            }
+        });
     }
 
     /** Built-in LittleTiles creations: {@code creations/index.txt} lists id | name | room | icon | file. */

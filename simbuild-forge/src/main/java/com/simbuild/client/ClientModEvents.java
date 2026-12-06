@@ -34,6 +34,11 @@ public final class ClientModEvents {
     }
 
     @SubscribeEvent
+    public static void registerPresetEditors(net.minecraftforge.client.event.RegisterPresetEditorsEvent event) {
+        event.register(RealWorldScreen.PRESET, RealWorldScreen::new);
+    }
+
+    @SubscribeEvent
     public static void registerOverlays(RegisterGuiOverlaysEvent event) {
         event.registerAboveAll("simbuild_hud", BuildHud::render);
     }

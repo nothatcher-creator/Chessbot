@@ -284,9 +284,9 @@ public class BuildScreen extends Screen {
                 y = note(y, "\u00a7cRed\u00a77 = doors  \u00a79Blue\u00a77 = windows  \u00a7aGreen\u00a77 = garden  \u00a76Yellow/brown\u00a77 = floor");
                 y += 4;
                 int x = contentX;
-                x = pill(x, y, "\u2750 Choose a picture...", "Opens your computer's file picker", false, c -> ImageDrawing.choose());
-                pill(x, y, "Open drawings folder", "config/simbuild/drawings - pictures here appear below", false,
-                        c -> net.minecraft.Util.getPlatform().openFile(ImageDrawing.folder().toFile()));
+                // these do something real, so they're chips (never run on hover-preview)
+                x = chip(x, y, "\u2750 Choose a picture...", false, ImageDrawing::choose);
+                chip(x, y, "Open drawings folder", false, () -> net.minecraft.Util.getPlatform().openFile(ImageDrawing.folder().toFile()));
                 y += PILL + 6;
                 y = note(y, "You can also drag a picture straight onto this window.");
                 java.util.List<java.nio.file.Path> files = ImageDrawing.folderImages();
@@ -298,7 +298,7 @@ public class BuildScreen extends Screen {
                         int w = font.width(n) + 12;
                         if (x + w > contentX + contentW) { x = contentX; y += PILL + 2; }
                         boolean sel = f.toString().equals(ImageDrawing.file);
-                        x = pill(x, y, n, null, sel, c -> ImageDrawing.load(f));
+                        x = chip(x, y, n, sel, () -> ImageDrawing.load(f));
                     }
                     y += PILL + 8;
                 }
@@ -344,6 +344,8 @@ public class BuildScreen extends Screen {
         // room chips, plus favourites and recent
         x = chip(x, y, "★ Favorites", view == View.FAVORITES, () -> { view = View.FAVORITES; clearSearch(); });
         x = chip(x, y, "⟲ Recent", view == View.RECENT, () -> { view = View.RECENT; clearSearch(); });
+        if (SimBuildApi.importer() != null)
+            x = chip(x, y, "\uff0b Import LittleTiles", false, () -> minecraft.setScreen(new ImportScreen(this)));
         for (Category c : Category.values()) {
             int w = font.width(c.label) + 10;
             if (x + w > contentX + contentW) { x = contentX; y += PILL + 2; }
@@ -767,6 +769,11 @@ public class BuildScreen extends Screen {
     @Override
     public void onFilesDrop(java.util.List<java.nio.file.Path> paths) {
         for (java.nio.file.Path p : paths) {
+            String n = p.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+            if ((n.endsWith(".txt") || n.endsWith(".snbt")) && SimBuildApi.importer() != null) {
+                minecraft.setScreen(new ImportScreen(this, p));
+                return;
+            }
             if (ImageDrawing.isImage(p)) {
                 ImageDrawing.load(p);
                 s.mode = Mode.IMAGE;
@@ -797,6 +804,9 @@ public class BuildScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
+        // searching can jump to the Furniture page without rebuilding; hide text boxes from other pages
+        for (EditBox b : signLines) if (b != null) b.visible = tab == Tab.SIGNS;
+        if (townBox != null) townBox.visible = tab == Tab.TOWN;
         spin += pt * 1.5f;
         scroll += (scrollTarget - scroll) * Math.min(1, pt * 0.6f);
         renderBackground(g);

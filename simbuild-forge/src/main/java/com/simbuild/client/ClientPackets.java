@@ -16,7 +16,7 @@ public final class ClientPackets {
             case BlueprintPacket.CLEAR -> FurnitureCatalog.clearCategory(Furniture.Category.SAVED);
             case BlueprintPacket.REMOVE -> FurnitureCatalog.unregister(p.id());
             case BlueprintPacket.ADD -> {
-                if (Minecraft.getInstance().level == null || p.data() == null) return;
+                if (p.data() == null) return; // blocks are a static registry, so no world is needed to read it
                 Blueprint bp = Blueprint.load(p.data(), Blueprint.blockLookup());
                 FurnitureCatalog.register(new BlueprintFurniture(bp));
             }

@@ -1,0 +1,371 @@
+package com.simbuild.world;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.NoiseColumn;
+import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
+import net.minecraft.world.level.biome.BiomeManager;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeavesBlock;
+import net.minecraft.world.level.block.RailBlock;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.RailShape;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.GenerationStep;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.blending.Blender;
+
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+
+/**
+ * The "Real Place" world: every column comes from the {@link RealMap} of the town you picked -
+ * ground, roads, pavements, rivers, railways, parks, forests and buildings.
+ */
+public class RealChunkGenerator extends ChunkGenerator {
+    public static final Codec<RealChunkGenerator> CODEC = RecordCodecBuilder.create(i -> i.group(
+            BiomeSource.CODEC.fieldOf("biome_source").forGetter(g -> g.biomeSource),
+            RealSettings.CODEC.optionalFieldOf("settings", new RealSettings(
+                    new RealSettings.Location("", 0, 0, 0, 0, 0, 0, 0), RealSettings.Options.defaults())).forGetter(g -> g.settings)
+    ).apply(i, i.stable(RealChunkGenerator::new)));
+
+    private static final int MIN_Y = -64, DEPTH = 384;
+
+    public final RealSettings settings;
+    /** Set when the server starts (see {@link RealWorld}); until then the world is plain grass. */
+    volatile RealMap map;
+
+    public RealChunkGenerator(BiomeSource biomes, RealSettings settings) {
+        super(biomes);
+        this.settings = settings;
+    }
+
+    @Override
+    protected Codec<? extends ChunkGenerator> codec() {
+        return CODEC;
+    }
+
+    // ------------------------------------------------------------------ materials
+
+    /** wall, roof stairs, roof block, roof slab, floor, foundation */
+    private static final Block[][] MATS = {
+            {Blocks.WHITE_TERRACOTTA, Blocks.DARK_OAK_STAIRS, Blocks.DARK_OAK_PLANKS, Blocks.DARK_OAK_SLAB, Blocks.OAK_PLANKS, Blocks.STONE_BRICKS},
+            {Blocks.BRICKS, Blocks.DEEPSLATE_TILE_STAIRS, Blocks.DEEPSLATE_TILES, Blocks.DEEPSLATE_TILE_SLAB, Blocks.SPRUCE_PLANKS, Blocks.STONE_BRICKS},
+            {Blocks.OAK_PLANKS, Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.OAK_PLANKS, Blocks.COBBLESTONE},
+            {Blocks.STONE_BRICKS, Blocks.DEEPSLATE_TILE_STAIRS, Blocks.DEEPSLATE_TILES, Blocks.DEEPSLATE_TILE_SLAB, Blocks.DARK_OAK_PLANKS, Blocks.COBBLESTONE},
+            {Blocks.LIGHT_GRAY_CONCRETE, Blocks.ANDESITE_STAIRS, Blocks.POLISHED_ANDESITE, Blocks.ANDESITE_SLAB, Blocks.SMOOTH_STONE, Blocks.GRAY_CONCRETE},
+            {Blocks.SMOOTH_SANDSTONE, Blocks.BRICK_STAIRS, Blocks.BRICKS, Blocks.BRICK_SLAB, Blocks.BIRCH_PLANKS, Blocks.SANDSTONE},
+            {Blocks.SPRUCE_PLANKS, Blocks.DARK_OAK_STAIRS, Blocks.DARK_OAK_PLANKS, Blocks.DARK_OAK_SLAB, Blocks.SPRUCE_PLANKS, Blocks.COBBLESTONE},
+            {Blocks.GRAY_TERRACOTTA, Blocks.STONE_STAIRS, Blocks.SMOOTH_STONE, Blocks.SMOOTH_STONE_SLAB, Blocks.SMOOTH_STONE, Blocks.GRAY_CONCRETE},
+            {Blocks.TERRACOTTA, Blocks.STONE_BRICK_STAIRS, Blocks.STONE_BRICKS, Blocks.STONE_BRICK_SLAB, Blocks.POLISHED_ANDESITE, Blocks.STONE_BRICKS},
+            {Blocks.BIRCH_PLANKS, Blocks.SPRUCE_STAIRS, Blocks.SPRUCE_PLANKS, Blocks.SPRUCE_SLAB, Blocks.OAK_PLANKS, Blocks.COBBLESTONE},
+    };
+    private static final Direction[] DIRS = {Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST};
+
+    private static final BlockState AIR = Blocks.AIR.defaultBlockState(), STONE = Blocks.STONE.defaultBlockState(),
+            DEEPSLATE = Blocks.DEEPSLATE.defaultBlockState(), BEDROCK = Blocks.BEDROCK.defaultBlockState(),
+            DIRT = Blocks.DIRT.defaultBlockState(), GRASS = Blocks.GRASS_BLOCK.defaultBlockState(), SAND = Blocks.SAND.defaultBlockState(),
+            WATER = Blocks.WATER.defaultBlockState(), GRAVEL = Blocks.GRAVEL.defaultBlockState(), GLASS = Blocks.GLASS.defaultBlockState(),
+            ROAD = Blocks.GRAY_CONCRETE.defaultBlockState(), LINE = Blocks.YELLOW_CONCRETE.defaultBlockState(),
+            SIDEWALK = Blocks.SMOOTH_STONE.defaultBlockState(), PATH = Blocks.DIRT_PATH.defaultBlockState(),
+            PLAZA = Blocks.POLISHED_ANDESITE.defaultBlockState(), TALL_GRASS = Blocks.GRASS.defaultBlockState(),
+            CLAY = Blocks.CLAY.defaultBlockState();
+
+    private static long hash(int x, int z) {
+        long h = x * 0x9E3779B97F4A7C15L + z * 0xC2B2AE3D27D4EB4FL;
+        h ^= h >>> 29;
+        h *= 0xBF58476D1CE4E5B9L;
+        return h ^ (h >>> 32);
+    }
+
+    // ------------------------------------------------------------------ the world, one column at a time
+
+    private interface Sink {
+        void set(int y, BlockState s);
+    }
+
+    private boolean outside(RealMap m, int x, int z) {
+        return m == null || !m.inside(x, z);
+    }
+
+    private int ground(RealMap m, int x, int z) {
+        return m == null ? settings.options().groundY() : m.terrain(x, z);
+    }
+
+    /** Is there a tree trunk at (x, z)? Returns its height, or 0. */
+    private int tree(RealMap m, int x, int z) {
+        RealSettings.Options o = settings.options();
+        if (!o.trees()) return 0;
+        int chance;
+        if (outside(m, x, z)) chance = o.outside() == RealSettings.Options.OUT_FOREST ? 19 : 0;
+        else chance = switch (m.type(x, z)) {
+            case RealMap.FOREST -> 17;
+            case RealMap.PARK -> 71;
+            case RealMap.NONE -> 211;
+            default -> 0;
+        };
+        if (chance == 0) return 0;
+        long h = hash(x, z);
+        if (Math.floorMod(h, chance) != 0) return 0;
+        // keep trees out of buildings, roads and water next door
+        if (m != null) for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++) {
+                byte t = m.type(x + dx, z + dz);
+                if (t >= RealMap.WATER) return 0;
+            }
+        return 4 + (int) Math.floorMod(h >>> 8, 3);
+    }
+
+    private static BlockState log(long h) {
+        return switch ((int) Math.floorMod(h >>> 16, 4)) {
+            case 0 -> Blocks.BIRCH_LOG.defaultBlockState();
+            case 1 -> Blocks.SPRUCE_LOG.defaultBlockState();
+            default -> Blocks.OAK_LOG.defaultBlockState();
+        };
+    }
+
+    private static BlockState leaves(long h) {
+        Block b = switch ((int) Math.floorMod(h >>> 16, 4)) {
+            case 0 -> Blocks.BIRCH_LEAVES;
+            case 1 -> Blocks.SPRUCE_LEAVES;
+            default -> Blocks.OAK_LEAVES;
+        };
+        return b.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+    }
+
+    private void column(RealMap m, int x, int z, Sink out) {
+        RealSettings.Options o = settings.options();
+        int g = ground(m, x, z);
+        out.set(MIN_Y, BEDROCK);
+        boolean out_ = outside(m, x, z);
+        byte t = out_ ? RealMap.NONE : m.type(x, z);
+
+        // ocean around the town
+        if (out_ && m != null && o.outside() == RealSettings.Options.OUT_OCEAN) {
+            int sea = o.groundY();
+            int bed = Math.min(g, sea) - 8;
+            for (int y = MIN_Y + 1; y < bed; y++) out.set(y, y < 0 ? DEEPSLATE : STONE);
+            out.set(bed, SAND);
+            for (int y = bed + 1; y <= sea; y++) out.set(y, WATER);
+            return;
+        }
+
+        if (t == RealMap.WATER && o.water()) {
+            int level = m.base(x, z), bed = level - 3;
+            for (int y = MIN_Y + 1; y < bed; y++) out.set(y, y < 0 ? DEEPSLATE : STONE);
+            out.set(bed, (hash(x, z) & 3) == 0 ? CLAY : SAND);
+            for (int y = bed + 1; y <= level; y++) out.set(y, WATER);
+            return;
+        }
+
+        boolean building = (t == RealMap.WALL || t == RealMap.INSIDE || t == RealMap.DOOR) && o.buildings() != RealSettings.Options.NONE;
+        int base = building ? m.base(x, z) : g;
+        int top = Math.max(g, base);
+        for (int y = MIN_Y + 1; y <= top - 4; y++) out.set(y, y < 0 ? DEEPSLATE : STONE);
+        for (int y = Math.max(MIN_Y + 1, top - 3); y < g; y++) out.set(y, DIRT);
+
+        BlockState surface = switch (t) {
+            case RealMap.ROAD -> ROAD;
+            case RealMap.LINE -> LINE;
+            case RealMap.SIDEWALK -> SIDEWALK;
+            case RealMap.PATH -> PATH;
+            case RealMap.PLAZA -> PLAZA;
+            case RealMap.SAND -> SAND;
+            case RealMap.RAIL -> GRAVEL;
+            default -> GRASS;
+        };
+        out.set(g, surface);
+
+        if (t == RealMap.RAIL && o.rail()) {
+            RailShape shape = m.dir(x, z) == RealMap.E ? RailShape.EAST_WEST : RailShape.NORTH_SOUTH;
+            out.set(g + 1, Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, shape));
+        } else if (!building && surface == GRASS) {
+            long h = hash(x, z);
+            if ((t == RealMap.PARK || t == RealMap.FIELD || t == RealMap.NONE) && Math.floorMod(h >>> 20, 9) == 0)
+                out.set(g + 1, TALL_GRASS);
+            if (t == RealMap.PARK && Math.floorMod(h >>> 24, 37) == 0)
+                out.set(g + 1, (h & 1) == 0 ? Blocks.DANDELION.defaultBlockState() : Blocks.POPPY.defaultBlockState());
+        }
+
+        if (building) building(m, x, z, t, g, base, out);
+
+        // trees: a trunk here, or leaves from a tree next door
+        if (!building) for (int dx = -2; dx <= 2; dx++)
+            for (int dz = -2; dz <= 2; dz++) {
+                int tx = x + dx, tz = z + dz, th = tree(m, tx, tz);
+                if (th == 0) continue;
+                long h = hash(tx, tz);
+                int ty = ground(m, tx, tz);
+                if (dx == 0 && dz == 0) {
+                    for (int y = ty + 1; y <= ty + th; y++) out.set(y, log(h));
+                    out.set(ty + th + 1, leaves(h));
+                    continue;
+                }
+                int d = Math.max(Math.abs(dx), Math.abs(dz));
+                boolean corner = Math.abs(dx) == 2 && Math.abs(dz) == 2;
+                for (int y = ty + th - 2; y <= ty + th + 1; y++) {
+                    int layer = y - (ty + th);
+                    if (layer >= 0 && d > 1) continue;
+                    if (layer == 1 && (Math.abs(dx) + Math.abs(dz) > 1)) continue;
+                    if (corner && ((h >>> (dx + 3 + (dz + 3) * 5)) & 1) == 0) continue;
+                    if (y > top) out.set(y, leaves(h));
+                }
+            }
+    }
+
+    private void building(RealMap m, int x, int z, byte t, int g, int base, Sink out) {
+        RealSettings.Options o = settings.options();
+        Block[] mat = MATS[Math.floorMod(m.mat(x, z), MATS.length)];
+        BlockState wall = mat[0].defaultBlockState(), floor = mat[4].defaultBlockState(), found = mat[5].defaultBlockState();
+        int style = o.buildings();
+        // foundation up to the floor where the ground slopes away
+        for (int y = g; y < base; y++) out.set(y, found);
+
+        if (style == RealSettings.Options.FLAT_OUTLINE) {
+            if (t != RealMap.INSIDE) out.set(base, wall);
+            return;
+        }
+        if (style == RealSettings.Options.FLAT_MAP) {
+            out.set(base, t == RealMap.INSIDE ? floor : wall);
+            return;
+        }
+
+        int h = m.height(x, z);
+        out.set(base, t == RealMap.INSIDE ? floor : found);
+        // clear the ground out of the inside if the building is set into a slope
+        for (int y = base + 1; y <= g; y++) out.set(y, AIR);
+        boolean wallCol = t == RealMap.WALL || t == RealMap.DOOR;
+        for (int y = base + 1; y <= base + h; y++) {
+            int level = (y - base) % 4;
+            if (wallCol) {
+                if (t == RealMap.DOOR && o.doors() && y <= base + 2) { out.set(y, AIR); continue; }
+                boolean window = o.windows() && h >= 3 && (level == 2 || level == 3) && y < base + h
+                        && Math.floorMod(x + z, 3) != 0;
+                out.set(y, window ? GLASS : wall);
+            } else if (o.floors() && level == 0 && y < base + h) {
+                out.set(y, floor);
+            } else {
+                out.set(y, AIR);
+            }
+        }
+        // ceiling / flat roof
+        int roofY = base + h;
+        if (style == RealSettings.Options.LOW || m.dir(x, z) == RealMap.FLAT && m.rise(x, z) == 0) {
+            out.set(roofY, wallCol ? wall : mat[2].defaultBlockState());
+            if (wallCol) out.set(roofY + 1, mat[3].defaultBlockState());
+            return;
+        }
+        out.set(roofY, mat[2].defaultBlockState());
+        int rise = m.rise(x, z);
+        for (int y = roofY + 1; y <= roofY + rise; y++) out.set(y, mat[2].defaultBlockState());
+        byte d = m.dir(x, z);
+        if (d == RealMap.FLAT) out.set(roofY + rise + 1, mat[3].defaultBlockState());
+        else out.set(roofY + rise + 1, mat[1].defaultBlockState().setValue(StairBlock.FACING, DIRS[d]));
+    }
+
+    // ------------------------------------------------------------------ ChunkGenerator
+
+    @Override
+    public CompletableFuture<ChunkAccess> fillFromNoise(Executor exec, Blender blender, RandomState random, StructureManager structures, ChunkAccess chunk) {
+        RealMap m = map;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int cx = chunk.getPos().getMinBlockX(), cz = chunk.getPos().getMinBlockZ();
+        int lo = Math.max(MIN_Y, chunk.getMinBuildHeight()), hi = chunk.getMaxBuildHeight();
+        for (int lx = 0; lx < 16; lx++)
+            for (int lz = 0; lz < 16; lz++) {
+                int x = cx + lx, z = cz + lz;
+                column(m, x, z, (y, s) -> {
+                    if (y < lo || y >= hi) return;
+                    chunk.setBlockState(pos.set(x, y, z), s, false);
+                });
+            }
+        Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.OCEAN_FLOOR_WG, Heightmap.Types.WORLD_SURFACE_WG));
+        return CompletableFuture.completedFuture(chunk);
+    }
+
+    BlockState[] states(int x, int z) {
+        BlockState[] col = new BlockState[DEPTH];
+        Arrays.fill(col, AIR);
+        column(map, x, z, (y, s) -> {
+            if (y >= MIN_Y && y < MIN_Y + DEPTH) col[y - MIN_Y] = s;
+        });
+        return col;
+    }
+
+    @Override
+    public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
+        BlockState[] col = states(x, z);
+        for (int i = col.length - 1; i >= 0; i--)
+            if (type.isOpaque().test(col[i])) return MIN_Y + i + 1;
+        return level.getMinBuildHeight();
+    }
+
+    @Override
+    public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
+        return new NoiseColumn(MIN_Y, states(x, z));
+    }
+
+    @Override
+    public void addDebugScreenInfo(List<String> info, RandomState random, BlockPos pos) {
+        RealMap m = map;
+        info.add("Real Place: " + (m == null ? "not loaded" : settings.location().place()));
+    }
+
+    @Override
+    public void applyCarvers(WorldGenRegion region, long seed, RandomState random, BiomeManager biomes, StructureManager structures,
+                             ChunkAccess chunk, GenerationStep.Carving step) {
+    }
+
+    @Override
+    public void buildSurface(WorldGenRegion region, StructureManager structures, RandomState random, ChunkAccess chunk) {
+    }
+
+    @Override
+    public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {
+        // no random lakes, flowers or trees on the roads - the map supplies the plants
+    }
+
+    @Override
+    public void createStructures(net.minecraft.core.RegistryAccess access, net.minecraft.world.level.chunk.ChunkGeneratorStructureState state,
+                                 StructureManager structures, ChunkAccess chunk,
+                                 net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager templates) {
+        // no villages or temples in the middle of town
+    }
+
+    @Override
+    public void spawnOriginalMobs(WorldGenRegion region) {
+    }
+
+    @Override
+    public int getGenDepth() {
+        return DEPTH;
+    }
+
+    @Override
+    public int getSeaLevel() {
+        return settings.options().groundY() - 1;
+    }
+
+    @Override
+    public int getMinY() {
+        return MIN_Y;
+    }
+
+    @Override
+    public int getSpawnHeight(LevelHeightAccessor level) {
+        return settings.options().groundY() + 1;
+    }
+}

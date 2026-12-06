@@ -7,5 +7,6 @@
   "key.simbuild.rotate": "Rotate furniture",
   "key.simbuild.mirror": "Mirror furniture",
   "key.simbuild.redo": "Redo",
-  "key.simbuild.view": "Build Mode camera (Sims view)"
+  "key.simbuild.view": "Build Mode camera (Sims view)",
+  "generator.simbuild.real": "Real Place"
 }

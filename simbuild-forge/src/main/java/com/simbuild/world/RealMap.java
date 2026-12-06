@@ -1,0 +1,518 @@
+package com.simbuild.world;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+
+import java.util.*;
+
+/**
+ * A real place turned into a block-by-block plan: what's on top of every column (road, water, park,
+ * building wall...), building heights and materials, roof shapes, and the terrain height.
+ * Built once from OpenStreetMap data, then read (from many threads) while chunks generate.
+ * Coordinates: 1 block = 1 metre, the place's centre at x=0 z=0, north = -z.
+ */
+public final class RealMap {
+    public static final byte NONE = 0, PARK = 1, FOREST = 2, FIELD = 3, SAND = 4, WATER = 5, SIDEWALK = 6, ROAD = 7, LINE = 8,
+            PATH = 9, RAIL = 10, PLAZA = 11, WALL = 12, INSIDE = 13, DOOR = 14;
+    /** Roof directions: stairs facing north/east/south/west, or a flat top. */
+    public static final byte N = 0, E = 1, S = 2, W = 3, FLAT = 4;
+
+    /** Building materials (the generator turns these into blocks). */
+    public static final int MAT_PLASTER = 0, MAT_BRICK = 1, MAT_OAK = 2, MAT_STONE = 3, MAT_CONCRETE = 4, MAT_SANDSTONE = 5,
+            MAT_SPRUCE = 6, MAT_INDUSTRIAL = 7, MAT_CIVIC = 8, MAT_BIRCH = 9, MAT_COUNT = 10;
+
+    private static final class Cols {
+        final byte[] type = new byte[256];
+        short[] base;
+        byte[] height, mat, rise, dir;
+
+        void building() {
+            if (base != null) return;
+            base = new short[256];
+            height = new byte[256];
+            mat = new byte[256];
+            rise = new byte[256];
+            dir = new byte[256];
+        }
+    }
+
+    /** Terrain heights from an elevation grid (metres), or null for flat ground. */
+    public record Elevation(int x0, int z0, int spacing, int nx, int nz, float[] metres) {
+        double at(double x, double z) {
+            double gx = Math.max(0, Math.min(nx - 1.001, (x - x0) / spacing)), gz = Math.max(0, Math.min(nz - 1.001, (z - z0) / spacing));
+            int ix = (int) gx, iz = (int) gz;
+            double fx = gx - ix, fz = gz - iz;
+            double a = metres[iz * nx + ix], b = metres[iz * nx + ix + 1], c = metres[(iz + 1) * nx + ix], d = metres[(iz + 1) * nx + ix + 1];
+            return (a * (1 - fx) + b * fx) * (1 - fz) + (c * (1 - fx) + d * fx) * fz;
+        }
+    }
+
+    private final Map<Long, Cols> chunks = new HashMap<>();
+    public final int x0, z0, x1, z1;
+    public final String name;
+    public final RealSettings.Options opt;
+    private final Elevation elev;
+    private final double elevCentre;
+    public int buildings, roads, waters, rails;
+
+    private RealMap(String name, int x0, int z0, int x1, int z1, RealSettings.Options opt, Elevation elev) {
+        this.name = name;
+        this.x0 = x0; this.z0 = z0; this.x1 = x1; this.z1 = z1;
+        this.opt = opt;
+        this.elev = elev;
+        this.elevCentre = elev == null ? 0 : elev.at(0, 0);
+    }
+
+    // ------------------------------------------------------------------ reading
+
+    private static long key(int cx, int cz) {
+        return ((long) cx << 32) | (cz & 0xffffffffL);
+    }
+
+    private Cols cols(int x, int z) {
+        return chunks.get(key(x >> 4, z >> 4));
+    }
+
+    private static int idx(int x, int z) {
+        return (z & 15) << 4 | (x & 15);
+    }
+
+    public boolean inside(int x, int z) {
+        return x >= x0 && x <= x1 && z >= z0 && z <= z1;
+    }
+
+    public byte type(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null ? NONE : c.type[idx(x, z)];
+    }
+
+    public int base(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.base == null ? terrain(x, z) : c.base[idx(x, z)];
+    }
+
+    public int height(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.height == null ? 0 : c.height[idx(x, z)] & 0xFF;
+    }
+
+    public int mat(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.mat == null ? 0 : c.mat[idx(x, z)];
+    }
+
+    public int rise(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.rise == null ? 0 : c.rise[idx(x, z)];
+    }
+
+    public byte dir(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.dir == null ? FLAT : c.dir[idx(x, z)];
+    }
+
+    /** Ground height (Y of the top ground block). */
+    public int terrain(int x, int z) {
+        if (elev == null || !opt.realTerrain()) return opt.groundY();
+        int y = opt.groundY() + (int) Math.round((elev.at(x, z) - elevCentre) * opt.hillScale());
+        return Math.max(-50, Math.min(250, y));
+    }
+
+    // ------------------------------------------------------------------ writing
+
+    private static final Cols SCRATCH = new Cols();
+
+    /** Columns for writing; anything outside the loaded area goes to a throwaway so big relations can't use up memory. */
+    private Cols colsFor(int x, int z) {
+        if (!inside(x, z)) return SCRATCH;
+        return chunks.computeIfAbsent(key(x >> 4, z >> 4), k -> new Cols());
+    }
+
+    private void put(int x, int z, byte t) {
+        colsFor(x, z).type[idx(x, z)] = t;
+    }
+
+    private void putBuilding(int x, int z, byte t, int base, int h, int mat) {
+        Cols c = colsFor(x, z);
+        c.building();
+        int i = idx(x, z);
+        c.type[i] = t;
+        c.base[i] = (short) base;
+        c.height[i] = (byte) Math.min(255, h);
+        c.mat[i] = (byte) mat;
+        c.rise[i] = 0;
+        c.dir[i] = FLAT;
+    }
+
+    private void putBase(int x, int z, int base) {
+        Cols c = colsFor(x, z);
+        c.building();
+        c.base[idx(x, z)] = (short) base;
+    }
+
+    // ------------------------------------------------------------------ geometry helpers
+
+    /** Bresenham line. */
+    static List<int[]> line(int x0, int z0, int x1, int z1) {
+        List<int[]> out = new ArrayList<>();
+        int dx = Math.abs(x1 - x0), dz = -Math.abs(z1 - z0), sx = x0 < x1 ? 1 : -1, sz = z0 < z1 ? 1 : -1, err = dx + dz;
+        while (true) {
+            out.add(new int[]{x0, z0});
+            if (x0 == x1 && z0 == z1) break;
+            int e2 = 2 * err;
+            if (e2 >= dz) { err += dz; x0 += sx; }
+            if (e2 <= dx) { err += dx; z0 += sz; }
+        }
+        return out;
+    }
+
+    /** Cells inside a set of rings (even-odd over every segment, so holes and split outlines work). */
+    private Set<Long> fill(List<int[][]> rings) {
+        int minZ = Integer.MAX_VALUE, maxZ = Integer.MIN_VALUE;
+        for (int[][] r : rings) for (int[] p : r) { minZ = Math.min(minZ, p[1]); maxZ = Math.max(maxZ, p[1]); }
+        minZ = Math.max(minZ, z0 - 1); maxZ = Math.min(maxZ, z1 + 1);
+        Set<Long> out = new HashSet<>();
+        for (int z = minZ; z <= maxZ; z++) {
+            List<Double> xs = new ArrayList<>();
+            double zc = z + 0.5;
+            for (int[][] r : rings)
+                for (int i = 0; i + 1 < r.length; i++) {
+                    double za = r[i][1], zb = r[i + 1][1];
+                    if ((za <= zc && zb > zc) || (zb <= zc && za > zc)) xs.add(r[i][0] + (zc - za) / (zb - za) * (r[i + 1][0] - r[i][0]));
+                }
+            Collections.sort(xs);
+            for (int k = 0; k + 1 < xs.size(); k += 2)
+                for (int x = Math.max(x0 - 1, (int) Math.ceil(xs.get(k) - 0.5)), xe = (int) Math.min(x1 + 1, Math.floor(xs.get(k + 1) - 0.5)); x <= xe; x++) out.add(pack(x, z));
+        }
+        return out;
+    }
+
+    static Set<Long> outline(List<int[][]> rings) {
+        Set<Long> out = new LinkedHashSet<>();
+        for (int[][] r : rings)
+            for (int i = 0; i + 1 < r.length; i++)
+                for (int[] p : line(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])) out.add(pack(p[0], p[1]));
+        return out;
+    }
+
+    static long pack(int x, int z) {
+        return ((long) x << 32) | (z & 0xffffffffL);
+    }
+
+    static int ux(long k) {
+        return (int) (k >> 32);
+    }
+
+    static int uz(long k) {
+        return (int) k;
+    }
+
+    private void stamp(int x, int z, int w, byte t, boolean keepBetter) {
+        int lo = -(w - 1) / 2, hi = w / 2;
+        for (int dx = lo; dx <= hi; dx++)
+            for (int dz = lo; dz <= hi; dz++) {
+                if (keepBetter && rank(type(x + dx, z + dz)) > rank(t)) continue;
+                put(x + dx, z + dz, t);
+            }
+    }
+
+    /** Roads don't get painted over by pavements of other roads. */
+    private static int rank(byte t) {
+        return switch (t) {
+            case LINE -> 4;
+            case ROAD -> 3;
+            case SIDEWALK, PLAZA -> 2;
+            case PATH -> 1;
+            default -> 0;
+        };
+    }
+
+    // ------------------------------------------------------------------ building from OpenStreetMap
+
+    private record Shape(List<int[][]> rings, JsonObject tags, long id) {}
+
+    private static List<int[][]> rings(JsonObject el, double lat0, double lon0) {
+        double mx = 111320.0 * Math.cos(Math.toRadians(lat0)), mz = 110540.0;
+        List<int[][]> out = new ArrayList<>();
+        List<JsonArray> geoms = new ArrayList<>();
+        if (el.has("geometry")) geoms.add(el.getAsJsonArray("geometry"));
+        if (el.has("members")) for (JsonElement m : el.getAsJsonArray("members")) {
+            JsonObject mo = m.getAsJsonObject();
+            if (mo.has("geometry")) geoms.add(mo.getAsJsonArray("geometry"));
+        }
+        for (JsonArray g : geoms) {
+            List<int[]> pts = new ArrayList<>();
+            for (JsonElement p : g) {
+                if (!p.isJsonObject()) continue;
+                JsonObject po = p.getAsJsonObject();
+                if (!po.has("lat")) continue;
+                pts.add(new int[]{(int) Math.round((po.get("lon").getAsDouble() - lon0) * mx), (int) Math.round(-(po.get("lat").getAsDouble() - lat0) * mz)});
+            }
+            if (pts.size() >= 2) out.add(pts.toArray(new int[0][]));
+        }
+        return out;
+    }
+
+    private static String tag(JsonObject t, String k) {
+        return t.has(k) ? t.get(k).getAsString() : "";
+    }
+
+    static int roadWidth(String type) {
+        return switch (type) {
+            case "motorway", "trunk" -> 9;
+            case "primary", "secondary" -> 7;
+            case "tertiary", "residential", "unclassified", "living_street", "motorway_link", "trunk_link", "primary_link",
+                 "secondary_link", "tertiary_link" -> 5;
+            case "service", "pedestrian" -> 3;
+            case "track" -> 2;
+            default -> 1;
+        };
+    }
+
+    static boolean drivable(String type) {
+        return switch (type) {
+            case "footway", "path", "cycleway", "bridleway", "steps", "track", "pedestrian", "corridor", "elevator", "platform", "construction", "proposed" -> false;
+            default -> true;
+        };
+    }
+
+    static int defaultHeight(String type) {
+        return switch (type) {
+            case "apartments", "hotel", "dormitory" -> 12;
+            case "commercial", "retail", "office", "supermarket" -> 8;
+            case "industrial", "warehouse", "factory", "manufacture" -> 9;
+            case "church", "cathedral", "chapel", "mosque", "temple", "synagogue" -> 12;
+            case "school", "university", "college", "hospital", "public", "civic", "government", "fire_station", "train_station" -> 9;
+            case "garage", "garages", "shed", "carport", "roof", "kiosk", "hut", "toilets" -> 3;
+            default -> 6;
+        };
+    }
+
+    private static int material(String type, long id) {
+        int[] pick = switch (type) {
+            case "apartments", "commercial", "retail", "office", "supermarket", "hotel" -> new int[]{MAT_CONCRETE, MAT_BRICK, MAT_PLASTER};
+            case "industrial", "warehouse", "factory", "manufacture" -> new int[]{MAT_INDUSTRIAL, MAT_CONCRETE};
+            case "church", "cathedral", "chapel", "mosque", "temple", "synagogue" -> new int[]{MAT_STONE, MAT_SANDSTONE};
+            case "school", "university", "college", "hospital", "public", "civic", "government", "fire_station", "train_station" -> new int[]{MAT_CIVIC, MAT_BRICK, MAT_STONE};
+            case "garage", "garages", "shed", "carport", "barn", "farm_auxiliary", "stable" -> new int[]{MAT_SPRUCE, MAT_OAK, MAT_INDUSTRIAL};
+            default -> new int[]{MAT_PLASTER, MAT_BRICK, MAT_OAK, MAT_SPRUCE, MAT_BIRCH, MAT_SANDSTONE, MAT_BRICK};
+        };
+        long h = id * 0x9E3779B97F4A7C15L;
+        return pick[(int) Math.floorMod(h ^ (h >>> 31), pick.length)];
+    }
+
+    private static boolean pitched(String type, int area, int h) {
+        if (h > 14 || area > 900) return false;
+        return switch (type) {
+            case "commercial", "retail", "office", "supermarket", "industrial", "warehouse", "factory", "apartments", "hospital", "parking" -> false;
+            default -> true;
+        };
+    }
+
+    /** Turn OpenStreetMap elements into a plan. */
+    public static RealMap build(JsonArray elements, RealSettings.Location loc, RealSettings.Options opt, Elevation elev) {
+        double[] a = loc.area();
+        double mx = 111320.0 * Math.cos(Math.toRadians(loc.lat())), mz = 110540.0;
+        int ax0 = (int) Math.floor((a[2] - loc.lon()) * mx), ax1 = (int) Math.ceil((a[3] - loc.lon()) * mx);
+        int az0 = (int) Math.floor(-(a[1] - loc.lat()) * mz), az1 = (int) Math.ceil(-(a[0] - loc.lat()) * mz);
+        RealMap m = new RealMap(loc.place(), ax0, az0, ax1, az1, opt, elev);
+
+        List<Shape> land = new ArrayList<>(), water = new ArrayList<>(), waterLines = new ArrayList<>(), roads = new ArrayList<>(),
+                areas = new ArrayList<>(), rails = new ArrayList<>(), buildings = new ArrayList<>();
+        for (JsonElement e : elements) {
+            JsonObject o = e.getAsJsonObject();
+            if (!o.has("tags")) continue;
+            JsonObject t = o.getAsJsonObject("tags");
+            List<int[][]> r = rings(o, loc.lat(), loc.lon());
+            if (r.isEmpty()) continue;
+            Shape s = new Shape(r, t, o.has("id") ? o.get("id").getAsLong() : r.hashCode());
+            if (t.has("building") && !"no".equals(tag(t, "building"))) buildings.add(s);
+            else if (t.has("highway")) {
+                if ("yes".equals(tag(t, "area"))) areas.add(s); else roads.add(s);
+            } else if (t.has("railway")) rails.add(s);
+            else if ("water".equals(tag(t, "natural")) || "riverbank".equals(tag(t, "waterway")) || "reservoir".equals(tag(t, "landuse"))) water.add(s);
+            else if (t.has("waterway")) waterLines.add(s);
+            else if ("parking".equals(tag(t, "amenity"))) areas.add(s);
+            else if (t.has("landuse") || t.has("leisure") || t.has("natural")) land.add(s);
+        }
+
+        if (opt.parks()) for (Shape s : land) {
+            String lu = tag(s.tags, "landuse"), le = tag(s.tags, "leisure"), na = tag(s.tags, "natural");
+            byte ty;
+            if (lu.equals("forest") || na.equals("wood") || na.equals("scrub")) ty = FOREST;
+            else if (lu.equals("farmland") || lu.equals("farmyard") || lu.equals("orchard") || lu.equals("allotments")) ty = FIELD;
+            else if (na.equals("beach") || na.equals("sand")) ty = SAND;
+            else ty = PARK;
+            for (long k : m.fill(s.rings)) m.put(ux(k), uz(k), ty);
+        }
+        if (opt.water()) {
+            for (Shape s : water) m.water(m.fill(s.rings));
+            for (Shape s : waterLines) {
+                int w = switch (tag(s.tags, "waterway")) {
+                    case "river" -> 8;
+                    case "canal" -> 6;
+                    case "stream" -> 2;
+                    default -> 1;
+                };
+                Set<Long> cells = new HashSet<>();
+                for (long k : outline(s.rings)) {
+                    int lo = -(w - 1) / 2, hi = w / 2;
+                    for (int dx = lo; dx <= hi; dx++) for (int dz = lo; dz <= hi; dz++) cells.add(pack(ux(k) + dx, uz(k) + dz));
+                }
+                m.water(cells);
+            }
+        }
+        if (opt.roads()) {
+            for (Shape s : areas) for (long k : m.fill(s.rings)) if (rank(m.type(ux(k), uz(k))) < rank(PLAZA)) m.put(ux(k), uz(k), PLAZA);
+            // pavements first, then road surfaces on top, then centre lines
+            if (opt.pavements()) for (Shape s : roads) {
+                String ty = tag(s.tags, "highway");
+                int w = roadWidth(ty);
+                if (!drivable(ty) || w < 3) continue;
+                for (long k : outline(s.rings)) m.stamp(ux(k), uz(k), w + 2, SIDEWALK, true);
+            }
+            for (Shape s : roads) {
+                String ty = tag(s.tags, "highway");
+                boolean drive = drivable(ty);
+                int w = roadWidth(ty);
+                for (long k : outline(s.rings)) m.stamp(ux(k), uz(k), w, drive ? ROAD : PATH, true);
+                m.roads++;
+            }
+            for (Shape s : roads) {
+                String ty = tag(s.tags, "highway");
+                if (!drivable(ty) || roadWidth(ty) < 5) continue;
+                int n = 0;
+                for (int[][] r : s.rings)
+                    for (int i = 0; i + 1 < r.length; i++)
+                        for (int[] p : line(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]))
+                            if (n++ % 8 < 4) m.put(p[0], p[1], LINE);
+            }
+        }
+        if (opt.rail()) for (Shape s : rails) {
+            String ty = tag(s.tags, "railway");
+            if (ty.equals("platform") || ty.equals("station") || ty.equals("abandoned") || ty.equals("razed")) continue;
+            for (int[][] r : s.rings)
+                for (int i = 0; i + 1 < r.length; i++) {
+                    byte d = Math.abs(r[i + 1][0] - r[i][0]) >= Math.abs(r[i + 1][1] - r[i][1]) ? E : N;
+                    for (int[] p : line(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])) {
+                        m.put(p[0], p[1], RAIL);
+                        Cols c = m.colsFor(p[0], p[1]);
+                        c.building();
+                        c.dir[idx(p[0], p[1])] = d;
+                        c.base[idx(p[0], p[1])] = (short) m.terrain(p[0], p[1]);
+                    }
+                }
+            m.rails++;
+        }
+        if (opt.buildings() != RealSettings.Options.NONE) for (Shape s : buildings) m.building(s);
+        return m;
+    }
+
+    /** Water sits level: the lowest ground around it, minus one. */
+    private void water(Set<Long> cells) {
+        if (cells.isEmpty()) return;
+        int level = Integer.MAX_VALUE;
+        for (long k : cells) level = Math.min(level, terrain(ux(k), uz(k)));
+        level -= 1;
+        for (long k : cells) {
+            int x = ux(k), z = uz(k);
+            boolean already = type(x, z) == WATER;
+            put(x, z, WATER);
+            int prev = already ? base(x, z) : Integer.MAX_VALUE;
+            putBase(x, z, Math.min(prev, level));
+        }
+        waters++;
+    }
+
+    private void building(Shape s) {
+        String type = tag(s.tags, "building");
+        Set<Long> inside = fill(s.rings);
+        Set<Long> edge = outline(s.rings);
+        if (inside.size() + edge.size() < 3) return;
+        int h = defaultHeight(type);
+        try {
+            if (s.tags.has("height")) h = (int) Math.round(Double.parseDouble(tag(s.tags, "height").replaceAll("[^0-9.]", "")));
+            else if (s.tags.has("building:levels")) h = (int) Math.round(Double.parseDouble(tag(s.tags, "building:levels").replaceAll("[^0-9.]", "")) * 3.5) + 1;
+        } catch (NumberFormatException ignored) {
+            // keep the default
+        }
+        h = Math.max(3, Math.min(120, h));
+        int style = opt.buildings();
+        if (style == RealSettings.Options.LOW) h = Math.min(h, 3);
+        // the whole building sits level on the ground at its middle
+        long sx = 0, sz = 0;
+        for (long k : edge) { sx += ux(k); sz += uz(k); }
+        int base = terrain((int) (sx / edge.size()), (int) (sz / edge.size()));
+        int mat = material(type, s.id);
+        for (long k : inside) putBuilding(ux(k), uz(k), INSIDE, base, h, mat);
+        for (long k : edge) putBuilding(ux(k), uz(k), WALL, base, h, mat);
+        buildings++;
+
+        // a doorway in the middle of the longest wall
+        if (opt.doors() && style == RealSettings.Options.FULL) {
+            int[][] ring = s.rings.get(0);
+            int best = 0;
+            double bestLen = -1;
+            for (int i = 0; i + 1 < ring.length; i++) {
+                double len = Math.hypot(ring[i + 1][0] - ring[i][0], ring[i + 1][1] - ring[i][1]);
+                if (len > bestLen) { bestLen = len; best = i; }
+            }
+            if (bestLen >= 3) {
+                int dx = (ring[best][0] + ring[best + 1][0]) / 2, dz = (ring[best][1] + ring[best + 1][1]) / 2;
+                if (type(dx, dz) == WALL) colsFor(dx, dz).type[idx(dx, dz)] = DOOR;
+            }
+        }
+
+        // roof: distance from the outer wall, so any shape gets a neat hip roof
+        if (style != RealSettings.Options.FULL) return;
+        boolean pitch = opt.pitchedRoofs() && pitched(type, inside.size(), h);
+        Set<Long> all = new HashSet<>(inside);
+        all.addAll(edge);
+        Map<Long, Integer> dist = new HashMap<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        for (long k : edge) { dist.put(k, 0); q.add(k); }
+        int[][] nb = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        while (!q.isEmpty()) {
+            long k = q.poll();
+            int d = dist.get(k);
+            for (int[] o : nb) {
+                long n = pack(ux(k) + o[0], uz(k) + o[1]);
+                if (all.contains(n) && !dist.containsKey(n)) { dist.put(n, d + 1); q.add(n); }
+            }
+        }
+        int cap = pitch ? Math.max(1, Math.min(7, h / 2 + 1)) : 0;
+        for (Map.Entry<Long, Integer> en : dist.entrySet()) {
+            int x = ux(en.getKey()), z = uz(en.getKey());
+            Cols c = colsFor(x, z);
+            c.building();
+            int i = idx(x, z);
+            int d = Math.min(en.getValue(), cap);
+            c.rise[i] = (byte) d;
+            byte dir = FLAT;
+            if (pitch && en.getValue() < cap) {
+                for (int o = 0; o < 4; o++) {
+                    Integer nd = dist.get(pack(x + nb[o][0], z + nb[o][1]));
+                    if (nd != null && nd > en.getValue()) { dir = (byte) o; break; }
+                }
+            }
+            c.dir[i] = dir;
+        }
+    }
+
+    /** A road near the middle to start on, as {x, y, z}. */
+    public int[] findSpawn() {
+        for (int r = 0; r < 400; r++)
+            for (int dx = -r; dx <= r; dx++)
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    byte t = type(dx, dz);
+                    if (t == SIDEWALK || t == PATH || t == PLAZA || t == ROAD) return new int[]{dx, terrain(dx, dz) + 1, dz};
+                }
+        return new int[]{0, terrain(0, 0) + 1, 0};
+    }
+
+    public int chunkCount() {
+        return chunks.size();
+    }
+}

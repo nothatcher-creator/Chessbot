@@ -157,8 +157,9 @@ public class CreationFurniture extends Furniture {
         float ox = (Math.floorDiv(p.minX, g) * g) / (float) g, oz = (Math.floorDiv(p.minZ, g) * g) / (float) g, oy = (Math.floorDiv(p.minY, g) * g) / (float) g;
         int k = turns(facing);
         BlockPos corner = cornerOffset(facing);
-        List<PreviewBox> out = new ArrayList<>(p.boxes.size());
-        for (Box b : p.boxes) {
+        List<Box> boxes = simplified(p);
+        List<PreviewBox> out = new ArrayList<>(boxes.size());
+        for (Box b : boxes) {
             int m = g / Math.max(1, b.grid);
             float x0 = b.x0 * m / (float) g - ox, x1 = b.x1 * m / (float) g - ox;
             float z0 = b.z0 * m / (float) g - oz, z1 = b.z1 * m / (float) g - oz;
@@ -175,6 +176,56 @@ public class CreationFurniture extends Furniture {
                     corner.getX() + x1, corner.getY() + y1, corner.getZ() + z1, st, b.color));
         }
         return out;
+    }
+
+    private static final int PREVIEW_LIMIT = 3000;
+    // keyed by identity: hashing a parsed creation would walk every tile
+    private final java.util.Map<Parsed, List<Box>> simple = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
+
+    /**
+     * Huge creations (trees with tens of thousands of tiles) are previewed as merged half-block voxels
+     * so the catalog and ghost previews stay smooth. Placing still uses every tile.
+     */
+    private List<Box> simplified(Parsed p) {
+        if (p.boxes.size() <= PREVIEW_LIMIT) return p.boxes;
+        if (simple.size() > 16) simple.clear();
+        return simple.computeIfAbsent(p, q -> {
+            int g = q.grid;
+            int step = Math.max(1, g / 2);
+            if (q.boxes.size() > 20 * PREVIEW_LIMIT) step = g;
+            int nx = Math.floorDiv(q.maxX - q.minX + step - 1, step) + 1, ny = Math.floorDiv(q.maxY - q.minY + step - 1, step) + 1,
+                    nz = Math.floorDiv(q.maxZ - q.minZ + step - 1, step) + 1;
+            Box[] vox = new Box[nx * ny * nz];
+            for (Box b : q.boxes) {
+                int m = g / Math.max(1, b.grid);
+                int x0 = b.x0 * m - q.minX, x1 = b.x1 * m - q.minX, y0 = b.y0 * m - q.minY, y1 = b.y1 * m - q.minY, z0 = b.z0 * m - q.minZ, z1 = b.z1 * m - q.minZ;
+                // a voxel takes the first tile that touches it (so thin panels and wires still show)
+                for (int vx = Math.max(0, x0 / step); vx < nx && vx * step < x1; vx++)
+                    for (int vy = Math.max(0, y0 / step); vy < ny && vy * step < y1; vy++)
+                        for (int vz = Math.max(0, z0 / step); vz < nz && vz * step < z1; vz++) {
+                            int i = (vy * nz + vz) * nx + vx;
+                            if (vox[i] == null) vox[i] = b;
+                        }
+            }
+            List<Box> out = new ArrayList<>();
+            for (int vy = 0; vy < ny; vy++)
+                for (int vz = 0; vz < nz; vz++)
+                    for (int vx = 0; vx < nx; vx++) {
+                        Box b = vox[(vy * nz + vz) * nx + vx];
+                        if (b == null) continue;
+                        int end = vx;
+                        // merge runs of the same block along x
+                        while (end + 1 < nx) {
+                            Box n = vox[(vy * nz + vz) * nx + end + 1];
+                            if (n == null || !n.block.equals(b.block) || n.color != b.color) break;
+                            end++;
+                        }
+                        out.add(new Box(q.minX + vx * step, q.minY + vy * step, q.minZ + vz * step,
+                                q.minX + (end + 1) * step, q.minY + (vy + 1) * step, q.minZ + (vz + 1) * step, b.block, b.color, g));
+                        vx = end;
+                    }
+            return out;
+        });
     }
 
     private static BlockState previewState(String block) {

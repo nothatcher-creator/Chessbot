@@ -38,6 +38,32 @@ public final class SimBuildApi {
         String placeFurniture(ServerPlayer player, Edit edit, Furniture furniture, BlockPos origin, Direction facing, Request request);
     }
 
+    /** Turns LittleTiles export text into catalog items (provided by the LittleTiles addon). */
+    public interface LittleImporter {
+        /** Build a catalog item from export text; throws if the text isn't a LittleTiles export. */
+        Furniture create(String id, String name, String text) throws Exception;
+
+        /** Where imported creations are stored (they load again on restart). */
+        java.nio.file.Path folder();
+    }
+
+    private static LittleImporter importer;
+
+    public static void setImporter(LittleImporter i) {
+        importer = i;
+    }
+
+    public static LittleImporter importer() {
+        return importer;
+    }
+
+    /** A safe file/id name for an imported creation. */
+    public static String slug(String name) {
+        String s = name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "_").replaceAll("^_+|_+$", "");
+        if (s.isEmpty()) s = "creation";
+        return s.length() > 48 ? s.substring(0, 48) : s;
+    }
+
     private static DetailProvider detail;
 
     public static void setDetailProvider(DetailProvider provider) {

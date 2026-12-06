@@ -95,32 +95,99 @@ public final class TownData {
         return URLEncoder.encode(s, StandardCharsets.UTF_8);
     }
 
-    /** {lat, lon, display name}. Tries Nominatim, then Photon. */
-    static Object[] geocode(String q) throws Exception {
+    /** A place found by name: its centre and outline box (south, north, west, east), and what kind of place it is. */
+    public record Place(String name, double lat, double lon, double south, double north, double west, double east, String kind) {
+        /** Size of the place's box in metres (east-west, north-south). */
+        public double widthMetres() { return (east - west) * 111320.0 * Math.cos(Math.toRadians(lat)); }
+        public double heightMetres() { return (north - south) * 110540.0; }
+    }
+
+    private static final java.util.Set<String> SETTLEMENTS = java.util.Set.of("city", "town", "village", "hamlet", "suburb",
+            "neighbourhood", "quarter", "borough", "municipality", "locality", "isolated_dwelling", "city_district", "township", "island");
+    private static final java.util.Set<String> REGIONS = java.util.Set.of("county", "state", "country", "region", "province",
+            "state_district", "district", "continent", "administrative");
+
+    /**
+     * How good a match a search result is. Settlements beat regions with the same name, so
+     * "Perth, Ontario" finds the town of Perth rather than Perth County - unless you type "county".
+     */
+    static double score(String kind, double importance, String query) {
+        String q = query.toLowerCase(Locale.ROOT);
+        double sc = importance;
+        if (SETTLEMENTS.contains(kind)) sc += 1.0;
+        if (REGIONS.contains(kind) && !q.contains(kind)) sc -= 1.0;
+        return sc;
+    }
+
+    /** Find a place by name. Tries Nominatim, then Photon. */
+    public static Place findPlace(String q) throws Exception {
+        double[] ll = parseCoords(q);
+        if (ll != null) {
+            double d = 0.01;
+            return new Place(String.format(Locale.ROOT, "%.5f, %.5f", ll[0], ll[1]), ll[0], ll[1], ll[0] - d, ll[0] + d, ll[1] - d, ll[1] + d, "point");
+        }
         try {
-            JsonArray a = JsonParser.parseString(get("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + enc(q), 20)).getAsJsonArray();
-            if (!a.isEmpty()) {
-                JsonObject o = a.get(0).getAsJsonObject();
-                String n = o.has("display_name") ? o.get("display_name").getAsString() : q;
-                return new Object[]{o.get("lat").getAsDouble(), o.get("lon").getAsDouble(), shorten(n)};
+            JsonArray a = JsonParser.parseString(get("https://nominatim.openstreetmap.org/search?format=json&limit=10&q=" + enc(q), 20)).getAsJsonArray();
+            Place best = null;
+            double bestScore = -99;
+            for (JsonElement e : a) {
+                JsonObject o = e.getAsJsonObject();
+                String kind = o.has("addresstype") ? o.get("addresstype").getAsString() : o.get("type").getAsString();
+                double imp = o.has("importance") ? o.get("importance").getAsDouble() : 0;
+                double sc = score(kind, imp, q);
+                if (sc <= bestScore) continue;
+                double lat = o.get("lat").getAsDouble(), lon = o.get("lon").getAsDouble();
+                double s = lat - 0.01, n = lat + 0.01, w = lon - 0.01, ea = lon + 0.01;
+                if (o.has("boundingbox")) {
+                    JsonArray bb = o.getAsJsonArray("boundingbox");
+                    s = bb.get(0).getAsDouble(); n = bb.get(1).getAsDouble(); w = bb.get(2).getAsDouble(); ea = bb.get(3).getAsDouble();
+                }
+                String name = o.has("display_name") ? shorten(o.get("display_name").getAsString()) : q;
+                best = new Place(name, lat, lon, s, n, w, ea, kind);
+                bestScore = sc;
             }
+            if (best != null) return best;
         } catch (Exception ignored) {
             // fall through to Photon
         }
-        JsonObject p = JsonParser.parseString(get("https://photon.komoot.io/api/?limit=1&q=" + enc(q), 20)).getAsJsonObject();
+        JsonObject p = JsonParser.parseString(get("https://photon.komoot.io/api/?limit=10&q=" + enc(q), 20)).getAsJsonObject();
         JsonArray f = p.getAsJsonArray("features");
         if (f == null || f.isEmpty()) throw new IllegalArgumentException("Couldn't find a place called \"" + q + "\"");
-        JsonObject feat = f.get(0).getAsJsonObject();
-        JsonArray c = feat.getAsJsonObject("geometry").getAsJsonArray("coordinates");
-        JsonObject props = feat.getAsJsonObject("properties");
-        String n = props.has("name") ? props.get("name").getAsString() : q;
-        if (props.has("country")) n += ", " + props.get("country").getAsString();
-        return new Object[]{c.get(1).getAsDouble(), c.get(0).getAsDouble(), n};
+        Place best = null;
+        double bestScore = -99;
+        for (int i = 0; i < f.size(); i++) {
+            JsonObject feat = f.get(i).getAsJsonObject();
+            JsonObject props = feat.getAsJsonObject("properties");
+            String kind = props.has("osm_value") ? props.get("osm_value").getAsString() : "";
+            if (props.has("type") && REGIONS.contains(props.get("type").getAsString())) kind = props.get("type").getAsString();
+            double sc = score(kind, 0.5 - i * 0.01, q);
+            if (sc <= bestScore) continue;
+            JsonArray c = feat.getAsJsonObject("geometry").getAsJsonArray("coordinates");
+            double lat = c.get(1).getAsDouble(), lon = c.get(0).getAsDouble();
+            double s = lat - 0.01, n = lat + 0.01, w = lon - 0.01, ea = lon + 0.01;
+            if (props.has("extent")) {
+                JsonArray ex = props.getAsJsonArray("extent"); // [west, north, east, south]
+                w = ex.get(0).getAsDouble(); n = ex.get(1).getAsDouble(); ea = ex.get(2).getAsDouble(); s = ex.get(3).getAsDouble();
+            }
+            String name = props.has("name") ? props.get("name").getAsString() : q;
+            if (props.has("state")) name += ", " + props.get("state").getAsString();
+            if (props.has("country")) name += ", " + props.get("country").getAsString();
+            best = new Place(name, lat, lon, s, n, w, ea, kind);
+            bestScore = sc;
+        }
+        return best;
+    }
+
+    /** {lat, lon, display name} - kept for the Real Town tool. */
+    static Object[] geocode(String q) throws Exception {
+        Place p = findPlace(q);
+        return new Object[]{p.lat(), p.lon(), p.name()};
     }
 
     private static String shorten(String displayName) {
         String[] parts = displayName.split(",");
-        return parts.length <= 2 ? displayName : parts[0].trim() + "," + parts[parts.length - 1];
+        if (parts.length <= 3) return displayName;
+        return parts[0].trim() + "," + parts[parts.length - 2] + "," + parts[parts.length - 1];
     }
 
     // ------------------------------------------------------------------ map data

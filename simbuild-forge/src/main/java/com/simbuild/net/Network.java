@@ -24,7 +24,7 @@ import java.util.function.Supplier;
 public final class Network {
     private Network() {}
 
-    private static final String PROTOCOL = "5";
+    private static final String PROTOCOL = "6";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(SimBuild.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -43,6 +43,8 @@ public final class Network {
                 .encoder(RedoPacket::encode).decoder(RedoPacket::new).consumerMainThread(RedoPacket::handle).add();
         CHANNEL.messageBuilder(MovePacket.class, 7, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(MovePacket::encode).decoder(MovePacket::new).consumerMainThread(MovePacket::handle).add();
+        CHANNEL.messageBuilder(ImportPacket.class, 9, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(ImportPacket::encode).decoder(ImportPacket::new).consumerMainThread(ImportPacket::handle).add();
         CHANNEL.messageBuilder(DrawingPacket.class, 8, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(DrawingPacket::encode).decoder(DrawingPacket::new).consumerMainThread(DrawingPacket::handle).add();
         CHANNEL.messageBuilder(BlueprintPacket.class, 5, NetworkDirection.PLAY_TO_CLIENT)
@@ -53,7 +55,7 @@ public final class Network {
     public record BuildPacket(int mode, BlockPos a, BlockPos b, Direction side, Direction facing, int sub, String extra, int[] settings) {
         public BuildPacket(FriendlyByteBuf buf) {
             this(buf.readVarInt(), buf.readBlockPos(), buf.readBlockPos(), buf.readEnum(Direction.class), buf.readEnum(Direction.class),
-                    buf.readVarInt(), buf.readUtf(64), buf.readVarIntArray(64));
+                    buf.readVarInt(), buf.readUtf(256), buf.readVarIntArray(128));
         }
 
         public void encode(FriendlyByteBuf buf) {
@@ -63,7 +65,7 @@ public final class Network {
             buf.writeEnum(side);
             buf.writeEnum(facing);
             buf.writeVarInt(sub);
-            buf.writeUtf(extra, 64);
+            buf.writeUtf(extra, 256);
             buf.writeVarIntArray(settings);
         }
 
@@ -96,13 +98,13 @@ public final class Network {
     /** Client -> server: save the blocks between a and b to the catalog. */
     public record SavePacket(BlockPos a, BlockPos b, String name) {
         public SavePacket(FriendlyByteBuf buf) {
-            this(buf.readBlockPos(), buf.readBlockPos(), buf.readUtf(64));
+            this(buf.readBlockPos(), buf.readBlockPos(), buf.readUtf(256));
         }
 
         public void encode(FriendlyByteBuf buf) {
             buf.writeBlockPos(a);
             buf.writeBlockPos(b);
-            buf.writeUtf(name, 64);
+            buf.writeUtf(name, 256);
         }
 
         public void handle(Supplier<NetworkEvent.Context> ctx) {
@@ -115,11 +117,11 @@ public final class Network {
     /** Client -> server: delete a saved build. */
     public record DeletePacket(String id) {
         public DeletePacket(FriendlyByteBuf buf) {
-            this(buf.readUtf(64));
+            this(buf.readUtf(256));
         }
 
         public void encode(FriendlyByteBuf buf) {
-            buf.writeUtf(id, 64);
+            buf.writeUtf(id, 256);
         }
 
         public void handle(Supplier<NetworkEvent.Context> ctx) {
@@ -132,7 +134,7 @@ public final class Network {
     /** Client -> server: modify something that's already built. */
     public record EditPacket(int action, BlockPos pos, int[] settings) {
         public EditPacket(FriendlyByteBuf buf) {
-            this(buf.readVarInt(), buf.readBlockPos(), buf.readVarIntArray(64));
+            this(buf.readVarInt(), buf.readBlockPos(), buf.readVarIntArray(128));
         }
 
         public void encode(FriendlyByteBuf buf) {
@@ -165,12 +167,12 @@ public final class Network {
         }
 
         public BlueprintPacket(FriendlyByteBuf buf) {
-            this(buf.readVarInt(), buf.readUtf(64), buf.readNbt());
+            this(buf.readVarInt(), buf.readUtf(256), buf.readNbt());
         }
 
         public void encode(FriendlyByteBuf buf) {
             buf.writeVarInt(op);
-            buf.writeUtf(id, 64);
+            buf.writeUtf(id, 256);
             buf.writeNbt(data);
         }
 
@@ -218,7 +220,7 @@ public final class Network {
     /** Client -> server: build a floor plan read from a drawing. */
     public record DrawingPacket(BlockPos origin, Direction facing, int w, int h, byte[] grid, int[] settings) {
         public DrawingPacket(FriendlyByteBuf buf) {
-            this(buf.readBlockPos(), buf.readEnum(Direction.class), buf.readVarInt(), buf.readVarInt(), buf.readByteArray(30000), buf.readVarIntArray(96));
+            this(buf.readBlockPos(), buf.readEnum(Direction.class), buf.readVarInt(), buf.readVarInt(), buf.readByteArray(30000), buf.readVarIntArray(128));
         }
 
         public void encode(FriendlyByteBuf buf) {
@@ -240,6 +242,36 @@ public final class Network {
                 Builder.commit(player, e, err, "Drawing built", s.wall.block.defaultBlockState(), origin);
             }
             ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: one piece of a LittleTiles import (big imports are split into many pieces). */
+    public record ImportPacket(String name, int index, int total, byte[] data) {
+        public ImportPacket(FriendlyByteBuf buf) {
+            this(buf.readUtf(256), buf.readVarInt(), buf.readVarInt(), buf.readByteArray(Imports.CHUNK + 16));
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeUtf(name, 256);
+            buf.writeVarInt(index);
+            buf.writeVarInt(total);
+            buf.writeByteArray(data);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null) Imports.receive(player, name, index, total, data);
+            ctx.get().setPacketHandled(true);
+        }
+
+        /** Send a whole export, however big, as pieces. */
+        public static void send(String name, String text) {
+            byte[] all = text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            int total = Math.max(1, (all.length + Imports.CHUNK - 1) / Imports.CHUNK);
+            for (int i = 0; i < total; i++) {
+                int from = i * Imports.CHUNK, to = Math.min(all.length, from + Imports.CHUNK);
+                CHANNEL.sendToServer(new ImportPacket(name, i, total, java.util.Arrays.copyOfRange(all, from, to)));
+            }
         }
     }
 }

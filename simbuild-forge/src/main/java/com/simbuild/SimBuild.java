@@ -27,9 +27,11 @@ public class SimBuild {
     public SimBuild() {
         IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
         ITEMS.register(bus);
+        com.simbuild.world.RealWorld.init(bus);
         bus.addListener(this::commonSetup);
         bus.addListener(this::addToTabs);
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> Builder.forget(e.getEntity().getUUID()));
+        MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> com.simbuild.net.Imports.forget(e.getEntity().getUUID()));
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
             if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) com.simbuild.blueprint.BlueprintStore.syncTo(sp);
         });
