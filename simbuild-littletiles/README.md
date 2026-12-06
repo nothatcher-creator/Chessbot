@@ -72,6 +72,10 @@ On a server, the server needs the same files too.
 - **Bridges and canal**: Drystone Arch Footbridge, Gore Street Double Arch Bridge, **King Post Swing Bridge (swings)**, **Tay Canal Lock Gates (open)**, Canal Dock, Cedar Strip Canoe
 - **Around town**: Mammoth Cheese on Cart, Horse and Rider Statue, Last Duel Heritage Plaque, Heritage Lamp Post with Banners, Park Bench and Bin, Flag Garden, Stone Garden Wall with Gate (opens), Welcome to Perth Sign
 
+**Perth Pack 2** adds 20 more on the same page:
+- **Buildings**: Inge-Va, District Court House and Gaol, Old Fire Hall, Gothic Stone Church (all with doors that open), Oldest Stone Cottage (1820), Stone Railway Station, Railway Water Tank, Sugar Shack, Park Gazebo
+- **Details**: Hose Reel Cart, Fire Hydrant, Duelling Pistols Display Case (opens), Cheese Press, Milk Can Cart, Tapped Maple Tree, Maple Syrup Stand, Iron Fence with Stone Posts, Stained Glass Window, Heritage Street Clock, Canoe Rack
+
 Tip: make a **Real Place** world of Perth, Ontario and put the landmarks where they really are.
 
 ## Detailed items

@@ -116,3 +116,25 @@ pp_cedar_strip_canoe | Cedar Strip Canoe | landmarks | orange_terracotta | pp_ce
 pp_canal_dock | Canal Dock | landmarks | oak_planks | pp_canal_dock.snbt
 pp_stone_garden_wall_with_gate | Stone Garden Wall with Gate (opens) | landmarks | mossy_cobblestone | pp_stone_garden_wall_with_gate.snbt
 pp_welcome_to_perth_sign | Welcome to Perth Sign | landmarks | oak_sign | pp_welcome_to_perth_sign.snbt
+
+# Nothatcher Perth Pack 2 (LittleTiles exports)
+pp_inge_va | Inge-Va (doors open) | landmarks | stone_bricks | pp_inge_va.snbt
+pp_district_court_house_and_gaol | District Court House and Gaol (doors open) | landmarks | stone_bricks | pp_district_court_house_and_gaol.snbt
+pp_old_fire_hall | Old Fire Hall (doors open) | landmarks | red_terracotta | pp_old_fire_hall.snbt
+pp_gothic_stone_church | Gothic Stone Church (doors open) | landmarks | stone_bricks | pp_gothic_stone_church.snbt
+pp_oldest_stone_cottage_1820 | Oldest Stone Cottage (1820) | landmarks | cobblestone | pp_oldest_stone_cottage_1820.snbt
+pp_railway_water_tank | Railway Water Tank | landmarks | spruce_planks | pp_railway_water_tank.snbt
+pp_stone_railway_station | Stone Railway Station | landmarks | stone_bricks | pp_stone_railway_station.snbt
+pp_hose_reel_cart | Hose Reel Cart | landmarks | red_concrete | pp_hose_reel_cart.snbt
+pp_fire_hydrant | Fire Hydrant | landmarks | red_concrete | pp_fire_hydrant.snbt
+pp_duelling_pistols_display_case | Duelling Pistols Display Case (opens) | landmarks | glass | pp_duelling_pistols_display_case.snbt
+pp_cheese_press | Cheese Press | landmarks | oak_planks | pp_cheese_press.snbt
+pp_milk_can_cart | Milk Can Cart | landmarks | iron_block | pp_milk_can_cart.snbt
+pp_sugar_shack | Sugar Shack | landmarks | spruce_planks | pp_sugar_shack.snbt
+pp_tapped_maple_tree | Tapped Maple Tree | landmarks | oak_log | pp_tapped_maple_tree.snbt
+pp_maple_syrup_stand | Maple Syrup Stand | landmarks | honey_block | pp_maple_syrup_stand.snbt
+pp_iron_fence_with_stone_posts | Iron Fence with Stone Posts | landmarks | iron_bars | pp_iron_fence_with_stone_posts.snbt
+pp_park_gazebo | Park Gazebo | landmarks | white_concrete | pp_park_gazebo.snbt
+pp_stained_glass_window | Stained Glass Window | landmarks | purple_stained_glass | pp_stained_glass_window.snbt
+pp_heritage_street_clock | Heritage Street Clock | landmarks | clock | pp_heritage_street_clock.snbt
+pp_canoe_rack | Canoe Rack | landmarks | orange_terracotta | pp_canoe_rack.snbt

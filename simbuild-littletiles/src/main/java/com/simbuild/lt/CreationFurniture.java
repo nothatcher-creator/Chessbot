@@ -195,41 +195,46 @@ public class CreationFurniture extends Furniture {
         if (simple.size() > 16) simple.clear();
         return simple.computeIfAbsent(p, q -> {
             int g = q.grid;
-            int step = Math.max(1, g / 2);
-            if (q.boxes.size() > 20 * PREVIEW_LIMIT) step = g;
-            int nx = Math.floorDiv(q.maxX - q.minX + step - 1, step) + 1, ny = Math.floorDiv(q.maxY - q.minY + step - 1, step) + 1,
-                    nz = Math.floorDiv(q.maxZ - q.minZ + step - 1, step) + 1;
-            Box[] vox = new Box[nx * ny * nz];
-            for (Box b : q.boxes) {
-                int m = g / Math.max(1, b.grid);
-                int x0 = b.x0 * m - q.minX, x1 = b.x1 * m - q.minX, y0 = b.y0 * m - q.minY, y1 = b.y1 * m - q.minY, z0 = b.z0 * m - q.minZ, z1 = b.z1 * m - q.minZ;
-                // a voxel takes the first tile that touches it (so thin panels and wires still show)
-                for (int vx = Math.max(0, x0 / step); vx < nx && vx * step < x1; vx++)
-                    for (int vy = Math.max(0, y0 / step); vy < ny && vy * step < y1; vy++)
-                        for (int vz = Math.max(0, z0 / step); vz < nz && vz * step < z1; vz++) {
-                            int i = (vy * nz + vz) * nx + vx;
-                            if (vox[i] == null) vox[i] = b;
-                        }
-            }
-            List<Box> out = new ArrayList<>();
-            for (int vy = 0; vy < ny; vy++)
-                for (int vz = 0; vz < nz; vz++)
-                    for (int vx = 0; vx < nx; vx++) {
-                        Box b = vox[(vy * nz + vz) * nx + vx];
-                        if (b == null) continue;
-                        int end = vx;
-                        // merge runs of the same block along x
-                        while (end + 1 < nx) {
-                            Box n = vox[(vy * nz + vz) * nx + end + 1];
-                            if (n == null || !n.block.equals(b.block) || n.color != b.color) break;
-                            end++;
-                        }
-                        out.add(new Box(q.minX + vx * step, q.minY + vy * step, q.minZ + vz * step,
-                                q.minX + (end + 1) * step, q.minY + (vy + 1) * step, q.minZ + (vz + 1) * step, b.block, b.color, g));
-                        vx = end;
-                    }
-            return out;
+            List<Box> out = voxels(q, Math.max(1, g / 2));
+            // still too detailed: whole-block voxels
+            return out.size() > 4000 ? voxels(q, g) : out;
         });
+    }
+
+    private static List<Box> voxels(Parsed q, int step) {
+        int g = q.grid;
+        int nx = Math.floorDiv(q.maxX - q.minX + step - 1, step) + 1, ny = Math.floorDiv(q.maxY - q.minY + step - 1, step) + 1,
+                nz = Math.floorDiv(q.maxZ - q.minZ + step - 1, step) + 1;
+        Box[] vox = new Box[nx * ny * nz];
+        for (Box b : q.boxes) {
+            int m = g / Math.max(1, b.grid);
+            int x0 = b.x0 * m - q.minX, x1 = b.x1 * m - q.minX, y0 = b.y0 * m - q.minY, y1 = b.y1 * m - q.minY, z0 = b.z0 * m - q.minZ, z1 = b.z1 * m - q.minZ;
+            // a voxel takes the first tile that touches it (so thin panels and wires still show)
+            for (int vx = Math.max(0, x0 / step); vx < nx && vx * step < x1; vx++)
+                for (int vy = Math.max(0, y0 / step); vy < ny && vy * step < y1; vy++)
+                    for (int vz = Math.max(0, z0 / step); vz < nz && vz * step < z1; vz++) {
+                        int i = (vy * nz + vz) * nx + vx;
+                        if (vox[i] == null) vox[i] = b;
+                    }
+        }
+        List<Box> out = new ArrayList<>();
+        for (int vy = 0; vy < ny; vy++)
+            for (int vz = 0; vz < nz; vz++)
+                for (int vx = 0; vx < nx; vx++) {
+                    Box b = vox[(vy * nz + vz) * nx + vx];
+                    if (b == null) continue;
+                    int end = vx;
+                    // merge runs of the same block along x
+                    while (end + 1 < nx) {
+                        Box n = vox[(vy * nz + vz) * nx + end + 1];
+                        if (n == null || !n.block.equals(b.block) || n.color != b.color) break;
+                        end++;
+                    }
+                    out.add(new Box(q.minX + vx * step, q.minY + vy * step, q.minZ + vz * step,
+                            q.minX + (end + 1) * step, q.minY + (vy + 1) * step, q.minZ + (vz + 1) * step, b.block, b.color, g));
+                    vx = end;
+                }
+        return out;
     }
 
     private static BlockState previewState(String block) {
