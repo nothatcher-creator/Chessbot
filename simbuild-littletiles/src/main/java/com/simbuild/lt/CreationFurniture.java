@@ -52,7 +52,11 @@ public class CreationFurniture extends Furniture {
     private record Parsed(CompoundTag tag, List<Box> boxes, int grid, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {}
 
     public CreationFurniture(String id, String name, String iconSpec, Category cat, String snbt) {
-        super(id, name, iconSpec, cat, Mount.FLOOR);
+        this(id, name, iconSpec, cat, Mount.FLOOR, snbt);
+    }
+
+    public CreationFurniture(String id, String name, String iconSpec, Category cat, Mount mount, String snbt) {
+        super(id, name, iconSpec, cat, mount);
         this.snbt = snbt;
         Parsed p = parse(snbt.replace("$stripped", "stripped_oak_log").replace("$log", "oak_log").replace("$wood", "oak").replace("$color", "white"));
         if (p == null) throw new IllegalArgumentException("Couldn't read LittleTiles export for " + id);

@@ -55,6 +55,17 @@ On a server, the server needs the same files too.
 - **Street**: stop, yield, speed limit 50, pedestrian crossing, curve warning, no parking and one-way signs, street name signs, a **railway crossing gate that opens**, two telephone poles (glass insulators / transformer and light), a steel street light, a freeway overhead gantry and exit sign, classic and monopole billboards, manhole, storm drain and utility covers, and guard rail ends and middle sections.
 - **Outdoor**: boxwood, juniper, hydrangea, rose bush, ornamental grass, ferns, wild grass and weeds, cattails, dwarf spruce, and full-size oak, maple, birch-clump and spruce trees.
 
+## Nothatcher Interior Pack
+35 detailed LittleTiles furniture builds, sorted into their rooms:
+- **Living**: sofa, armchair, coffee table, TV and media console, bookshelf, brick fireplace
+- **Bedroom**: double bed and nightstands, **wardrobe (doors open)**, dresser with mirror
+- **Kitchen**: **kitchen counter run (4 doors open)**, **fridge (door opens)**, stove and range hood, kitchen island with stools, **drinks cooler (doors open)**, espresso counter
+- **Bathroom**: toilet, **bathtub with shower screen (opens)**, bathroom vanity, washer and dryer
+- **Dining**: dining table set, diner booth, bar counter and back bar
+- **Office**: home office desk, reception desk, office cubicle, ATM, filing cabinets and water cooler
+- **Lights**: floor lamp and side table, **ceiling fan with light** (click a ceiling to hang it)
+- **Storage / Fun / Decor**: checkout counter, grocery shelf, clothing rack, upright piano, vending machine, fiddle leaf plant
+
 ## Detailed items
 There are 73 detailed (1/16th-scale) items in total, including a whole **Street** room: stop sign, speed limit sign, street name sign, traffic light, bus stop, park bench, fire hydrant, street bin, bollard, traffic cone, modern street lamp, phone booth, road arrow, crosswalk, flag pole, town fountain, hanging shop sign and street planter.
 New elsewhere: towel rail, mirror cabinet, clawfoot bathtub, microwave, kettle, fruit bowl, plates, table lamp, books, vase, beanbag, wall TV, baby crib, bird bath, garden gnome and barbecue.

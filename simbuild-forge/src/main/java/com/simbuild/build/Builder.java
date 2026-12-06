@@ -153,6 +153,8 @@ public final class Builder {
             // clicked a wall: drop down to the floor in front of it
             for (int i = 0; i < 8 && !Plans.solid(level.getBlockState(o.below())); i++) o = o.below();
         }
+        // ceiling pieces taller than a block hang down from the ceiling
+        if (f.mount == Furniture.Mount.CEILING && f.height() > 1) o = o.below(f.height() - 1);
         return o;
     }
 

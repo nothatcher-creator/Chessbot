@@ -57,3 +57,40 @@ rs_tree_spruce | Spruce Tree | outdoor | spruce_sapling | rs_tree_spruce.snbt
 rs_guard_rail_end_left | Guard Rail End (left) | street | iron_block | rs_guard_rail_end_left.snbt
 rs_guard_rail_middle | Guard Rail Middle | street | iron_block | rs_guard_rail_middle.snbt
 rs_guard_rail_end_right | Guard Rail End (right) | street | iron_block | rs_guard_rail_end_right.snbt
+
+# Nothatcher Interior Pack (LittleTiles exports)
+in_sofa | Sofa | living | gray_wool | in_sofa.snbt
+in_armchair | Armchair | living | brown_wool | in_armchair.snbt
+in_coffee_table | Coffee Table | living | oak_planks | in_coffee_table.snbt
+in_tv_and_media_console | TV and Media Console | living | black_concrete | in_tv_and_media_console.snbt
+in_bookshelf | Bookshelf | living | bookshelf | in_bookshelf.snbt
+in_dining_table_set | Dining Table Set | dining | oak_planks | in_dining_table_set.snbt
+in_double_bed_and_nightstands | Double Bed and Nightstands | bedroom | white_wool | in_double_bed_and_nightstands.snbt
+in_wardrobe_working_doors | Wardrobe (doors open) | bedroom | dark_oak_planks | in_wardrobe_working_doors.snbt
+in_dresser_with_mirror | Dresser with Mirror | bedroom | spruce_planks | in_dresser_with_mirror.snbt
+in_home_office_desk | Home Office Desk | office | oak_planks | in_home_office_desk.snbt
+in_kitchen_counter_run | Kitchen Counter Run (doors open) | kitchen | smooth_stone | in_kitchen_counter_run.snbt
+in_fridge_working_door | Fridge (door opens) | kitchen | white_concrete | in_fridge_working_door.snbt
+in_stove_and_range_hood | Stove and Range Hood | kitchen | iron_block | in_stove_and_range_hood.snbt
+in_kitchen_island_with_stools | Kitchen Island with Stools | kitchen | quartz_block | in_kitchen_island_with_stools.snbt
+in_toilet | Toilet | bathroom | quartz_block | in_toilet.snbt
+in_bathtub_with_shower_screen | Bathtub with Shower Screen (opens) | bathroom | white_concrete | in_bathtub_with_shower_screen.snbt
+in_bathroom_vanity | Bathroom Vanity | bathroom | quartz_block | in_bathroom_vanity.snbt
+in_washer_and_dryer | Washer and Dryer | bathroom | white_concrete | in_washer_and_dryer.snbt
+in_floor_lamp_and_side_table | Floor Lamp and Side Table | lighting | lantern | in_floor_lamp_and_side_table.snbt
+in_fiddle_leaf_plant | Fiddle Leaf Plant | decor | oak_leaves | in_fiddle_leaf_plant.snbt
+in_brick_fireplace | Brick Fireplace | living | bricks | in_brick_fireplace.snbt
+in_upright_piano | Upright Piano | fun | black_concrete | in_upright_piano.snbt
+in_ceiling_fan_with_light | Ceiling Fan with Light | lighting | dark_oak_planks | in_ceiling_fan_with_light.snbt | ceiling
+in_reception_desk | Reception Desk | office | white_concrete | in_reception_desk.snbt
+in_office_cubicle | Office Cubicle | office | gray_concrete | in_office_cubicle.snbt
+in_checkout_counter | Checkout Counter | storage | light_gray_concrete | in_checkout_counter.snbt
+in_grocery_shelf | Grocery Shelf | storage | barrel | in_grocery_shelf.snbt
+in_drinks_cooler_working_doors | Drinks Cooler (doors open) | kitchen | glass | in_drinks_cooler_working_doors.snbt
+in_diner_booth | Diner Booth | dining | red_wool | in_diner_booth.snbt
+in_bar_counter_and_back_bar | Bar Counter and Back Bar | dining | dark_oak_planks | in_bar_counter_and_back_bar.snbt
+in_espresso_counter | Espresso Counter | kitchen | brown_concrete | in_espresso_counter.snbt
+in_clothing_rack | Clothing Rack | storage | iron_bars | in_clothing_rack.snbt
+in_vending_machine | Vending Machine | fun | red_concrete | in_vending_machine.snbt
+in_atm | ATM | office | gray_concrete | in_atm.snbt
+in_filing_cabinets_and_water_cooler | Filing Cabinets and Water Cooler | office | light_gray_concrete | in_filing_cabinets_and_water_cooler.snbt
