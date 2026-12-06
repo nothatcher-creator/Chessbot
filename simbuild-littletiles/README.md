@@ -66,6 +66,14 @@ On a server, the server needs the same files too.
 - **Lights**: floor lamp and side table, **ceiling fan with light** (click a ceiling to hang it)
 - **Storage / Fun / Decor**: checkout counter, grocery shelf, clothing rack, upright piano, vending machine, fiddle leaf plant
 
+## Nothatcher Perth Pack (Furniture → Landmarks)
+20 LittleTiles builds of Perth, Ontario landmarks, on their own **Landmarks** page:
+- **Buildings**: Matheson House Museum, McMartin House, Gore Street Stone Shops, Code's Mill, Bridgemaster's House, Market Pavilion (the houses, shops and mill have doors that open)
+- **Bridges and canal**: Drystone Arch Footbridge, Gore Street Double Arch Bridge, **King Post Swing Bridge (swings)**, **Tay Canal Lock Gates (open)**, Canal Dock, Cedar Strip Canoe
+- **Around town**: Mammoth Cheese on Cart, Horse and Rider Statue, Last Duel Heritage Plaque, Heritage Lamp Post with Banners, Park Bench and Bin, Flag Garden, Stone Garden Wall with Gate (opens), Welcome to Perth Sign
+
+Tip: make a **Real Place** world of Perth, Ontario and put the landmarks where they really are.
+
 ## Detailed items
 There are 73 detailed (1/16th-scale) items in total, including a whole **Street** room: stop sign, speed limit sign, street name sign, traffic light, bus stop, park bench, fire hydrant, street bin, bollard, traffic cone, modern street lamp, phone booth, road arrow, crosswalk, flag pole, town fountain, hanging shop sign and street planter.
 New elsewhere: towel rail, mirror cabinet, clawfoot bathtub, microwave, kettle, fruit bowl, plates, table lamp, books, vase, beanbag, wall TV, baby crib, bird bath, garden gnome and barbecue.

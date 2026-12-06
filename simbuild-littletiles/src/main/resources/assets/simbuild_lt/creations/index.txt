@@ -94,3 +94,25 @@ in_clothing_rack | Clothing Rack | storage | iron_bars | in_clothing_rack.snbt
 in_vending_machine | Vending Machine | fun | red_concrete | in_vending_machine.snbt
 in_atm | ATM | office | gray_concrete | in_atm.snbt
 in_filing_cabinets_and_water_cooler | Filing Cabinets and Water Cooler | office | light_gray_concrete | in_filing_cabinets_and_water_cooler.snbt
+
+# Nothatcher Perth Pack (LittleTiles exports) - Perth, Ontario landmarks
+pp_mammoth_cheese_on_cart | Mammoth Cheese on Cart | landmarks | yellow_concrete | pp_mammoth_cheese_on_cart.snbt
+pp_matheson_house_museum | Matheson House Museum | landmarks | stone_bricks | pp_matheson_house_museum.snbt
+pp_mcmartin_house | McMartin House | landmarks | bricks | pp_mcmartin_house.snbt
+pp_gore_street_stone_shops | Gore Street Stone Shops | landmarks | stone_bricks | pp_gore_street_stone_shops.snbt
+pp_codes_mill | Code's Mill | landmarks | bricks | pp_codes_mill.snbt
+pp_market_pavilion | Market Pavilion | landmarks | spruce_planks | pp_market_pavilion.snbt
+pp_drystone_arch_footbridge | Drystone Arch Footbridge | landmarks | cobblestone | pp_drystone_arch_footbridge.snbt
+pp_gore_street_double_arch_bridge | Gore Street Double Arch Bridge | landmarks | stone_bricks | pp_gore_street_double_arch_bridge.snbt
+pp_king_post_swing_bridge | King Post Swing Bridge (swings) | landmarks | oak_planks | pp_king_post_swing_bridge.snbt
+pp_tay_canal_lock_gates | Tay Canal Lock Gates (open) | landmarks | dark_oak_planks | pp_tay_canal_lock_gates.snbt
+pp_bridgemasters_house | Bridgemaster's House | landmarks | white_terracotta | pp_bridgemasters_house.snbt
+pp_horse_and_rider_statue | Horse and Rider Statue | landmarks | copper_block | pp_horse_and_rider_statue.snbt
+pp_last_duel_heritage_plaque | Last Duel Heritage Plaque | landmarks | blue_concrete | pp_last_duel_heritage_plaque.snbt
+pp_heritage_lamp_post_banners | Heritage Lamp Post with Banners | landmarks | lantern | pp_heritage_lamp_post_banners.snbt
+pp_park_bench_and_bin | Park Bench and Bin | landmarks | green_concrete | pp_park_bench_and_bin.snbt
+pp_flag_garden | Flag Garden | landmarks | red_banner | pp_flag_garden.snbt
+pp_cedar_strip_canoe | Cedar Strip Canoe | landmarks | orange_terracotta | pp_cedar_strip_canoe.snbt
+pp_canal_dock | Canal Dock | landmarks | oak_planks | pp_canal_dock.snbt
+pp_stone_garden_wall_with_gate | Stone Garden Wall with Gate (opens) | landmarks | mossy_cobblestone | pp_stone_garden_wall_with_gate.snbt
+pp_welcome_to_perth_sign | Welcome to Perth Sign | landmarks | oak_sign | pp_welcome_to_perth_sign.snbt
