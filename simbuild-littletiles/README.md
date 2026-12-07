@@ -66,6 +66,9 @@ On a server, the server needs the same files too.
 - **Lights**: floor lamp and side table, **ceiling fan with light** (click a ceiling to hang it)
 - **Storage / Fun / Decor**: checkout counter, grocery shelf, clothing rack, upright piano, vending machine, fiddle leaf plant
 
+## Nothatcher Door Pack (Furniture → Animated)
+16 animated doors: Cottage Door, Stable Door (top and bottom open separately), Castle Gate, Barn Sliding Door, Paper Screen Doors, Shop Door, Roll-Up Shutter, Revolving Door, Secret Bookcase Door, Rotating Secret Wall, Sci-Fi Split Door, Sci-Fi Iris Door, Blast Door, Vault Door, Clockwork Gate and Ripple Door. Right-click to open them.
+
 ## Nothatcher Medieval Houses (Furniture → Houses)
 10 whole medieval houses, each with doors that open: Half-Timber House, Thatched Stone Cottage, Peasant Hut, Merchant Townhouse, Blacksmith Forge, Longhouse, Coaching Inn, Tower House, Bakery and Manor House.
 These are big (up to about 214,000 tiles), so the catalog shows a simplified preview and it's prepared in the background when the game starts. Placing uses every tile and can take LittleTiles a few seconds. Give them clear, flat ground.

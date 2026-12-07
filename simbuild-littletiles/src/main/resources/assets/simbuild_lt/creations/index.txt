@@ -150,3 +150,21 @@ md_coaching_inn | Coaching Inn | houses | dark_oak_planks | md_coaching_inn.snbt
 md_tower_house | Tower House | houses | stone_bricks | md_tower_house.snbt
 md_bakery | Bakery | houses | bread | md_bakery.snbt
 md_manor_house | Manor House | houses | bricks | md_manor_house.snbt
+
+# Nothatcher Door Pack (LittleTiles exports)
+dr_cottage_door | Cottage Door | animated | oak_door | dr_cottage_door.snbt
+dr_stable_door | Stable Door (split) | animated | spruce_door | dr_stable_door.snbt
+dr_castle_gate | Castle Gate | animated | iron_bars | dr_castle_gate.snbt
+dr_barn_slider | Barn Sliding Door | animated | spruce_planks | dr_barn_slider.snbt
+dr_paper_screens | Paper Screen Doors | animated | white_wool | dr_paper_screens.snbt
+dr_shop_door | Shop Door | animated | glass_pane | dr_shop_door.snbt
+dr_rollup_shutter | Roll-Up Shutter | animated | iron_block | dr_rollup_shutter.snbt
+dr_revolving_door | Revolving Door | animated | glass | dr_revolving_door.snbt
+dr_secret_bookcase | Secret Bookcase Door | animated | bookshelf | dr_secret_bookcase.snbt
+dr_rotating_wall | Rotating Secret Wall | animated | stone_bricks | dr_rotating_wall.snbt
+dr_scifi_split_door | Sci-Fi Split Door | animated | light_gray_concrete | dr_scifi_split_door.snbt
+dr_scifi_iris | Sci-Fi Iris Door | animated | gray_concrete | dr_scifi_iris.snbt
+dr_blast_door | Blast Door | animated | iron_block | dr_blast_door.snbt
+dr_vault_door | Vault Door | animated | iron_block | dr_vault_door.snbt
+dr_clockwork_gate | Clockwork Gate | animated | gold_block | dr_clockwork_gate.snbt
+dr_ripple_door | Ripple Door | animated | cyan_concrete | dr_ripple_door.snbt
