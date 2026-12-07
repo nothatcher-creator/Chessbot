@@ -66,6 +66,17 @@ On a server, the server needs the same files too.
 - **Lights**: floor lamp and side table, **ceiling fan with light** (click a ceiling to hang it)
 - **Storage / Fun / Decor**: checkout counter, grocery shelf, clothing rack, upright piano, vending machine, fiddle leaf plant
 
+## Nothatcher City Pack
+59 builds spread across the catalog:
+- **Vehicles** (new page): Hatchback, Pickup Truck, Sedan and Light Aircraft, each with a "simple" version
+- **Bridges & Highways** (new page): Bascule Drawbridge (opens), Steel Truss Bridge, Stone Arch Bridge, Suspension Footbridge, Timber Footbridge, and highway pieces to build your own interstate: abutment, 8 m and 16 m decks, pier, pier extension, light pole, sign gantry, plus a finished viaduct example
+- **Houses**: Carriage House Garage, Double Garage (up-and-over doors), Sectional Door Garage
+- **Street**: city fire hydrant, manhole and drain, oil drums, tire stack, traffic cones, trash bags, mailbox (doors open), parking barrier (lifts), cobra street light
+- **Outdoor**: fallen log, fern clump, hay bales, leaf pile, mossy boulder, mushroom patch, puddle and pebbles, rock cluster, shrub, tree stump, wildflower patch, rising garden bollard light
+- **Lights**: architect desk lamp, ceiling fan light (hangs from the ceiling), hurricane oil lamp, lighthouse beacon lamp, OPEN sign, pull-chain table lamp, stage spotlight
+- **Decor**: plantation shutters, pocket roller shade, Roman shade, Venetian blind, vertical blinds
+- **Storage**: cardboard boxes, pallet and crates
+
 ## Nothatcher Door Pack (Furniture → Animated)
 16 animated doors: Cottage Door, Stable Door (top and bottom open separately), Castle Gate, Barn Sliding Door, Paper Screen Doors, Shop Door, Roll-Up Shutter, Revolving Door, Secret Bookcase Door, Rotating Secret Wall, Sci-Fi Split Door, Sci-Fi Iris Door, Blast Door, Vault Door, Clockwork Gate and Ripple Door. Right-click to open them.
 

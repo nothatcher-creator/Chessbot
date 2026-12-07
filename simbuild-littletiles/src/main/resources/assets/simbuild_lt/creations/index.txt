@@ -168,3 +168,64 @@ dr_blast_door | Blast Door | animated | iron_block | dr_blast_door.snbt
 dr_vault_door | Vault Door | animated | iron_block | dr_vault_door.snbt
 dr_clockwork_gate | Clockwork Gate | animated | gold_block | dr_clockwork_gate.snbt
 dr_ripple_door | Ripple Door | animated | cyan_concrete | dr_ripple_door.snbt
+
+# Nothatcher City Pack (LittleTiles exports)
+cp_plantation_shutters | Plantation Shutters (open) | decor | white_concrete | cp_plantation_shutters.snbt
+cp_pocket_roller_shade | Pocket Roller Shade | decor | white_wool | cp_pocket_roller_shade.snbt
+cp_roman_shade | Roman Shade | decor | white_wool | cp_roman_shade.snbt
+cp_venetian_blind | Venetian Blind | decor | birch_slab | cp_venetian_blind.snbt
+cp_vertical_blinds | Vertical Blinds | decor | light_gray_wool | cp_vertical_blinds.snbt
+cp_bascule_drawbridge_20m | Bascule Drawbridge (20 m, opens) | bridges | iron_block | cp_bascule_drawbridge_20m.snbt
+cp_steel_truss_bridge_24m | Steel Truss Bridge (24 m) | bridges | iron_bars | cp_steel_truss_bridge_24m.snbt
+cp_stone_arch_bridge_16m | Stone Arch Bridge (16 m) | bridges | stone_bricks | cp_stone_arch_bridge_16m.snbt
+cp_suspension_footbridge_40m | Suspension Footbridge (40 m) | bridges | chain | cp_suspension_footbridge_40m.snbt
+cp_timber_footbridge_8m | Timber Footbridge (8 m) | bridges | oak_planks | cp_timber_footbridge_8m.snbt
+cp_cardboard_boxes | Cardboard Boxes | storage | barrel | cp_cardboard_boxes.snbt
+cp_fallen_log | Fallen Log | outdoor | oak_log | cp_fallen_log.snbt
+cp_fern_clump | Fern Clump | outdoor | fern | cp_fern_clump.snbt
+cp_fire_hydrant | Fire Hydrant (city) | street | red_concrete | cp_fire_hydrant.snbt
+cp_hay_bales | Hay Bales | outdoor | hay_block | cp_hay_bales.snbt
+cp_leaf_pile | Leaf Pile | outdoor | oak_leaves | cp_leaf_pile.snbt
+cp_manhole_and_drain | Manhole and Drain | street | iron_block | cp_manhole_and_drain.snbt
+cp_mossy_boulder | Mossy Boulder | outdoor | mossy_cobblestone | cp_mossy_boulder.snbt
+cp_mushroom_patch | Mushroom Patch | outdoor | red_mushroom | cp_mushroom_patch.snbt
+cp_oil_drums | Oil Drums | street | blue_concrete | cp_oil_drums.snbt
+cp_pallet_and_crates | Pallet and Crates | storage | oak_planks | cp_pallet_and_crates.snbt
+cp_puddle_and_pebbles | Puddle and Pebbles | outdoor | gravel | cp_puddle_and_pebbles.snbt
+cp_rock_cluster | Rock Cluster | outdoor | stone | cp_rock_cluster.snbt
+cp_shrub | Shrub | outdoor | oak_leaves | cp_shrub.snbt
+cp_tire_stack | Tire Stack | street | black_concrete | cp_tire_stack.snbt
+cp_traffic_cones | Traffic Cones | street | orange_concrete | cp_traffic_cones.snbt
+cp_trash_bags | Trash Bags | street | black_wool | cp_trash_bags.snbt
+cp_tree_stump | Tree Stump | outdoor | oak_log | cp_tree_stump.snbt
+cp_wildflower_patch | Wildflower Patch | outdoor | cornflower | cp_wildflower_patch.snbt
+cp_mailbox | Mailbox (doors open) | street | blue_concrete | cp_mailbox.snbt
+cp_parking_barrier | Parking Barrier (lifts) | street | yellow_concrete | cp_parking_barrier.snbt
+cp_carriage_house_garage | Carriage House Garage | houses | spruce_planks | cp_carriage_house_garage.snbt
+cp_double_garage_up_and_over | Double Garage (up-and-over doors) | houses | white_concrete | cp_double_garage_up_and_over.snbt
+cp_sectional_door_garage | Sectional Door Garage | houses | light_gray_concrete | cp_sectional_door_garage.snbt
+cp_abutment | Highway Abutment | bridges | smooth_stone | cp_abutment.snbt
+cp_deck_16 | Highway Deck (16 m) | bridges | gray_concrete | cp_deck_16.snbt
+cp_deck_8 | Highway Deck (8 m) | bridges | gray_concrete | cp_deck_8.snbt
+cp_light_pole | Highway Light Pole | bridges | iron_block | cp_light_pole.snbt
+cp_pier | Highway Pier | bridges | smooth_stone | cp_pier.snbt
+cp_pier_extension | Highway Pier Extension | bridges | smooth_stone | cp_pier_extension.snbt
+cp_sign_gantry | Highway Sign Gantry | bridges | green_concrete | cp_sign_gantry.snbt
+cp_viaduct_example | Highway Viaduct (example) | bridges | gray_concrete | cp_viaduct_example.snbt
+cp_architect_desk_lamp | Architect Desk Lamp | lighting | lantern | cp_architect_desk_lamp.snbt
+cp_ceiling_fan_light | Ceiling Fan Light | lighting | dark_oak_planks | cp_ceiling_fan_light.snbt | ceiling
+cp_cobra_street_light | Cobra Street Light | street | iron_block | cp_cobra_street_light.snbt
+cp_hurricane_oil_lamp | Hurricane Oil Lamp | lighting | lantern | cp_hurricane_oil_lamp.snbt
+cp_lighthouse_beacon_lamp | Lighthouse Beacon Lamp | lighting | sea_lantern | cp_lighthouse_beacon_lamp.snbt
+cp_open_sign | OPEN Sign | lighting | red_stained_glass | cp_open_sign.snbt
+cp_pull_chain_table_lamp | Pull-Chain Table Lamp | lighting | lantern | cp_pull_chain_table_lamp.snbt
+cp_rising_garden_bollard | Rising Garden Bollard Light | outdoor | sea_lantern | cp_rising_garden_bollard.snbt
+cp_stage_spotlight | Stage Spotlight | lighting | redstone_lamp | cp_stage_spotlight.snbt
+cp_car_hatchback | Hatchback | vehicles | red_concrete | cp_car_hatchback.snbt
+cp_car_hatchback_simple | Hatchback (simple) | vehicles | red_concrete | cp_car_hatchback_simple.snbt
+cp_car_pickup | Pickup Truck | vehicles | blue_concrete | cp_car_pickup.snbt
+cp_car_pickup_simple | Pickup Truck (simple) | vehicles | blue_concrete | cp_car_pickup_simple.snbt
+cp_car_sedan | Sedan | vehicles | black_concrete | cp_car_sedan.snbt
+cp_car_sedan_simple | Sedan (simple) | vehicles | black_concrete | cp_car_sedan_simple.snbt
+cp_light_aircraft | Light Aircraft | vehicles | white_concrete | cp_light_aircraft.snbt
+cp_light_aircraft_simple | Light Aircraft (simple) | vehicles | white_concrete | cp_light_aircraft_simple.snbt
