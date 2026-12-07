@@ -138,3 +138,15 @@ pp_park_gazebo | Park Gazebo | landmarks | white_concrete | pp_park_gazebo.snbt
 pp_stained_glass_window | Stained Glass Window | landmarks | purple_stained_glass | pp_stained_glass_window.snbt
 pp_heritage_street_clock | Heritage Street Clock | landmarks | clock | pp_heritage_street_clock.snbt
 pp_canoe_rack | Canoe Rack | landmarks | orange_terracotta | pp_canoe_rack.snbt
+
+# Nothatcher Medieval Houses (LittleTiles exports)
+md_half_timber_house | Half-Timber House | houses | stripped_oak_log | md_half_timber_house.snbt
+md_thatched_stone_cottage | Thatched Stone Cottage | houses | hay_block | md_thatched_stone_cottage.snbt
+md_peasant_hut | Peasant Hut | houses | mud_bricks | md_peasant_hut.snbt
+md_merchant_townhouse | Merchant Townhouse | houses | spruce_planks | md_merchant_townhouse.snbt
+md_blacksmith_forge | Blacksmith Forge | houses | anvil | md_blacksmith_forge.snbt
+md_longhouse | Longhouse | houses | oak_log | md_longhouse.snbt
+md_coaching_inn | Coaching Inn | houses | dark_oak_planks | md_coaching_inn.snbt
+md_tower_house | Tower House | houses | stone_bricks | md_tower_house.snbt
+md_bakery | Bakery | houses | bread | md_bakery.snbt
+md_manor_house | Manor House | houses | bricks | md_manor_house.snbt

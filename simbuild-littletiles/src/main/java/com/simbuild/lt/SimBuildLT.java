@@ -37,6 +37,7 @@ public class SimBuildLT {
                 });
         loadBuiltInCreations();
         loadUserCreations();
+        warmPreviews();
         // the in-game importer (Furniture -> Import LittleTiles) has no size limit
         SimBuildApi.setImporter(new SimBuildApi.LittleImporter() {
             @Override
@@ -49,6 +50,26 @@ public class SimBuildLT {
                 return FMLPaths.CONFIGDIR.get().resolve("simbuild").resolve("littletiles");
             }
         });
+    }
+
+    private static final java.util.List<CreationFurniture> BIG = new java.util.ArrayList<>();
+
+    /** Whole houses take a moment to simplify for their preview, so do it in the background. */
+    private static void warmPreviews() {
+        if (BIG.isEmpty() || !net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) return;
+        Thread t = new Thread(() -> {
+            for (CreationFurniture c : BIG) {
+                try {
+                    c.warm();
+                } catch (Exception e) {
+                    LOG.warn("Couldn't prepare preview for {}", c.id, e);
+                }
+            }
+            LOG.info("Prepared {} large LittleTiles previews", BIG.size());
+        }, "SimBuild-LT previews");
+        t.setDaemon(true);
+        t.setPriority(Thread.MIN_PRIORITY);
+        t.start();
     }
 
     /** Built-in LittleTiles creations: {@code creations/index.txt} lists id | name | room | icon | file [| floor/wall/ceiling]. */
@@ -66,8 +87,10 @@ public class SimBuildLT {
                     if (in == null) continue;
                     String snbt = new String(in.readAllBytes(), StandardCharsets.UTF_8);
                     Furniture.Mount mount = p.length > 5 ? Furniture.Mount.valueOf(p[5].trim().toUpperCase(Locale.ROOT)) : Furniture.Mount.FLOOR;
-                    FurnitureCatalog.register(new CreationFurniture(p[0].trim(), p[1].trim(), p[3].trim(),
-                            Furniture.Category.valueOf(p[2].trim().toUpperCase(Locale.ROOT)), mount, snbt));
+                    CreationFurniture c = new CreationFurniture(p[0].trim(), p[1].trim(), p[3].trim(),
+                            Furniture.Category.valueOf(p[2].trim().toUpperCase(Locale.ROOT)), mount, snbt);
+                    FurnitureCatalog.register(c);
+                    if (c.big()) BIG.add(c);
                 } catch (Exception e) {
                     LOG.error("Couldn't load creation {}", p[0], e);
                 }

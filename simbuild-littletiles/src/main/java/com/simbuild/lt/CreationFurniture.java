@@ -49,7 +49,7 @@ public class CreationFurniture extends Furniture {
 
     private record Box(int x0, int y0, int z0, int x1, int y1, int z1, String block, int color, int grid) {}
 
-    private record Parsed(CompoundTag tag, List<Box> boxes, int grid, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {}
+    record Parsed(CompoundTag tag, List<Box> boxes, int grid, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) {}
 
     public CreationFurniture(String id, String name, String iconSpec, Category cat, String snbt) {
         this(id, name, iconSpec, cat, Mount.FLOOR, snbt);
@@ -58,7 +58,9 @@ public class CreationFurniture extends Furniture {
     public CreationFurniture(String id, String name, String iconSpec, Category cat, Mount mount, String snbt) {
         super(id, name, iconSpec, cat, mount);
         this.snbt = snbt;
-        Parsed p = parse(snbt.replace("$stripped", "stripped_oak_log").replace("$log", "oak_log").replace("$wood", "oak").replace("$color", "white"));
+        // the export's own header gives its size instantly; only read the whole thing if it has none
+        Parsed p = header(snbt);
+        if (p == null) p = parse(snbt.replace("$stripped", "stripped_oak_log").replace("$log", "oak_log").replace("$wood", "oak").replace("$color", "white"));
         if (p == null) throw new IllegalArgumentException("Couldn't read LittleTiles export for " + id);
         // cells in our local frame: r = +x, f = away from the viewer = -z
         int g = p.grid;
@@ -81,10 +83,99 @@ public class CreationFurniture extends Furniture {
         return iconStack.copy();
     }
 
-    private Parsed parsed(BuildSettings s) {
-        String text = snbt.replace("$stripped", "stripped_" + s.furnWood.log).replace("$log", s.furnWood.log)
+    private String expand(BuildSettings s) {
+        return snbt.replace("$stripped", "stripped_" + s.furnWood.log).replace("$log", s.furnWood.log)
                 .replace("$wood", s.furnWood.id).replace("$color", s.fabric.dye.getName());
-        return cache.computeIfAbsent(text, CreationFurniture::parse);
+    }
+
+    /**
+     * For previews and bounds. Big creations only keep their simplified preview in memory (no tag),
+     * so a catalog full of whole houses stays light; {@link #full} reads the real thing when placing.
+     */
+    private Parsed parsed(BuildSettings s) {
+        String key = snbt.contains("$") ? s.furnWood.id + "|" + s.fabric.dye.getName() : "";
+        synchronized (cache) {
+            Parsed p = cache.get(key);
+            if (p != null) return p;
+        }
+        Parsed p = parse(expand(s));
+        if (p != null && p.boxes.size() > PREVIEW_LIMIT)
+            p = new Parsed(null, simplify(p), p.grid, p.minX, p.minY, p.minZ, p.maxX, p.maxY, p.maxZ);
+        synchronized (cache) {
+            if (cache.size() > 8) cache.clear();
+            cache.put(key, p);
+        }
+        return p;
+    }
+
+    /**
+     * Read grid, min and size from the top level of an export without parsing it (LittleTiles writes these
+     * for the whole creation, moving parts included). Null if they aren't there.
+     */
+    static Parsed header(String t) {
+        int depth = 0, grid = -1;
+        int[] min = null, size = null;
+        boolean quoted = false;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (quoted) {
+                if (c == '\\') i++;
+                else if (c == '"') quoted = false;
+                continue;
+            }
+            switch (c) {
+                case '"' -> quoted = true;
+                case '{', '[' -> depth++;
+                case '}', ']' -> depth--;
+                default -> {
+                    if (depth != 1 || (i > 0 && Character.isLetterOrDigit(t.charAt(i - 1)))) continue;
+                    if (t.startsWith("grid:", i)) grid = headerInt(t, i + 5);
+                    else if (t.startsWith("min:[I;", i)) min = headerInts(t, i + 7);
+                    else if (t.startsWith("size:[I;", i)) size = headerInts(t, i + 8);
+                }
+            }
+            if (grid > 0 && min != null && size != null)
+                return new Parsed(null, List.of(), grid, min[0], min[1], min[2], min[0] + size[0], min[1] + size[1], min[2] + size[2]);
+        }
+        return null;
+    }
+
+    private static int headerInt(String t, int at) {
+        int e = at;
+        while (e < t.length() && (Character.isDigit(t.charAt(e)) || t.charAt(e) == '-')) e++;
+        try {
+            return Integer.parseInt(t.substring(at, e));
+        } catch (NumberFormatException ex) {
+            return -1;
+        }
+    }
+
+    private static int[] headerInts(String t, int at) {
+        int e = t.indexOf(']', at);
+        if (e < 0) return null;
+        String[] p = t.substring(at, e).split(",");
+        if (p.length != 3) return null;
+        try {
+            return new int[]{Integer.parseInt(p[0].trim()), Integer.parseInt(p[1].trim()), Integer.parseInt(p[2].trim())};
+        } catch (NumberFormatException ex) {
+            return null;
+        }
+    }
+
+    /** True for exports big enough that their preview is worth preparing ahead of time. */
+    boolean big() {
+        return snbt.length() > 200_000;
+    }
+
+    /** Prepare the default preview now (called from a background thread at startup). */
+    void warm() {
+        parsed(new BuildSettings());
+    }
+
+    /** Everything, for placing. */
+    private Parsed full(BuildSettings s) {
+        Parsed p = parsed(s);
+        return p == null || p.tag != null ? p : parse(expand(s));
     }
 
     /** Read an export and collect its boxes (root and all children) for previews and bounds. */
@@ -161,7 +252,7 @@ public class CreationFurniture extends Furniture {
         float ox = (Math.floorDiv(p.minX, g) * g) / (float) g, oz = (Math.floorDiv(p.minZ, g) * g) / (float) g, oy = (Math.floorDiv(p.minY, g) * g) / (float) g;
         int k = turns(facing);
         BlockPos corner = cornerOffset(facing);
-        List<Box> boxes = simplified(p);
+        List<Box> boxes = p.boxes;
         List<PreviewBox> out = new ArrayList<>(boxes.size());
         for (Box b : boxes) {
             int m = g / Math.max(1, b.grid);
@@ -183,22 +274,14 @@ public class CreationFurniture extends Furniture {
     }
 
     private static final int PREVIEW_LIMIT = 3000;
-    // keyed by identity: hashing a parsed creation would walk every tile
-    private final java.util.Map<Parsed, List<Box>> simple = java.util.Collections.synchronizedMap(new java.util.IdentityHashMap<>());
-
     /**
-     * Huge creations (trees with tens of thousands of tiles) are previewed as merged half-block voxels
-     * so the catalog and ghost previews stay smooth. Placing still uses every tile.
+     * Huge creations (whole houses, big trees) are previewed as merged half-block voxels, or whole-block
+     * voxels if that's still too many, so the catalog and ghost previews stay smooth. Placing uses every tile.
      */
-    private List<Box> simplified(Parsed p) {
-        if (p.boxes.size() <= PREVIEW_LIMIT) return p.boxes;
-        if (simple.size() > 16) simple.clear();
-        return simple.computeIfAbsent(p, q -> {
-            int g = q.grid;
-            List<Box> out = voxels(q, Math.max(1, g / 2));
-            // still too detailed: whole-block voxels
-            return out.size() > 4000 ? voxels(q, g) : out;
-        });
+    private static List<Box> simplify(Parsed q) {
+        int g = q.grid;
+        List<Box> out = voxels(q, Math.max(1, g / 2));
+        return out.size() > 4000 ? voxels(q, g) : out;
     }
 
     private static List<Box> voxels(Parsed q, int step) {
@@ -245,7 +328,7 @@ public class CreationFurniture extends Furniture {
 
     /** Place it with LittleTiles itself, so animations and structures work. */
     public String place(ServerPlayer player, Edit edit, BlockPos origin, Direction facing, BuildSettings s) {
-        Parsed p = parsed(s);
+        Parsed p = full(s);
         if (p == null) return "This creation couldn't be read.";
         for (BlockPos c : cells(origin, facing)) edit.touch(c);
         BlockPos at = origin.offset(cornerOffset(facing));

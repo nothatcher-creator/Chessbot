@@ -66,6 +66,10 @@ On a server, the server needs the same files too.
 - **Lights**: floor lamp and side table, **ceiling fan with light** (click a ceiling to hang it)
 - **Storage / Fun / Decor**: checkout counter, grocery shelf, clothing rack, upright piano, vending machine, fiddle leaf plant
 
+## Nothatcher Medieval Houses (Furniture → Houses)
+10 whole medieval houses, each with doors that open: Half-Timber House, Thatched Stone Cottage, Peasant Hut, Merchant Townhouse, Blacksmith Forge, Longhouse, Coaching Inn, Tower House, Bakery and Manor House.
+These are big (up to about 214,000 tiles), so the catalog shows a simplified preview and it's prepared in the background when the game starts. Placing uses every tile and can take LittleTiles a few seconds. Give them clear, flat ground.
+
 ## Nothatcher Perth Pack (Furniture → Landmarks)
 20 LittleTiles builds of Perth, Ontario landmarks, on their own **Landmarks** page:
 - **Buildings**: Matheson House Museum, McMartin House, Gore Street Stone Shops, Code's Mill, Bridgemaster's House, Market Pavilion (the houses, shops and mill have doors that open)
