@@ -52,3 +52,15 @@ You can run the script again safely. It skips anything that already exists, so i
 - Turn on **Community** (Server Settings → Enable Community) to get a **Stage** channel for listening parties and **Forum** channels. A forum works well for #feedback because every track gets its own thread.
 - Add a self-role bot such as Carl-bot so people can pick their roles by clicking reactions in #pick-your-roles.
 - Run a weekly challenge in #challenges, for example "make a 60-second beat using only one sample".
+
+## The bot (`bot/worker.js`)
+A Cloudflare Worker that answers Discord interactions, so it needs no computer running.
+It is deployed as `nwnb-music-bot` at https://nwnb-music-bot.nwnb-music.workers.dev/, which is set as the app's
+Interactions Endpoint URL in the Discord Developer Portal.
+
+- Commands: `/chords`, `/progression`, `/prompt`, `/challenge`, `/gig` (registered by `local_scene.py`)
+- Role buttons in #pick-your-roles (only the roles listed in `BUTTON_ROLES` can be picked)
+- Settings in Cloudflare → Workers & Pages → nwnb-music-bot → Settings → Variables and Secrets:
+  `DISCORD_PUBLIC_KEY` (plain text) and `DISCORD_TOKEN` (secret, the bot token, needed for role buttons)
+
+To change the bot on a phone: Workers & Pages → nwnb-music-bot → Edit code, paste the new `worker.js`, Deploy.
