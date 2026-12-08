@@ -16,7 +16,7 @@ public abstract class Furniture {
     public enum Category {
         LIVING("Living"), BEDROOM("Bedroom"), KITCHEN("Kitchen"), BATHROOM("Bathroom"), DINING("Dining"),
         OFFICE("Office"), LIGHTING("Lights"), DECOR("Decor"), STORAGE("Storage"), OUTDOOR("Outdoor"), FUN("Fun"),
-        STREET("Street"), HOUSES("Houses"), VEHICLES("Vehicles"), BRIDGES("Bridges & Highways"), LANDMARKS("Landmarks"), ANIMATED("Animated"), SAVED("My Builds");
+        STREET("Street"), HOUSES("Houses"), SHOPS("Shops & Public"), VEHICLES("Vehicles"), BRIDGES("Bridges & Highways"), LANDMARKS("Landmarks"), ANIMATED("Animated"), SAVED("My Builds");
         public final String label;
         Category(String label) { this.label = label; }
     }

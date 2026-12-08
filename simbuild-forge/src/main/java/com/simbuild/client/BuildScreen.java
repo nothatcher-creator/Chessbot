@@ -364,7 +364,7 @@ public class BuildScreen extends Screen {
         y = header(y, title);
         if (items.isEmpty()) {
             y = note(y, view == View.ROOM && category == Category.SAVED ? "Nothing saved yet – use the Save tool to drag a box around a build."
-                    : view == View.ROOM && !realistic() && (category == Category.STREET || category == Category.HOUSES || category == Category.VEHICLES
+                    : view == View.ROOM && !realistic() && (category == Category.STREET || category == Category.HOUSES || category == Category.SHOPS || category == Category.VEHICLES
                     || category == Category.BRIDGES || category == Category.LANDMARKS)
                     ? category.label + " items are LittleTiles builds: switch Style → Realistic."
                     : "Nothing here yet.");

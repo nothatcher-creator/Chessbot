@@ -229,3 +229,65 @@ cp_car_sedan | Sedan | vehicles | black_concrete | cp_car_sedan.snbt
 cp_car_sedan_simple | Sedan (simple) | vehicles | black_concrete | cp_car_sedan_simple.snbt
 cp_light_aircraft | Light Aircraft | vehicles | white_concrete | cp_light_aircraft.snbt
 cp_light_aircraft_simple | Light Aircraft (simple) | vehicles | white_concrete | cp_light_aircraft_simple.snbt
+# Nothatcher Town Pack (LittleTiles exports)
+tp_bungalow | Bungalow | houses | bricks | tp_bungalow.snbt
+tp_two_storey_house | Two-Storey House | houses | bricks | tp_two_storey_house.snbt
+tp_duplex | Duplex | houses | bricks | tp_duplex.snbt
+tp_townhouse_row | Townhouse Row | houses | bricks | tp_townhouse_row.snbt
+tp_apartment_block | Apartment Block | houses | stone_bricks | tp_apartment_block.snbt
+tp_garden_shed | Garden Shed (doors open) | houses | spruce_planks | tp_garden_shed.snbt
+tp_garage_workshop | Garage Workshop | houses | iron_block | tp_garage_workshop.snbt
+tp_bank | Bank | shops | quartz_block | tp_bank.snbt
+tp_barber_shop | Barber Shop | shops | red_concrete | tp_barber_shop.snbt
+tp_corner_store | Corner Store | shops | bricks | tp_corner_store.snbt
+tp_diner | Diner | shops | light_blue_concrete | tp_diner.snbt
+tp_gas_station | Gas Station | shops | red_concrete | tp_gas_station.snbt
+tp_pharmacy | Pharmacy | shops | white_concrete | tp_pharmacy.snbt
+tp_pizza_place | Pizza Place | shops | orange_concrete | tp_pizza_place.snbt
+tp_classroom | Classroom | shops | bookshelf | tp_classroom.snbt
+tp_library | Library | shops | bookshelf | tp_library.snbt
+tp_hospital_room | Hospital Room | shops | white_wool | tp_hospital_room.snbt
+tp_locomotive | Locomotive | vehicles | black_concrete | tp_locomotive.snbt
+tp_locomotive_simple | Locomotive (simple) | vehicles | black_concrete | tp_locomotive_simple.snbt
+tp_passenger_coach | Passenger Coach | vehicles | green_concrete | tp_passenger_coach.snbt
+tp_boxcar | Boxcar (sliding doors) | vehicles | brown_concrete | tp_boxcar.snbt
+tp_caboose | Caboose | vehicles | red_concrete | tp_caboose.snbt
+tp_track_16 | Train Track (16 m) | vehicles | rail | tp_track_16.snbt
+tp_city_bus | City Bus | vehicles | yellow_concrete | tp_city_bus.snbt
+tp_city_bus_simple | City Bus (simple) | vehicles | yellow_concrete | tp_city_bus_simple.snbt
+tp_snowmobile | Snowmobile | vehicles | red_concrete | tp_snowmobile.snbt
+tp_snowmobile_simple | Snowmobile (simple) | vehicles | red_concrete | tp_snowmobile_simple.snbt
+tp_ice_resurfacer | Ice Resurfacer | vehicles | white_concrete | tp_ice_resurfacer.snbt
+tp_ice_resurfacer_simple | Ice Resurfacer (simple) | vehicles | white_concrete | tp_ice_resurfacer_simple.snbt
+tp_fishing_boat | Fishing Boat | vehicles | oak_boat | tp_fishing_boat.snbt
+tp_lift_bridge | Lift Bridge (lifts) | bridges | iron_block | tp_lift_bridge.snbt
+tp_boat_lift | Boat Lift (moves) | bridges | water_bucket | tp_boat_lift.snbt
+tp_bus_shelter | Bus Shelter | street | glass | tp_bus_shelter.snbt
+tp_street_letter_box | Street Letter Box | street | red_concrete | tp_street_letter_box.snbt
+tp_slide | Slide | fun | yellow_concrete | tp_slide.snbt
+tp_swing_set | Swing Set | fun | chain | tp_swing_set.snbt
+tp_seesaw | Seesaw | fun | oak_planks | tp_seesaw.snbt
+tp_merry_go_round | Merry-Go-Round (spins) | fun | red_concrete | tp_merry_go_round.snbt
+tp_hockey_rink | Hockey Rink | fun | packed_ice | tp_hockey_rink.snbt
+tp_curling_house | Curling Sheet | fun | blue_ice | tp_curling_house.snbt
+tp_curling_stone_red | Curling Stone (red) | fun | red_concrete | tp_curling_stone_red.snbt
+tp_curling_stone_yellow | Curling Stone (yellow) | fun | yellow_concrete | tp_curling_stone_yellow.snbt
+tp_curling_brush | Curling Brush | fun | black_wool | tp_curling_brush.snbt
+tp_train_table | Toy Train Table | fun | oak_planks | tp_train_table.snbt
+tp_greenhouse | Greenhouse | outdoor | glass | tp_greenhouse.snbt
+tp_raised_beds | Raised Garden Beds | outdoor | oak_planks | tp_raised_beds.snbt
+tp_bbq_patio_set | BBQ Patio Set | outdoor | smoker | tp_bbq_patio_set.snbt
+tp_hot_tub | Hot Tub | outdoor | water_bucket | tp_hot_tub.snbt
+tp_picnic_table | Picnic Table | outdoor | oak_planks | tp_picnic_table.snbt
+tp_muskoka_chairs | Muskoka Chairs | outdoor | red_concrete | tp_muskoka_chairs.snbt
+tp_cottage_dock | Cottage Dock | outdoor | spruce_planks | tp_cottage_dock.snbt
+tp_ice_fishing_hut | Ice Fishing Hut | outdoor | spruce_planks | tp_ice_fishing_hut.snbt
+tp_bunk_bed | Bunk Bed | bedroom | blue_wool | tp_bunk_bed.snbt
+tp_toy_box | Toy Box (lid opens) | bedroom | oak_planks | tp_toy_box.snbt
+tp_murphy_bed | Murphy Bed (folds down) | bedroom | white_wool | tp_murphy_bed.snbt
+tp_attic_ladder | Attic Ladder (folds down) | animated | ladder | tp_attic_ladder.snbt | ceiling
+tp_casement_window | Casement Window | animated | glass_pane | tp_casement_window.snbt
+tp_casement_window_unit | Casement Window (unit) | animated | glass_pane | tp_casement_window_unit.snbt
+tp_sash_window | Sash Window | animated | glass_pane | tp_sash_window.snbt
+tp_sash_window_unit | Sash Window (unit) | animated | glass_pane | tp_sash_window_unit.snbt
+tp_skylight | Skylight | animated | glass | tp_skylight.snbt

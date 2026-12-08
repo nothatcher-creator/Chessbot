@@ -66,6 +66,18 @@ On a server, the server needs the same files too.
 - **Lights**: floor lamp and side table, **ceiling fan with light** (click a ceiling to hang it)
 - **Storage / Fun / Decor**: checkout counter, grocery shelf, clothing rack, upright piano, vending machine, fiddle leaf plant
 
+## Nothatcher Town Pack
+61 builds for a small Canadian town:
+- **Houses**: Bungalow, Two-Storey House, Duplex, Townhouse Row and Apartment Block (all furnished, doors open), plus a Garden Shed and Garage Workshop
+- **Shops & Public** (new page): Bank, Barber Shop, Corner Store, Diner, Gas Station, Pharmacy, Pizza Place, Classroom, Library and Hospital Room
+- **Vehicles**: Locomotive, Passenger Coach, Boxcar (sliding doors), Caboose, 16 m train track, City Bus, Snowmobile, Ice Resurfacer and Fishing Boat ("simple" versions have no sound effects)
+- **Bridges & Highways**: Lift Bridge and Boat Lift (both move)
+- **Fun**: playground slide, swing set, seesaw, merry-go-round, hockey rink, curling sheet, curling stones and brush, toy train table
+- **Outdoor**: greenhouse, raised garden beds, BBQ patio set, hot tub, picnic table, Muskoka chairs, cottage dock, ice fishing hut
+- **Street**: bus shelter, street letter box
+- **Bedroom**: bunk bed, toy box, Murphy bed (folds down)
+- **Animated**: attic ladder (hangs from the ceiling), casement and sash windows, skylight
+
 ## Nothatcher City Pack
 59 builds spread across the catalog:
 - **Vehicles** (new page): Hatchback, Pickup Truck, Sedan and Light Aircraft, each with a "simple" version
