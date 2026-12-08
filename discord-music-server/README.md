@@ -44,7 +44,7 @@ On Windows, use `py` instead of `python3`.
 ### 5. Tidy up
 - Delete Discord's default **Text Channels** and **Voice Channels** categories (and the channels in them) if you don't want them.
 - Give yourself and your friends roles: **Server Settings → Members**, or right-click a person → **Roles**.
-- Kick the bot (**Server Settings → Members**) and reset its token in the Developer Portal once you're done. It isn't needed after setup.
+- Reset the bot token in the Developer Portal once setup is done, and put the new one in Cloudflare as `DISCORD_TOKEN` (see "The bot" below). Keep the bot in the server: it runs the role buttons and commands.
 
 You can run the script again safely. It skips anything that already exists, so it only adds what's missing.
 
