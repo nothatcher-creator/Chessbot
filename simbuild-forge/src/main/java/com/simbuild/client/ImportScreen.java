@@ -51,7 +51,7 @@ public class ImportScreen extends Screen {
         name = new EditBox(font, cx - 150, top + 190, 300, 18, Component.literal("Name"));
         name.setMaxLength(48);
         name.setHint(Component.literal("Name it...").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
-        addRenderableWidget(name);
+        addRenderableWidget(Ui.styleField(name));
         addRenderableWidget(Button.builder(Component.literal("Add to catalog"), b -> add()).bounds(cx - 150, top + 214, 190, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Back"), b -> onClose()).bounds(cx + 50, top + 214, 100, 20).build());
     }
@@ -139,16 +139,19 @@ public class ImportScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float pt) {
         renderBackground(g);
         int cx = width / 2, top = height / 2 - 120;
-        g.fill(cx - 160, top, cx + 160, top + 242, 0xF00E1420);
-        g.renderOutline(cx - 160, top, 320, 242, 0xFF4FA3E0);
-        g.drawCenteredString(font, "§lImport LittleTiles Build", cx, top + 7, 0xFF9FD4FF);
-        g.fill(cx - 150, top + 48, cx + 150, top + 168, 0xC0162030);
+        Ui.window(g, cx - 160, top, 320, 242);
+        Ui.titleBar(g, cx - 156, top + 3, 312, 15);
+        Ui.centred(g, font, "§lImport LittleTiles Build", cx, top + 7, Ui.titleText());
+        Ui.inset(g, cx - 150, top + 48, 300, 120);
         yaw += pt * 0.8f;
         Furniture f = preview;
         if (f != null) MiniRender.draw(g, f, ClientBuild.SETTINGS, cx - 150, top + 48, 300, 120, yaw, 25, 1f);
-        else g.drawCenteredString(font, busy ? "§7Working..." : "§8No build yet", cx, top + 104, 0xFFFFFFFF);
-        g.drawCenteredString(font, font.plainSubstrByWidth(status, 300), cx, top + 174, 0xFFC8D6E5);
+        else Ui.centred(g, font, busy ? "Working..." : "No build yet", cx, top + 104, Ui.muted());
+        String st = font.plainSubstrByWidth(status, 300);
+        Ui.centred(g, font, Ui.paper() ? st.replace("§c", "§4") : st, cx, top + 174, Ui.paper() ? Ui.text() : 0xFFC8D6E5);
+        Ui.fields(g, children());
         super.render(g, mx, my, pt);
+        Ui.skin(g, font, children(), "Add to catalog");
     }
 
     @Override

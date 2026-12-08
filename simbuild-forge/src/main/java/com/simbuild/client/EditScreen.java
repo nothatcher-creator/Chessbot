@@ -99,19 +99,19 @@ public class EditScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         renderBackground(g);
-        g.fill(left, top, left + w, top + h, 0xE0141820);
-        g.renderOutline(left, top, w, h, 0xFF3A6EA5);
-        g.drawCenteredString(font, "§b§lEdit: §f" + state.getBlock().getName().getString(), left + w / 2, top + 6, 0xFFFFFF);
+        Ui.window(g, left, top, w, h);
+        Ui.titleBar(g, left + 4, top + 3, w - 8, 14);
+        Ui.centred(g, font, "§lEdit: §r" + state.getBlock().getName().getString(), left + w / 2, top + 6, Ui.titleText());
         yaw += pt * 0.8f;
-        g.fill(left + 8, top + 20, left + w - 8, top + 136, 0x60000000);
+        Ui.inset(g, left + 8, top + 20, w - 16, 116);
         MiniRender.draw(g, object, left + 8, top + 20, w - 16, 116, yaw, 25, 1f);
         String hover = null;
         int y = top + 142;
         for (Row r : rows) {
             boolean over = mx >= left + 8 && mx < left + w - 8 && my >= y && my < y + 16;
-            g.fill(left + 8, y, left + w - 8, y + 16, over ? 0xA0305A80 : 0x80000000);
+            Ui.tab(g, left + 8, y, w - 16, 16, false, over);
             g.renderItem(r.target, left + 10, y);
-            g.drawString(font, r.label, left + 30, y + 4, over ? 0xFFFFD34D : 0xFFFFFFFF);
+            Ui.text(g, font, r.label, left + 30, y + 4, Ui.paper() ? Ui.tabText(over) : over ? 0xFFFFD34D : 0xFFFFFFFF);
             if (over) hover = r.help;
             y += 18;
         }

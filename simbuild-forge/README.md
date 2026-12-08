@@ -4,7 +4,7 @@ Build in Minecraft the way you would in The Sims. Drag out rooms, click a wall t
 
 ## Install
 1. Install **Forge 1.20.1** (47.x).
-2. Put `simbuild-1.20.1-1.7.0.jar` in your `mods` folder.
+2. Put `simbuild-1.20.1-1.8.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** (the shimmering wand with a little house on top) from the *Tools & Utilities* tab.
 
 ## Build Mode (the Sims camera)
@@ -48,6 +48,7 @@ It's laid out like The Sims Build/Buy mode:
 - **Search** across everything, plus **★ Favorites** and **⟲ Recently used** lists.
 - A smooth scrolling list with a scrollbar you can drag, and click sounds.
 - **Your choices are remembered** between sessions.
+- **Paper look**: the catalog, Build Mode bar, HUD, Edit, Save, Import and Real Place screens use hand-cut paper panels and chunky buttons (from the Paper UI Kit). The **Classic** button at the top of the catalog switches back to the old dark look; click **Paper** to switch again. The choice is remembered.
 
 ## Previews
 - **In the world**: before you click, a see-through ghost shows the exact blocks you're about to place. This works for rooms, walls, floors, roofs, windows, doors, furniture and saved builds. It turns red with a reason when something won't fit.

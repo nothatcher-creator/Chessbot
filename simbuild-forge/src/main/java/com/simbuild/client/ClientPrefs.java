@@ -14,6 +14,8 @@ public final class ClientPrefs {
 
     public static final Set<String> FAVORITES = new LinkedHashSet<>();
     public static final Deque<String> RECENT = new ArrayDeque<>();
+    /** The paper look (true) or the original dark look. */
+    public static boolean paperUi = true;
     private static boolean loaded;
 
     private static Path file() {
@@ -44,6 +46,7 @@ public final class ClientPrefs {
                     case "sign" -> ClientBuild.SETTINGS.signText = v;
                     case "town" -> ClientBuild.SETTINGS.townQuery = v;
                     case "drawing" -> ImageDrawing.lastFile = v;
+                    case "ui" -> paperUi = !"classic".equals(v);
                     default -> {}
                 }
             }
@@ -81,6 +84,7 @@ public final class ClientPrefs {
             out.add("furniture=" + s.furniture);
             out.add("sign=" + s.signText);
             out.add("town=" + s.townQuery);
+            out.add("ui=" + (paperUi ? "paper" : "classic"));
             if (ImageDrawing.file != null) out.add("drawing=" + ImageDrawing.file);
             for (String fav : FAVORITES) out.add("fav=" + fav);
             for (String r : RECENT) out.add("recent=" + r);

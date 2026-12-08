@@ -88,7 +88,7 @@ public class RealWorldScreen extends Screen {
         place.setMaxLength(200);
         place.setHint(Component.literal("Town, address or lat, lon").withStyle(ChatFormatting.DARK_GRAY));
         if (location.isSet()) place.setValue(location.place());
-        addRenderableWidget(place);
+        addRenderableWidget(Ui.styleField(place));
         find = addRenderableWidget(Button.builder(Component.literal("Find"), b -> lookUp()).bounds(cx + 80, 38, 75, 20).build());
 
         List<CycleButton<?>> opts = new ArrayList<>();
@@ -124,9 +124,18 @@ public class RealWorldScreen extends Screen {
             addRenderableWidget(b);
         }
         int bottom = Math.min(height - 26, y0 + ((opts.size() + cols - 1) / cols) * 22 + 22);
+        panelBottom = bottom;
         addRenderableWidget(Button.builder(Component.literal("Done"), b -> done()).bounds(cx - 155, bottom, 150, 20).build());
         addRenderableWidget(Button.builder(Component.literal("Cancel"), b -> onClose()).bounds(cx + 5, bottom, 150, 20).build());
         setInitialFocus(place);
+    }
+
+    private int panelBottom;
+
+    /** Status colours (green/red/grey) darkened so they read on paper. */
+    private static int darker(int rgb) {
+        int r = (rgb >> 16 & 255) * 3 / 5, gr = (rgb >> 8 & 255) * 3 / 5, b = (rgb & 255) * 3 / 5;
+        return 0xFF000000 | r << 16 | gr << 8 | b;
     }
 
     private Component describe() {
@@ -199,11 +208,18 @@ public class RealWorldScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
         renderBackground(g);
-        g.drawCenteredString(font, title.copy().withStyle(ChatFormatting.BOLD), width / 2, 10, 0xFFFFFF);
-        g.drawCenteredString(font, Component.literal("Turn a real town into your world - map data © OpenStreetMap contributors")
-                .withStyle(ChatFormatting.GRAY), width / 2, 22, 0xAAAAAA);
-        g.drawString(font, found, width / 2 - 155, 64, 0xFFFFFF);
+        if (Ui.paper()) {
+            int cx = width / 2, bottom = Math.min(height - 2, panelBottom + 26);
+            Ui.window(g, cx - 168, 2, 336, bottom - 2);
+            Ui.titleBar(g, cx - 164, 5, 328, 15);
+            Ui.fields(g, children());
+        }
+        Ui.centred(g, font, "§l" + title.getString(), width / 2, 9, Ui.paper() ? Ui.titleText() : 0xFFFFFFFF);
+        Ui.centred(g, font, "Turn a real town into your world - map data © OpenStreetMap contributors", width / 2, 24, Ui.muted());
+        Ui.text(g, font, found.getString(), width / 2 - 155, 64, found.getStyle().getColor() != null && Ui.paper()
+                ? darker(found.getStyle().getColor().getValue()) : 0xFFFFFFFF);
         super.render(g, mx, my, pt);
+        Ui.skin(g, font, children(), "Done", "Find");
     }
 
     /** Shows what a Real Place world is downloading while it opens. */

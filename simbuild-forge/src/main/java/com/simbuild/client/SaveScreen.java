@@ -39,7 +39,7 @@ public class SaveScreen extends Screen {
         name = new EditBox(font, cx - 100, height / 2 + 66, 200, 18, Component.literal("Name"));
         name.setMaxLength(32);
         name.setHint(Component.literal("Name your build...").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
-        addRenderableWidget(name);
+        addRenderableWidget(Ui.styleField(name));
         setInitialFocus(name);
         addRenderableWidget(Button.builder(Component.literal("Save to My Builds"), btn -> save())
                 .bounds(cx - 100, height / 2 + 90, 130, 20).build());
@@ -67,16 +67,18 @@ public class SaveScreen extends Screen {
     public void render(GuiGraphics g, int mx, int my, float pt) {
         renderBackground(g);
         int cx = width / 2, top = height / 2 - 110;
-        g.fill(cx - 120, top, cx + 120, height / 2 + 118, 0xE0141820);
-        g.renderOutline(cx - 120, top, 240, height / 2 + 118 - top, 0xFF3A6EA5);
-        g.drawCenteredString(font, "§b§lSave to Catalog", cx, top + 6, 0xFFFFFF);
+        Ui.window(g, cx - 120, top, 240, height / 2 + 118 - top);
+        Ui.titleBar(g, cx - 116, top + 3, 232, 14);
+        Ui.centred(g, font, "§lSave to Catalog", cx, top + 6, Ui.titleText());
         yaw += pt * 0.8f;
-        g.fill(cx - 110, top + 20, cx + 110, top + 150, 0x60000000);
+        Ui.inset(g, cx - 110, top + 20, 220, 130);
         MiniRender.draw(g, blocks, cx - 110, top + 20, 220, 130, yaw, 25, 1f);
         int sx = Math.abs(a.getX() - b.getX()) + 1, sy = Math.abs(a.getY() - b.getY()) + 1, sz = Math.abs(a.getZ() - b.getZ()) + 1;
-        g.drawCenteredString(font, "§7" + sx + " x " + sy + " x " + sz + "  ·  " + blocks.size() + " blocks", cx, top + 152, 0xFFFFFF);
-        g.drawCenteredString(font, "§8Saved builds go in Furniture → My Builds", cx, top + 163, 0xFFFFFF);
+        Ui.centred(g, font, sx + " x " + sy + " x " + sz + "  ·  " + blocks.size() + " blocks", cx, top + 153, Ui.text());
+        Ui.centred(g, font, "Saved builds go in Furniture → My Builds", cx, top + 164, Ui.muted());
+        Ui.fields(g, children());
         super.render(g, mx, my, pt);
+        Ui.skin(g, font, children(), "Save to My Builds");
     }
 
     @Override

@@ -203,27 +203,46 @@ public class BuildViewScreen extends Screen {
         String status = ClientBuild.status;
         String hint = "B catalog \u00b7 WASD move · Q/E turn · scroll zoom · right-drag look · PgUp/PgDn level · R rotate · G exit";
         int tw = Math.max(font.width(hint), font.width(status)) + 16;
-        g.fill(width / 2 - tw / 2, 4, width / 2 + tw / 2, status.isEmpty() ? 18 : 29, 0xA0101620);
-        g.drawCenteredString(font, "§7" + hint, width / 2, 8, 0xFFFFFFFF);
-        if (!status.isEmpty()) g.drawCenteredString(font, status, width / 2, 19, ClientBuild.statusBad ? 0xFFFF6060 : 0xFFFFD34D);
+        boolean paper = Ui.paper();
+        if (paper) {
+            Ui.sheet(g, width / 2 - tw / 2, 3, tw, status.isEmpty() ? 17 : 28);
+            Ui.centred(g, font, hint, width / 2, 8, Ui.muted());
+            if (!status.isEmpty()) Ui.centred(g, font, status, width / 2, 19, ClientBuild.statusBad ? 0xFFB02020 : 0xFF8A5A00);
+        } else {
+            g.fill(width / 2 - tw / 2, 4, width / 2 + tw / 2, status.isEmpty() ? 18 : 29, 0xA0101620);
+            g.drawCenteredString(font, "§7" + hint, width / 2, 8, 0xFFFFFFFF);
+            if (!status.isEmpty()) g.drawCenteredString(font, status, width / 2, 19, ClientBuild.statusBad ? 0xFFFF6060 : 0xFFFFD34D);
+        }
 
         // bottom bar
-        g.fill(0, barTop, width, height, 0xE0101620);
-        g.fill(0, barTop, width, barTop + 1, 0xFF4FA3E0);
+        if (paper) {
+            Ui.window(g, 2, barTop + 2, width - 4, height - barTop + 8);
+        } else {
+            g.fill(0, barTop, width, height, 0xE0101620);
+            g.fill(0, barTop, width, barTop + 1, 0xFF4FA3E0);
+        }
         String title = s.mode == Mode.FURNITURE ? stripCategory.label : s.mode.label();
         int titleX = s.mode == Mode.FURNITURE ? stripX + 14 : stripX;
-        g.drawString(font, "§l" + title + (s.mode == Mode.EDIT ? "§r§7  click something you built" :
-                s.mode == Mode.SAVE ? "§r§7  drag a box around a build" : ""), titleX, barTop + 8, 0xFF9FD4FF);
+        String note = s.mode == Mode.EDIT ? "  click something you built" : s.mode == Mode.SAVE ? "  drag a box around a build" : "";
+        if (paper) {
+            Ui.text(g, font, "§l" + title, titleX, barTop + 8, Ui.heading());
+            Ui.text(g, font, note, titleX + font.width("§l" + title), barTop + 8, Ui.muted());
+        } else g.drawString(font, "§l" + title + (note.isEmpty() ? "" : "§r§7" + note), titleX, barTop + 8, 0xFF9FD4FF);
 
         Btn hover = null;
         for (Btn b : buttons) {
             boolean over = mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h;
             if (over) hover = b;
-            g.fill(b.x, b.y, b.x + b.w, b.y + b.h, b.selected ? 0xD0305A80 : over ? 0xC0263A52 : 0xA0000000);
-            g.renderOutline(b.x, b.y, b.w, b.h, b.selected ? 0xFFFFD34D : over ? 0xFFFFFFFF : 0xFF3A4452);
+            int tc = b.selected ? 0xFFFFD34D : 0xFFFFFFFF;
+            if (paper && b.text != null && b.furniture == null && b.icon.isEmpty()) tc = Ui.chip(g, b.x, b.y, b.w, b.h, b.selected, over);
+            else if (paper) Ui.card(g, b.x, b.y, b.w, b.h, b.selected, over);
+            else {
+                g.fill(b.x, b.y, b.x + b.w, b.y + b.h, b.selected ? 0xD0305A80 : over ? 0xC0263A52 : 0xA0000000);
+                g.renderOutline(b.x, b.y, b.w, b.h, b.selected ? 0xFFFFD34D : over ? 0xFFFFFFFF : 0xFF3A4452);
+            }
             if (b.furniture != null) MiniRender.draw(g, b.furniture, s, b.x + 1, b.y + 1, b.w - 2, b.h - 2, over ? (System.currentTimeMillis() % 3600) / 10f : 30, 25, 1f);
             else if (!b.icon.isEmpty()) g.renderItem(b.icon, b.x + (b.w - 16) / 2, b.y + (b.h - 16) / 2);
-            else if (b.text != null) g.drawCenteredString(font, b.text, b.x + b.w / 2, b.y + (b.h - 8) / 2, b.selected ? 0xFFFFD34D : 0xFFFFFFFF);
+            else if (b.text != null) Ui.centred(g, font, b.text, b.x + b.w / 2, b.y + (b.h - 8) / 2 - (paper ? 1 : 0), tc);
         }
         super.render(g, mx, my, pt);
         if (hover != null && hover.tip != null) g.renderTooltip(font, Component.literal(hover.tip), mx, my);

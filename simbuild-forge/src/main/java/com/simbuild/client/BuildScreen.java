@@ -56,7 +56,7 @@ public class BuildScreen extends Screen {
     private final List<Tile> tiles = new ArrayList<>();
     private final List<Header> headers = new ArrayList<>();
     private final List<Button> buttons = new ArrayList<>();
-    private int left, top, W, H, contentX, contentW, contentTop, viewH, contentH;
+    private int left, top, W, H, contentX, contentW, contentTop, viewH, contentH, styleX = -1000;
     private int previewX, previewY, previewH;
     private float scroll, scrollTarget;
     private boolean draggingScroll, draggingPreview;
@@ -109,7 +109,7 @@ public class BuildScreen extends Screen {
             scrollTarget = scroll = 0;
             layout();
         });
-        addRenderableWidget(search);
+        addRenderableWidget(Ui.styleField(search));
 
         if (tab == Tab.SIGNS) {
             String[] cur = s.signText.split("\\|", -1);
@@ -120,7 +120,7 @@ public class BuildScreen extends Screen {
                 b.setHint(Component.literal("Line " + (i + 1)).withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
                 b.setResponder(v -> updateSignText());
                 signLines[i] = b;
-                addRenderableWidget(b);
+                addRenderableWidget(Ui.styleField(b));
             }
         } else {
             Arrays.fill(signLines, null);
@@ -132,7 +132,7 @@ public class BuildScreen extends Screen {
             townBox.setValue(s.townQuery);
             townBox.setHint(Component.literal("Town name or lat, lon").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
             townBox.setResponder(v -> s.townQuery = v);
-            addRenderableWidget(townBox);
+            addRenderableWidget(Ui.styleField(townBox));
         }
         layout();
     }
@@ -601,8 +601,7 @@ public class BuildScreen extends Screen {
     }
 
     private void drawPreview(GuiGraphics g, Tile hovered, int mx, int my, float pt) {
-        g.fill(previewX, previewY, previewX + PREVIEW_W, previewY + previewH, PANEL);
-        g.renderOutline(previewX, previewY, PREVIEW_W, previewH, 0xFF2A3A50);
+        Ui.inset(g, previewX, previewY, PREVIEW_W, previewH);
         BuildSettings c = s;
         Furniture f = null;
         if (hovered != null && hovered.preview) {
@@ -642,14 +641,14 @@ public class BuildScreen extends Screen {
         }
         g.drawString(font, "§8drag to spin", previewX + PREVIEW_W - font.width("drag to spin") - 3, previewY + previewH - 10, 0xFFFFFFFF);
         int ty = previewY + previewH + 4;
-        g.drawString(font, font.plainSubstrByWidth(title, PREVIEW_W), previewX + 2, ty, 0xFFFFFFFF);
-        g.drawString(font, font.plainSubstrByWidth(sub, PREVIEW_W), previewX + 2, ty + 10, MUTED);
+        Ui.text(g, font, font.plainSubstrByWidth(title, PREVIEW_W), previewX + 2, ty, Ui.text());
+        Ui.text(g, font, font.plainSubstrByWidth(sub, PREVIEW_W), previewX + 2, ty + 10, Ui.muted());
 
         // action buttons
         buttons.clear();
         int by = ty + 22;
         if (tab == Tab.SIGNS) {
-            g.drawString(font, "Sign text:", previewX + 2, by + 6, 0xFFC8D6E5);
+            Ui.text(g, font, "Sign text:", previewX + 2, by + 6, Ui.heading());
             return;
         }
         int bx = previewX;
@@ -675,12 +674,7 @@ public class BuildScreen extends Screen {
                 onClose();
             });
         }
-        for (Button b : buttons) {
-            boolean over = mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h;
-            g.fill(b.x, b.y, b.x + b.w, b.y + b.h, b.on ? 0xD0305A80 : over ? 0xC0305070 : 0xA0203040);
-            g.renderOutline(b.x, b.y, b.w, b.h, over ? 0xFFFFFFFF : b.on ? GOLD : 0xFF3A4452);
-            g.drawCenteredString(font, b.label, b.x + b.w / 2, b.y + (b.h - 8) / 2, b.on ? GOLD : 0xFFFFFFFF);
-        }
+        drawButtons(g, mx, my);
     }
 
     /** A top-down map of the looked-up town in the preview box, plus Look up / Place buttons. */
@@ -707,9 +701,9 @@ public class BuildScreen extends Screen {
         }
         int ty = previewY + previewH + 4;
         String title = r != null ? r.name() : "Real Town";
-        g.drawString(font, font.plainSubstrByWidth(title, PREVIEW_W), previewX + 2, ty, 0xFFFFFFFF);
-        g.drawString(font, font.plainSubstrByWidth(TownPreview.loading ? "Looking up..." : TownPreview.status, PREVIEW_W), previewX + 2, ty + 10, MUTED);
-        g.drawString(font, "Town or coordinates:", previewX + 2, ty + 22, 0xFFC8D6E5);
+        Ui.text(g, font, font.plainSubstrByWidth(title, PREVIEW_W), previewX + 2, ty, Ui.text());
+        Ui.text(g, font, font.plainSubstrByWidth(TownPreview.loading ? "Looking up..." : TownPreview.status, PREVIEW_W), previewX + 2, ty + 10, Ui.muted());
+        g.drawString(font, "Town or coordinates:", previewX + 2, ty + 22, Ui.heading());
         buttons.clear();
         int by = ty + 50;
         int bx = addButton(previewX, by, TownPreview.loading ? "\u231b..." : "\u2315 Look up", "Find it on OpenStreetMap and show a map", false, () -> TownPreview.lookup(s));
@@ -717,12 +711,7 @@ public class BuildScreen extends Screen {
             s.mode = Mode.TOWN;
             onClose();
         });
-        for (Button b : buttons) {
-            boolean over = mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h;
-            g.fill(b.x, b.y, b.x + b.w, b.y + b.h, over ? 0xC0305070 : 0xA0203040);
-            g.renderOutline(b.x, b.y, b.w, b.h, over ? 0xFFFFFFFF : 0xFF3A4452);
-            g.drawCenteredString(font, b.label, b.x + b.w / 2, b.y + (b.h - 8) / 2, 0xFFFFFFFF);
-        }
+        drawButtons(g, mx, my);
     }
 
     /** The floor plan read from the drawing, as a coloured map. */
@@ -751,20 +740,15 @@ public class BuildScreen extends Screen {
             g.drawCenteredString(font, "\u00a78No drawing yet", x0 + w / 2, y0 + h / 2 - 4, 0xFFFFFFFF);
         }
         int ty = previewY + previewH + 4;
-        g.drawString(font, font.plainSubstrByWidth(ImageDrawing.name(), PREVIEW_W), previewX + 2, ty, 0xFFFFFFFF);
-        g.drawString(font, font.plainSubstrByWidth(ImageDrawing.status, PREVIEW_W), previewX + 2, ty + 10, MUTED);
+        Ui.text(g, font, font.plainSubstrByWidth(ImageDrawing.name(), PREVIEW_W), previewX + 2, ty, Ui.text());
+        Ui.text(g, font, font.plainSubstrByWidth(ImageDrawing.status, PREVIEW_W), previewX + 2, ty + 10, Ui.muted());
         buttons.clear();
         int bx = addButton(previewX, ty + 24, "\u2750 Choose...", "Pick a picture with your file picker", false, ImageDrawing::choose);
         addButton(bx, ty + 24, "\u25b6 Place it", "Close the catalog, then right-click the ground", false, () -> {
             s.mode = Mode.IMAGE;
             onClose();
         });
-        for (Button b : buttons) {
-            boolean over = mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h;
-            g.fill(b.x, b.y, b.x + b.w, b.y + b.h, over ? 0xC0305070 : 0xA0203040);
-            g.renderOutline(b.x, b.y, b.w, b.h, over ? 0xFFFFFFFF : 0xFF3A4452);
-            g.drawCenteredString(font, b.label, b.x + b.w / 2, b.y + (b.h - 8) / 2, 0xFFFFFFFF);
-        }
+        drawButtons(g, mx, my);
     }
 
     /** Drag a picture onto the catalog to load it as a drawing. */
@@ -792,6 +776,22 @@ public class BuildScreen extends Screen {
         for (int[] p : com.simbuild.build.TownData.line(x0, y0, x1, y1)) g.fill(p[0], p[1], p[0] + 1, p[1] + 1, color);
     }
 
+    /** Action buttons: Place is green, delete is red, toggled-on ones blue; the favourite button shows a star. */
+    private void drawButtons(GuiGraphics g, int mx, int my) {
+        for (Button b : buttons) {
+            boolean over = mx >= b.x && mx < b.x + b.w && my >= b.y && my < b.y + b.h;
+            boolean star = b.label.equals("\u2605") || b.label.equals("\u2606");
+            Ui.Color c = b.label.startsWith("\u25b6") ? Ui.Color.GREEN : b.label.startsWith("\u2716") ? Ui.Color.RED
+                    : b.on && !star ? Ui.Color.BLUE : Ui.Color.WHITE;
+            if (star && Ui.paper()) {
+                Ui.button(g, b.x, b.y, b.w, b.h, c, over, false, true);
+                Ui.star(g, font, b.x + (b.w - 13) / 2, b.y + 2, 13, b.on);
+            } else {
+                Ui.button(g, font, b.x, b.y, b.w, b.h, b.label, c, over, b.on && !Ui.paper(), true);
+            }
+        }
+    }
+
     private int addButton(int x, int y, String label, String tip, boolean on, Runnable run) {
         int w = Math.max(22, font.width(label) + 12);
         buttons.add(new Button(x, y, w, 18, label, tip, on, run));
@@ -812,11 +812,16 @@ public class BuildScreen extends Screen {
         spin += pt * 1.5f;
         scroll += (scrollTarget - scroll) * Math.min(1, pt * 0.6f);
         renderBackground(g);
-        g.fill(left, top, left + W, top + H, BG);
-        g.renderOutline(left, top, W, H, ACCENT);
-        g.fill(left, top, left + W, top + HEADER, 0xFF12304E);
-        g.drawString(font, "§lSimBuild", left + 8, top + 8, 0xFF9FD4FF);
+        Ui.window(g, left, top, W, H);
+        Ui.titleBar(g, left, top, W, HEADER);
+        g.drawString(font, "§lSimBuild", left + 8, top + 8, Ui.titleText());
         g.drawString(font, "Build & Buy" + (realistic() ? "  §d✦ Realistic" : ""), left + 62, top + 8, 0xFFFFFFFF);
+        // the look switch, left of the search box
+        styleX = left + W - 150 - 58;
+        boolean styleOver = mx >= styleX && mx < styleX + 52 && my >= top + 4 && my < top + 20;
+        Ui.button(g, font, styleX, top + 4, 52, 16, Ui.paper() ? "Classic" : "Paper", Ui.Color.WHITE, styleOver, false, true);
+        for (net.minecraft.client.gui.components.Renderable r : renderables)
+            if (r instanceof EditBox b) Ui.field(g, b);
 
         // sidebar: Style page + every tool
         String toolHover = null;
@@ -825,10 +830,9 @@ public class BuildScreen extends Screen {
             Mode m = i < 0 ? null : Mode.values()[i];
             boolean sel = m == null ? tab == Tab.STYLE : s.mode == m && tab != Tab.STYLE;
             boolean over = mx >= left + PAD && mx < left + PAD + TOOL_W && my >= ty && my < ty + rowH - 2;
-            g.fill(left + PAD, ty, left + PAD + TOOL_W, ty + rowH - 2, sel ? 0xE0305A80 : over ? 0x80304050 : 0x50000000);
-            if (sel) g.fill(left + PAD, ty, left + PAD + 2, ty + rowH - 2, GOLD);
+            Ui.tab(g, left + PAD, ty, TOOL_W, rowH - 2, sel, over);
             g.renderItem(m == null ? new ItemStack(Items.PAINTING) : m.icon(), left + PAD + 4, ty + (rowH - 18) / 2);
-            g.drawString(font, m == null ? "Style" : m.label(), left + PAD + 24, ty + (rowH - 8) / 2 - 1, sel ? GOLD : 0xFFFFFFFF);
+            Ui.text(g, font, m == null ? "Style" : m.label(), left + PAD + 24, ty + (rowH - 8) / 2 - 1, Ui.tabText(sel));
             if (over) toolHover = m == null ? "Style packs, build quality and weathering" : toolHelp(m);
             ty += rowH;
         }
@@ -838,7 +842,7 @@ public class BuildScreen extends Screen {
         g.enableScissor(contentX - 2, viewTop - 2, contentX + contentW + 2, viewTop + viewH);
         for (Header h : headers) {
             int hy = h.y + oy;
-            if (hy > viewTop - 12 && hy < viewTop + viewH) g.drawString(font, h.text, h.x, hy, 0xFFC8D6E5);
+            if (hy > viewTop - 12 && hy < viewTop + viewH) Ui.text(g, font, Ui.fix(h.text), h.x, hy, Ui.heading());
         }
         Tile hovered = null;
         for (Tile t : tiles) {
@@ -847,19 +851,19 @@ public class BuildScreen extends Screen {
             boolean over = my >= viewTop && my < viewTop + viewH && mx >= t.x && mx < t.x + t.w && my >= y && my < y + t.h;
             if (over) hovered = t;
             boolean card = t.furniture != null || t.block != null || t.sample != null;
-            g.fill(t.x, y, t.x + t.w, y + t.h, t.selected ? 0xD0284A2C : over ? 0xC0263A52 : CARD_BG);
             if (card) {
+                Ui.card(g, t.x, y, t.w, t.h, t.selected, over);
                 drawCard(g, t, y, over); // its scissor nests inside ours (GuiGraphics keeps a stack)
             } else {
+                int col = Ui.chip(g, t.x, y, t.w, t.h, t.selected, over);
                 int tx = t.x + 6;
                 if (!t.icon.isEmpty()) { g.renderItem(t.icon, t.x + 3, y + 2); tx = t.x + 22; }
-                if (t.text != null) g.drawString(font, t.text, tx, y + (t.h - 8) / 2, t.selected ? GOLD : 0xFFFFFFFF);
+                if (t.text != null) g.drawString(font, t.text, tx, y + (t.h - 8) / 2 - (Ui.paper() ? 1 : 0), col, !Ui.paper() || t.selected);
             }
             if (card && t.sample != null && t.text != null)
-                g.drawCenteredString(font, font.plainSubstrByWidth(t.text, t.w + 2), t.x + t.w / 2, y + t.h + 2, t.selected ? GOLD : MUTED);
+                Ui.centred(g, font, font.plainSubstrByWidth(t.text, t.w + 2), t.x + t.w / 2, y + t.h + 2, t.selected ? (Ui.paper() ? 0xFF2F5FB0 : GOLD) : Ui.muted());
             if (card && t.furniture != null && ClientPrefs.FAVORITES.contains(t.furniture.id))
-                g.drawString(font, "★", t.x + t.w - 8, y + 1, GOLD);
-            g.renderOutline(t.x, y, t.w, t.h, t.selected ? GOLD : over ? 0xFFFFFFFF : 0xFF2E3846);
+                Ui.star(g, font, t.x + t.w - 10, y + 1, 9, true);
         }
         g.disableScissor();
 
@@ -868,18 +872,17 @@ public class BuildScreen extends Screen {
             int barX = contentX + contentW + 3;
             int barH = Math.max(16, viewH * viewH / contentH);
             int barY = viewTop + (int) ((viewH - barH) * scroll / Math.max(1, contentH - viewH));
-            g.fill(barX, viewTop, barX + 4, viewTop + viewH, 0x40FFFFFF);
-            g.fill(barX, barY, barX + 4, barY + barH, draggingScroll ? 0xFFFFFFFF : 0xC0FFFFFF);
+            Ui.scrollbar(g, barX, viewTop, viewH, barY, barH, draggingScroll);
         }
 
         drawPreview(g, hovered, mx, my, pt);
 
         // footer
         String foot = toolHover != null ? toolHover : flash.isEmpty() ? toolHelp(s.mode) : "§a" + flash;
-        g.fill(left, top + H - 15, left + W, top + H, 0x80000000);
-        g.drawString(font, font.plainSubstrByWidth(foot, W - 200), left + 8, top + H - 11, MUTED);
+        Ui.footer(g, left, top + H - 15, W, 15);
+        Ui.text(g, font, font.plainSubstrByWidth(Ui.fix(foot.replace("§a", Ui.paper() ? "§2" : "§a")), W - 200), left + 8, top + H - 11, Ui.muted());
         String keys = "B close · Z/Y undo/redo · G Build Mode";
-        g.drawString(font, keys, left + W - font.width(keys) - 8, top + H - 11, 0xFF5A6B80);
+        Ui.text(g, font, keys, left + W - font.width(keys) - 8, top + H - 11, Ui.paper() ? 0xFFA89080 : 0xFF5A6B80);
 
         super.render(g, mx, my, pt);
         String tip = hovered != null ? hovered.tip : null;
@@ -896,6 +899,14 @@ public class BuildScreen extends Screen {
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
         if (super.mouseClicked(mx, my, button)) return true;
+        // switch between the paper and classic looks
+        if (mx >= styleX && mx < styleX + 52 && my >= top + 4 && my < top + 20) {
+            click();
+            ClientPrefs.paperUi = !ClientPrefs.paperUi;
+            ClientPrefs.save();
+            rebuildWidgets();
+            return true;
+        }
         // sidebar
         int ty = top + HEADER + 6, rowH = rowH();
         for (int i = -1; i < Mode.values().length; i++) {

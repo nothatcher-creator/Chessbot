@@ -52,15 +52,19 @@ public final class BuildHud {
         int w = Math.max(150, Math.max(mc.font.width(selName) + 30, Math.max(mc.font.width(title) + 30, mc.font.width(status) + 12)));
         int h = 48 + (status.isEmpty() ? 0 : 11);
         int x = 4, y = 4;
-        g.fill(x, y, x + w, y + h, 0xA0101620);
-        g.fill(x, y, x + 2, y + h, 0xFF4FA3E0);
+        boolean paper = Ui.paper();
+        if (paper) Ui.sheet(g, x, y, w, h);
+        else {
+            g.fill(x, y, x + w, y + h, 0xA0101620);
+            g.fill(x, y, x + 2, y + h, 0xFF4FA3E0);
+        }
         g.renderItem(mode.icon(), x + 6, y + 4);
-        g.drawString(mc.font, title, x + 26, y + 8, 0xFF9FD4FF);
+        Ui.text(g, mc.font, paper ? title.replace("§d", "§5") : title, x + 26, y + 8, paper ? Ui.heading() : 0xFF9FD4FF);
         if (!sel.isEmpty()) g.renderItem(sel, x + 6, y + 22);
-        g.drawString(mc.font, selName, x + (sel.isEmpty() ? 8 : 26), y + 26, 0xFFFFFFFF);
+        Ui.text(g, mc.font, selName, x + (sel.isEmpty() ? 8 : 26), y + 26, Ui.text());
         int ly = y + 40;
         if (!status.isEmpty()) {
-            g.drawString(mc.font, status, x + 8, ly, ClientBuild.statusBad ? 0xFFFF6060 : 0xFFFFD34D);
+            Ui.text(g, mc.font, status, x + 8, ly, ClientBuild.statusBad ? paper ? 0xFFB02020 : 0xFFFF6060 : paper ? 0xFF8A5A00 : 0xFFFFD34D);
             ly += 11;
         }
 
@@ -69,8 +73,11 @@ public final class BuildHud {
         int sx = x, sy = y + h + 3;
         for (Mode m : modes) {
             boolean cur = m == mode;
-            g.fill(sx, sy, sx + 18, sy + 18, cur ? 0xE0305A80 : 0x80101620);
-            if (cur) g.renderOutline(sx, sy, 18, 18, 0xFFFFD34D);
+            if (paper) Ui.card(g, sx, sy, 18, 18, cur, false);
+            else {
+                g.fill(sx, sy, sx + 18, sy + 18, cur ? 0xE0305A80 : 0x80101620);
+                if (cur) g.renderOutline(sx, sy, 18, 18, 0xFFFFD34D);
+            }
             g.renderItem(m.icon(), sx + 1, sy + 1);
             sx += 19;
         }
