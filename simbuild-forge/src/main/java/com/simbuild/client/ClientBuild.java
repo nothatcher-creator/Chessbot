@@ -30,6 +30,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 import java.util.*;
+import net.minecraft.util.Mth;
 
 /** Client-side input (click & drag) and working out what the ghost preview should show. */
 @Mod.EventBusSubscriber(modid = SimBuild.MODID, value = Dist.CLIENT)
@@ -79,6 +80,20 @@ public final class ClientBuild {
     }
     static boolean statusBad;
 
+    /** A wall being dragged (Edit tool -> Move wall): the clicked wall block and the room side it was clicked from. */
+    record WallMove(BlockPos wall, Direction side, double planeY) {}
+    static WallMove wallMove;
+
+    public static void startWallMove(BlockPos wall, Direction side) {
+        moving = null;
+        // drag along the room's floor, so the cursor can go past the wall itself
+        Minecraft mc = Minecraft.getInstance();
+        BlockPos c = wall.relative(side);
+        for (int i = 0; i < 8 && mc.level.getBlockState(c.below()).isAir(); i++) c = c.below();
+        wallMove = new WallMove(wall, side, c.getY());
+        SETTINGS.mode = Mode.EDIT;
+    }
+
     public static boolean holdingWand(LocalPlayer p) {
         return p != null && p.getMainHandItem().is(SimBuild.WAND.get());
     }
@@ -113,7 +128,10 @@ public final class ClientBuild {
             SETTINGS.mirror = !SETTINGS.mirror;
             p.displayClientMessage(Component.literal("Mirror " + (SETTINGS.mirror ? "on" : "off")).withStyle(ChatFormatting.AQUA), true);
         }
-        while (ClientModEvents.UNDO.consumeClick()) if (holding) Network.CHANNEL.sendToServer(new Network.UndoPacket());
+        while (ClientModEvents.UNDO.consumeClick()) if (holding) {
+            Network.CHANNEL.sendToServer(new Network.UndoPacket());
+            forgetLast();
+        }
         while (ClientModEvents.REDO.consumeClick()) if (holding) Network.CHANNEL.sendToServer(new Network.RedoPacket());
 
         boolean useDown = BuildView.active()
@@ -127,7 +145,7 @@ public final class ClientBuild {
         }
 
         Mode mode = SETTINGS.mode;
-        if (mode != Mode.EDIT) moving = null;
+        if (mode != Mode.EDIT) { moving = null; wallMove = null; }
         BlockHitResult hit = pick(p);
         boolean pressed = useDown && !prevUseDown;
 
@@ -221,6 +239,44 @@ public final class ClientBuild {
                 }
                 if (pressed) send(mode, o, o, hit.getDirection(), 0);
             }
+        } else if (mode == Mode.EDIT && wallMove != null) {
+            dragStart = null;
+            ghost = Map.of();
+            Direction out = wallMove.side().getOpposite();
+            BlockPos w = wallMove.wall();
+            // how far the cursor is from the wall, measured along the wall's facing
+            Vec3 look = hit != null ? hit.getLocation() : mc.player.getEyePosition();
+            Vec3 eye = BuildView.active() ? BuildView.cameraPos() : p.getEyePosition(1f);
+            Vec3 dir = BuildView.active() ? BuildView.cursorDir() : p.getViewVector(1f);
+            if (Math.abs(dir.y) > 1e-4) {
+                double tt = (wallMove.planeY() - eye.y) / dir.y;
+                if (tt > 0 && tt < REACH * 1.5) look = eye.add(dir.scale(tt));
+            }
+            double off = (look.x - (w.getX() + 0.5)) * out.getStepX() + (look.z - (w.getZ() + 0.5)) * out.getStepZ();
+            int amount = Mth.clamp((int) Math.round(off), -com.simbuild.build.Rooms.MAX_MOVE, com.simbuild.build.Rooms.MAX_MOVE);
+            Edit e = new Edit(mc.level);
+            String err = com.simbuild.build.Rooms.moveWall(e, w, wallMove.side(), amount);
+            Map<BlockPos, BlockState> g = new HashMap<>();
+            if (err == null) {
+                for (Map.Entry<BlockPos, BlockState> c : e.changes().entrySet()) {
+                    if (c.getValue().isAir()) {
+                        if (!mc.level.getBlockState(c.getKey()).isAir())
+                            PREVIEW.add(new Preview(Box.of(c.getKey(), c.getKey()), 1f, 0.35f, 0.3f, true));
+                    } else if (!c.getValue().equals(mc.level.getBlockState(c.getKey()))) g.put(c.getKey(), c.getValue());
+                }
+            }
+            ghost = g;
+            PREVIEW.add(new Preview(Box.of(w, w), 1f, 1f, 1f, false));
+            status = err != null ? err : (amount > 0 ? "Push out " + amount : "Pull in " + -amount)
+                    + " block" + (Math.abs(amount) == 1 ? "" : "s") + " \u00b7 click to move the wall \u00b7 Shift+click cancels";
+            statusBad = err != null && amount != 0;
+            if (pressed) {
+                if (p.isShiftKeyDown()) wallMove = null;
+                else if (err == null) {
+                    Network.CHANNEL.sendToServer(new Network.MoveWallPacket(w, wallMove.side(), amount));
+                    wallMove = null;
+                }
+            }
         } else if (mode == Mode.EDIT && moving != null) {
             dragStart = null;
             ghost = Map.of();
@@ -256,24 +312,30 @@ public final class ClientBuild {
                 if (obj.size() > 1 && obj.size() < 200) for (BlockPos c : obj) PREVIEW.add(new Preview(Box.of(c, c), 1f, 0.8f, 0.3f, true));
                 PREVIEW.add(new Preview(Box.of(pos, pos), 1f, 1f, 1f, false));
                 status = mc.level.getBlockState(pos).getBlock().getName().getString() + " - right-click for options";
-                if (pressed) mc.setScreen(new EditScreen(pos));
+                if (pressed) mc.setScreen(new EditScreen(pos, hit.getDirection()));
             }
         } else {
             dragStart = null;
             if (hit == null) {
                 ghost = Map.of();
+                snap = null;
             } else {
-                Direction side = hit.getDirection();
-                updateGhost(mc, mode, hit.getBlockPos(), hit.getBlockPos(), side, subPixel(hit));
+                snap = mode == Mode.FURNITURE ? findSnap(mc, hit) : null;
+                BlockPos at = snap != null ? snap.clicked() : hit.getBlockPos();
+                Direction side = snap != null ? snap.side() : hit.getDirection();
+                updateGhost(mc, mode, at, at, side, subPixel(hit));
                 if (ghostError != null) {
                     PREVIEW.add(new Preview(Box.of(hit.getBlockPos(), hit.getBlockPos()), 1f, 0.3f, 0.3f, true));
                     status = ghostError;
                     statusBad = true;
                 } else {
                     status = describe(mode);
-                    outlineGhost(mode, hit);
+                    if (snap != null) status = "\u2194 Lined up with " + snap.with() + " \u00b7 hold Alt to place freely";
+                    else if (mode == Mode.FURNITURE && SETTINGS.scatter > 0)
+                        status = "Scatter brush: " + BuildSettings.SCATTER_COUNTS[SETTINGS.scatter] + " pieces \u00b7 click to drop them";
+                    outlineGhost(mode, at, side);
                 }
-                if (pressed) send(mode, hit.getBlockPos(), hit.getBlockPos(), side, subPixel(hit));
+                if (pressed) send(mode, at, at, side, subPixel(hit));
             }
         }
         prevUseDown = useDown;
@@ -292,6 +354,7 @@ public final class ClientBuild {
 
     private static void cycleMode(LocalPlayer p, int dir) {
         moving = null;
+        wallMove = null;
         SETTINGS.mode = Palette.get(Mode.values(), SETTINGS.mode.ordinal() + dir);
         dragStart = null;
         p.displayClientMessage(Component.literal("Tool: " + SETTINGS.mode.label()).withStyle(ChatFormatting.AQUA), true);
@@ -322,16 +385,19 @@ public final class ClientBuild {
     }
 
     /** Outline what's being placed when there are no ghost blocks (realistic mode can't be simulated, or huge builds). */
-    private static void outlineGhost(Mode mode, BlockHitResult hit) {
-        if (!ghost.isEmpty()) return;
+    private static void outlineGhost(Mode mode, BlockPos pos, Direction side) {
+        if (!ghost.isEmpty() || !ghostBoxes.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
-        BlockPos pos = hit.getBlockPos();
-        Direction side = hit.getDirection();
         switch (mode) {
             case FURNITURE -> {
                 Furniture f = FurnitureCatalog.byId(SETTINGS.furniture);
                 if (f == null) return;
-                Direction facing = f.mount == Furniture.Mount.WALL ? side.getOpposite() : furnitureFacing(mc.player);
+                if (SETTINGS.scatter > 0) {
+                    for (Builder.Spot sp : Builder.scatterSpots(mc.level, f, pos, side, SETTINGS))
+                        for (BlockPos c : sp.furniture().cells(sp.origin(), sp.facing(), sp.mirror())) PREVIEW.add(new Preview(Box.of(c, c), 1f, 0.85f, 0.4f, true));
+                    return;
+                }
+                Direction facing = f.mount == Furniture.Mount.WALL ? side.getOpposite() : snap != null ? snap.facing() : furnitureFacing(mc.player);
                 BlockPos origin = Builder.furnitureOrigin(mc.level, f, pos, side);
                 for (BlockPos c : f.cells(origin, facing, SETTINGS.mirror)) PREVIEW.add(new Preview(Box.of(c, c), 1f, 0.85f, 0.4f, true));
             }
@@ -354,18 +420,33 @@ public final class ClientBuild {
     }
 
     /** Re-plan the ghost if anything relevant changed. */
+    /** The facing a build action uses: a snapped piece keeps its neighbour's direction. */
+    private static Direction actionFacing(Minecraft mc, Mode mode) {
+        if (mode == Mode.FURNITURE && snap != null) return snap.facing();
+        return turns(mode) ? furnitureFacing(mc.player) : Direction.NORTH;
+    }
+
+    /** Settings sent with a build action (a snapped piece mustn't turn itself to face a wall). */
+    private static BuildSettings actionSettings(Mode mode) {
+        if (mode != Mode.FURNITURE || snap == null) return SETTINGS;
+        BuildSettings c = SETTINGS.copy();
+        c.autoFace = false;
+        return c;
+    }
+
     private static void updateGhost(Minecraft mc, Mode mode, BlockPos a, BlockPos b, Direction side, int sub) {
-        Direction facing = turns(mode) ? furnitureFacing(mc.player) : Direction.NORTH;
+        Direction facing = actionFacing(mc, mode);
+        BuildSettings settings = actionSettings(mode);
         String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : mode == Mode.SIGN ? SETTINGS.signText : mode == Mode.TOWN ? SETTINGS.townQuery : "";
         String key = mode + "|" + a + "|" + b + "|" + side + "|" + facing + "|" + sub + "|" + extra + "|"
-                + Arrays.toString(SETTINGS.toArray()) + "|" + mc.level.getGameTime() / 10;
+                + Arrays.toString(settings.toArray()) + "|" + mc.level.getGameTime() / 10;
         if (key.equals(ghostKey)) return;
         ghostKey = key;
         Edit e = new Edit(mc.level);
         e.weathering = mode == Mode.FURNITURE ? 0 : SETTINGS.weathering;
         String err;
         try {
-            err = Builder.plan(e, new SimBuildApi.Request(mode, a, b, side, facing, sub, extra, SETTINGS), null);
+            err = Builder.plan(e, new SimBuildApi.Request(mode, a, b, side, facing, sub, extra, settings), null);
         } catch (RuntimeException ex) {
             err = null;
         }
@@ -375,11 +456,26 @@ public final class ClientBuild {
             ghostError = null;
             ghost = Map.of();
             Furniture f = mode == Mode.FURNITURE ? FurnitureCatalog.byId(SETTINGS.furniture) : null;
-            if (f != null) {
+            if (f != null && settings.scatter > 0) {
+                // every scattered piece, shifted to sit relative to the first one
+                List<Builder.Spot> spots = Builder.scatterSpots(mc.level, f, a, side, settings);
+                List<com.simbuild.furniture.PreviewBox> all = new ArrayList<>();
+                BlockPos first = spots.isEmpty() ? a : spots.get(0).origin();
+                for (Builder.Spot sp : spots) {
+                    BuildSettings cs = settings.copy();
+                    cs.mirror = sp.mirror();
+                    BlockPos d = sp.origin().subtract(first);
+                    for (com.simbuild.furniture.PreviewBox pb : sp.furniture().previewBoxes(sp.facing(), cs))
+                        all.add(new com.simbuild.furniture.PreviewBox(pb.x0() + d.getX(), pb.y0() + d.getY(), pb.z0() + d.getZ(),
+                                pb.x1() + d.getX(), pb.y1() + d.getY(), pb.z1() + d.getZ(), pb.state(), pb.color()));
+                }
+                ghostBoxes = all;
+                ghostBoxOrigin = first;
+            } else if (f != null) {
                 BlockPos origin = Builder.furnitureOrigin(mc.level, f, a, side);
                 Direction fc = f.mount == Furniture.Mount.WALL ? side.getOpposite()
-                        : Builder.autoFace(mc.level, f, origin, facing, SETTINGS);
-                ghostBoxes = f.previewBoxes(fc, SETTINGS);
+                        : Builder.autoFace(mc.level, f, origin, facing, settings);
+                ghostBoxes = f.previewBoxes(fc, settings);
                 ghostBoxOrigin = origin;
             }
             return;
@@ -392,6 +488,91 @@ public final class ClientBuild {
         Map<BlockPos, BlockState> g = new HashMap<>();
         e.changes().forEach((p, st) -> { if (!st.isAir()) g.put(p, st); });
         ghost = g;
+    }
+
+    // ------------------------------------------------------------------ snapping pieces end to end
+
+    /** A piece placed recently (its footprint, in world blocks), so the next matching one can line up with it. */
+    record Placed(String id, String family, BlockPos origin, Direction facing, int minX, int minZ, int maxX, int maxZ, String name) {}
+    private static final Deque<Placed> PLACED = new ArrayDeque<>();
+    private static Object placedLevel;
+
+    /** Where a snapped piece goes: the click and face to send, the way it faces, and what it lines up with. */
+    record Snap(BlockPos clicked, Direction side, Direction facing, String with) {}
+    static Snap snap;
+
+    /** Pieces that join up: the same piece, or pieces on the same page whose names start the same ("Pipe ..."). */
+    private static String family(Furniture f) {
+        String first = f.name.split("[ (]")[0].toLowerCase(Locale.ROOT);
+        return f.category + ":" + f.group + ":" + first;
+    }
+
+    private static void remember(Furniture f, BlockPos origin, Direction facing, boolean mirror) {
+        Minecraft mc = Minecraft.getInstance();
+        if (placedLevel != mc.level) {
+            PLACED.clear();
+            placedLevel = mc.level;
+        }
+        int[] b = footprint(f.cells(origin, facing, mirror));
+        PLACED.addFirst(new Placed(f.id, family(f), origin, facing, b[0], b[1], b[2], b[3], f.name));
+        while (PLACED.size() > 48) PLACED.removeLast();
+    }
+
+    /** Forget the newest placement (it was undone). */
+    static void forgetLast() {
+        if (!PLACED.isEmpty()) PLACED.removeFirst();
+    }
+
+    private static int[] footprint(List<BlockPos> cells) {
+        int x0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+        for (BlockPos c : cells) {
+            x0 = Math.min(x0, c.getX()); x1 = Math.max(x1, c.getX());
+            z0 = Math.min(z0, c.getZ()); z1 = Math.max(z1, c.getZ());
+        }
+        return new int[]{x0, z0, x1, z1};
+    }
+
+    private static boolean altDown() {
+        long w = Minecraft.getInstance().getWindow().getWindow();
+        return com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_ALT)
+                || com.mojang.blaze3d.platform.InputConstants.isKeyDown(w, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_ALT);
+    }
+
+    /**
+     * Snap to the end of a matching piece placed nearby: the new piece goes right next to it on whichever side
+     * is closest to where you're pointing, facing the same way (R still turns it), centred on the old one.
+     */
+    private static Snap findSnap(Minecraft mc, BlockHitResult hit) {
+        if (!ClientPrefs.snap || SETTINGS.scatter > 0 || PLACED.isEmpty() || placedLevel != mc.level || altDown()) return null;
+        Furniture f = FurnitureCatalog.byId(SETTINGS.furniture);
+        Direction side = hit.getDirection();
+        if (f == null || f.mount != Furniture.Mount.FLOOR || side == Direction.DOWN) return null;
+        BlockPos o = Builder.furnitureOrigin(mc.level, f, hit.getBlockPos(), side);
+        int[] h = footprint(f.cells(o, furnitureFacing(mc.player), SETTINGS.mirror));
+        double hx = (h[0] + h[2] + 1) / 2.0, hz = (h[1] + h[3] + 1) / 2.0;
+        String fam = family(f);
+        Snap best = null;
+        double bestD = Double.MAX_VALUE;
+        for (Placed r : PLACED) {
+            if (!r.id().equals(f.id) && !r.family().equals(fam)) continue;
+            if (Math.abs(r.origin().getY() - o.getY()) > Math.max(2, f.height())) continue;
+            Direction fc = r.facing();
+            for (int i = 0; i < SETTINGS.rotation; i++) fc = fc.getClockWise();
+            int[] n = footprint(f.cells(BlockPos.ZERO, fc, SETTINGS.mirror));
+            int nx = n[2] - n[0] + 1, nz = n[3] - n[1] + 1, rx = r.maxX() - r.minX() + 1, rz = r.maxZ() - r.minZ() + 1;
+            int[][] cands = {
+                    {r.maxX() + 1, r.minZ() + (rz - nz) / 2}, {r.minX() - nx, r.minZ() + (rz - nz) / 2},
+                    {r.minX() + (rx - nx) / 2, r.maxZ() + 1}, {r.minX() + (rx - nx) / 2, r.minZ() - nz}};
+            for (int[] c : cands) {
+                double cx = c[0] + nx / 2.0, cz = c[1] + nz / 2.0, d = Math.hypot(cx - hx, cz - hz);
+                if (d > Math.max(nx, nz) / 2.0 + 1.5 || d >= bestD) continue;
+                BlockPos origin = new BlockPos(c[0] - n[0], r.origin().getY(), c[1] - n[1]);
+                if (Builder.blocked(mc.level, f.cells(origin, fc, SETTINGS.mirror))) continue;
+                bestD = d;
+                best = new Snap(origin.below(), Direction.UP, fc, r.name());
+            }
+        }
+        return best;
     }
 
     /** Tools whose result faces a direction you can turn with R. */
@@ -414,10 +595,21 @@ public final class ClientBuild {
     }
 
     private static void send(Mode mode, BlockPos a, BlockPos b, Direction side, int sub) {
-        Direction facing = turns(mode) ? furnitureFacing(Minecraft.getInstance().player) : Direction.NORTH;
+        Minecraft mc = Minecraft.getInstance();
+        Direction facing = actionFacing(mc, mode);
+        BuildSettings settings = actionSettings(mode);
         String extra = mode == Mode.FURNITURE ? SETTINGS.furniture : mode == Mode.SIGN ? SETTINGS.signText : mode == Mode.TOWN ? SETTINGS.townQuery : "";
-        Network.CHANNEL.sendToServer(new Network.BuildPacket(mode.ordinal(), a, b, side, facing, sub, extra, SETTINGS.toArray()));
-        if (mode == Mode.FURNITURE) ClientPrefs.used(SETTINGS.furniture);
+        Network.CHANNEL.sendToServer(new Network.BuildPacket(mode.ordinal(), a, b, side, facing, sub, extra, settings.toArray()));
+        if (mode == Mode.FURNITURE) {
+            ClientPrefs.used(SETTINGS.furniture);
+            Furniture f = FurnitureCatalog.byId(SETTINGS.furniture);
+            if (SETTINGS.scatter > 0) SETTINGS.scatterSeed = new Random().nextInt();
+            else if (f != null && f.mount == Furniture.Mount.FLOOR && side != Direction.DOWN) {
+                BlockPos origin = Builder.furnitureOrigin(mc.level, f, a, side);
+                Direction fc = Builder.autoFace(mc.level, f, origin, facing, settings);
+                remember(f, origin, fc, SETTINGS.mirror);
+            }
+        }
         if (mode == Mode.FURNITURE && SETTINGS.randomColor) {
             Palette.Fabric[] all = Palette.Fabric.values();
             SETTINGS.fabric = all[new Random().nextInt(all.length)];

@@ -3,7 +3,7 @@
 An addon for **SimBuild** that uses **LittleTiles** to build at 1/16th-block detail. It uses the same controls and catalog, but everything looks much more like a real house.
 
 ## Requirements (Forge 1.20.1)
-- SimBuild 1.7.0+
+- SimBuild 1.9.0+
 - LittleTiles 1.6.0 (pre150 or newer)
 - CreativeCore 2.12.30+
 
@@ -27,6 +27,12 @@ You can **save realistic builds to My Builds** too, and the LittleTiles detail i
 Saved LittleTiles builds place correctly in the direction you saved them. If you rotate them, the tiles inside each block don't turn with the build.
 Realistic walls, roofs and windows can't be simulated ahead of time, so they show outlines. Realistic furniture shows a proper see-through ghost.
 
+### Repaint builds in your fabric colour
+On the **Furniture** page, turn on **Repaint LittleTiles builds in the fabric colour**. Tinted LittleTiles builds (sofas, chairs, cars, signs...) then take the **fabric colour** you picked. The build's main colour, and every shade close to it, is swapped for the new colour, and darker and lighter shades stay darker and lighter. Wood, glass and lights keep their own colours. Works with **New colour after every placement** too. Huge builds are repainted when placed, though their catalog preview keeps the original colours so the catalog stays fast.
+
+### Real buildings in Real Place worlds
+With **Real buildings** on (the default for new Real Place worlds), real shops, houses, garages and landmarks are swapped for matching Town Pack, City Pack and Perth Pack builds where they fit. See the SimBuild README for details.
+
 ## Animated creations (Furniture → Animated)
 These are real LittleTiles structures with parts that move when you right-click them:
 - **Swinging Door**, **Glass Door**, **Double Doors**, **Picket Gate**
@@ -39,7 +45,7 @@ These are real LittleTiles structures with parts that move when you right-click 
 They use your chosen **wood** wherever they're made of planks, and **R** turns them.
 
 ### Import LittleTiles builds in game (no size limit)
-Open the catalog → **Furniture** → **＋ Import LittleTiles**. Then **paste** your export from the clipboard, **choose a file**, or **drag a .txt file** onto the Minecraft window. You'll see a 3D preview. Give it a name and press **Add to catalog**.
+Open the catalog → **Furniture** → **＋ Import**. Then **paste** your export from the clipboard, **choose a file**, or **drag a .txt file** onto the Minecraft window. You'll see a 3D preview. Give it a name and press **Add to catalog**.
 There's no character limit (the export is sent in pieces, up to 256 MB), so huge builds work. On a server the build is sent to the server and saved there too. Imports are saved to `config/simbuild/littletiles/` and load again on restart.
 Very big builds (thousands of tiles) are previewed in a simplified form so the catalog stays smooth, but they're placed with every tile.
 

@@ -93,12 +93,14 @@ public class CreationFurniture extends Furniture {
      * so a catalog full of whole houses stays light; {@link #full} reads the real thing when placing.
      */
     private Parsed parsed(BuildSettings s) {
-        String key = snbt.contains("$") ? s.furnWood.id + "|" + s.fabric.dye.getName() : "";
+        // huge builds aren't repainted in previews (that would mean re-reading them on every colour change)
+        boolean paint = s.paint && !big();
+        String key = (snbt.contains("$") ? s.furnWood.id + "|" + s.fabric.dye.getName() : "") + (paint ? "|paint:" + s.fabric.dye.getName() : "");
         synchronized (cache) {
             Parsed p = cache.get(key);
             if (p != null) return p;
         }
-        Parsed p = parse(expand(s));
+        Parsed p = read(s, paint);
         if (p != null && p.boxes.size() > PREVIEW_LIMIT)
             p = new Parsed(null, simplify(p), p.grid, p.minX, p.minY, p.minZ, p.maxX, p.maxY, p.maxZ);
         synchronized (cache) {
@@ -175,7 +177,91 @@ public class CreationFurniture extends Furniture {
     /** Everything, for placing. */
     private Parsed full(BuildSettings s) {
         Parsed p = parsed(s);
-        return p == null || p.tag != null ? p : parse(expand(s));
+        if (p == null) return null;
+        // a painted placement needs the painted tiles even if the preview wasn't painted
+        return p.tag != null && (!s.paint || !big()) ? p : read(s, s.paint);
+    }
+
+    /** Parse with the wood/colour choices filled in, repainted if asked. */
+    private Parsed read(BuildSettings s, boolean paintIt) {
+        Parsed p = parse(expand(s));
+        if (p == null || !paintIt) return p;
+        float[] c = s.fabric.dye.getTextureDiffuseColors();
+        int target = (int) (c[0] * 255) << 16 | (int) (c[1] * 255) << 8 | (int) (c[2] * 255);
+        Paint paint = new Paint(p, target);
+        if (paint.main < 0) return p;
+        List<Box> boxes = new ArrayList<>(p.boxes.size());
+        for (Box b : p.boxes) boxes.add(new Box(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, b.block, paint.map(b.block, b.color), b.grid));
+        repaint(p.tag, paint);
+        return new Parsed(p.tag, boxes, p.grid, p.minX, p.minY, p.minZ, p.maxX, p.maxY, p.maxZ);
+    }
+
+    /**
+     * Repainting: the build's main colour (whatever covers the most volume) and colours close to it take the new
+     * colour, keeping their light and shade; everything else (glass, tyres, trim in other colours) stays as it is.
+     */
+    static final class Paint {
+        final int main, target;
+
+        Paint(Parsed p, int target) {
+            this.target = target;
+            Map<Integer, Long> volume = new HashMap<>();
+            for (Box b : p.boxes) {
+                int k = key(b.block, b.color);
+                if (k < 0) continue;
+                long m = p.grid / Math.max(1, b.grid);
+                volume.merge(k, (long) (b.x1 - b.x0) * (b.y1 - b.y0) * (b.z1 - b.z0) * m * m * m, Long::sum);
+            }
+            int best = -1;
+            long bestV = 0;
+            for (Map.Entry<Integer, Long> e : volume.entrySet()) if (e.getValue() > bestV) { bestV = e.getValue(); best = e.getKey(); }
+            this.main = best;
+        }
+
+        /** The colour a tile shows as RGB, or -1 if it can't be repainted. */
+        static int key(String block, int color) {
+            if (block.contains("glass") || block.contains("light") || block.contains("lantern")) return -1;
+            if (color != -1) return color & 0xFFFFFF;
+            String b = block.startsWith("minecraft:") ? block.substring(10) : block;
+            return b.startsWith("white_") || b.equals("quartz_block") || b.equals("smooth_quartz") || b.equals("snow_block") || b.equals("calcite")
+                    ? 0xFFFFFF : -1;
+        }
+
+        private static double lum(int rgb) {
+            return 0.299 * (rgb >> 16 & 255) + 0.587 * (rgb >> 8 & 255) + 0.114 * (rgb & 255);
+        }
+
+        int map(String block, int color) {
+            int k = key(block, color);
+            if (k < 0 || main < 0) return color;
+            int dr = (k >> 16 & 255) - (main >> 16 & 255), dg = (k >> 8 & 255) - (main >> 8 & 255), db = (k & 255) - (main & 255);
+            if (dr * dr + dg * dg + db * db > 48 * 48) return color;
+            double shade = lum(k) / Math.max(1, lum(main));
+            int r = Math.min(255, (int) Math.round((target >> 16 & 255) * shade)), g = Math.min(255, (int) Math.round((target >> 8 & 255) * shade)),
+                    b = Math.min(255, (int) Math.round((target & 255) * shade));
+            int alpha = color == -1 ? 0xFF000000 : color & 0xFF000000;
+            return alpha | r << 16 | g << 8 | b;
+        }
+    }
+
+    /** Apply a repaint to an export's tiles (colours are stored as one-number entries before the boxes they colour). */
+    private static void repaint(CompoundTag group, Paint p) {
+        CompoundTag tiles = group.getCompound("t");
+        for (String block : new ArrayList<>(tiles.getAllKeys())) {
+            ListTag list = tiles.getList(block, Tag.TAG_INT_ARRAY);
+            if (list.isEmpty()) continue;
+            ListTag out = new ListTag();
+            if (list.getIntArray(0).length != 1) {
+                int m = p.map(block, -1);
+                if (m != -1) out.add(new net.minecraft.nbt.IntArrayTag(new int[]{m}));
+            }
+            for (Tag t : list) {
+                int[] a = ((net.minecraft.nbt.IntArrayTag) t).getAsIntArray();
+                out.add(a.length == 1 ? new net.minecraft.nbt.IntArrayTag(new int[]{p.map(block, a[0])}) : t);
+            }
+            tiles.put(block, out);
+        }
+        for (Tag c : group.getList("c", Tag.TAG_COMPOUND)) repaint((CompoundTag) c, p);
     }
 
     /** Read an export and collect its boxes (root and all children) for previews and bounds. */

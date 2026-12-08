@@ -23,6 +23,7 @@ import java.util.*;
 /** Right-click menu of the Edit tool: what you can do to the thing you clicked. */
 public class EditScreen extends Screen {
     private final BlockPos pos;
+    private final net.minecraft.core.Direction side;
     private BlockState state;
     private final Map<BlockPos, BlockState> object = new LinkedHashMap<>();
     private final List<Row> rows = new ArrayList<>();
@@ -31,9 +32,10 @@ public class EditScreen extends Screen {
 
     private record Row(String label, String help, ItemStack target, Runnable run) {}
 
-    public EditScreen(BlockPos pos) {
+    public EditScreen(BlockPos pos, net.minecraft.core.Direction side) {
         super(Component.literal("Edit"));
         this.pos = pos;
+        this.side = side;
     }
 
     private final BuildSettings s = ClientBuild.SETTINGS;
@@ -59,6 +61,16 @@ public class EditScreen extends Screen {
             add(Action.PAINT_WALL, new ItemStack(s.wall.block));
             add(Action.REFLOOR, new ItemStack(s.floor.block));
         }
+        if (solid && !roof && side.getAxis().isHorizontal()) {
+            add(Action.WALLPAPER_ROOM, new ItemStack(s.wall.block));
+            rows.add(new Row("Move wall", "Push this wall out or pull it in - the room's furniture stays put", new ItemStack(Items.PISTON), () -> {
+                ClientBuild.startWallMove(pos, side);
+                onClose();
+            }));
+        }
+        if (solid && !glass && !roof && side == net.minecraft.core.Direction.UP)
+            add(Action.CARPET_ROOM, new ItemStack(net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                    new net.minecraft.resources.ResourceLocation(s.fabric.dye.getName() + "_carpet"))));
         if (pillar && s.trim.block != null) add(Action.PAINT_TRIM, new ItemStack(s.trim.block));
         if (roof) add(Action.REROOF, new ItemStack(s.roof.stairs));
         if (glass) add(Action.REGLASS, new ItemStack(s.glass.block));
@@ -91,7 +103,7 @@ public class EditScreen extends Screen {
 
     private void add(Action a, ItemStack target) {
         rows.add(new Row(a.label, a.help, target, () -> {
-            Network.CHANNEL.sendToServer(new Network.EditPacket(a.ordinal(), pos, s.toArray()));
+            Network.CHANNEL.sendToServer(new Network.EditPacket(a.ordinal(), pos, side, s.toArray()));
             onClose();
         }));
     }

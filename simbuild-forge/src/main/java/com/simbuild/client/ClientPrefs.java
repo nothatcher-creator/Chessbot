@@ -16,6 +16,14 @@ public final class ClientPrefs {
     public static final Deque<String> RECENT = new ArrayDeque<>();
     /** The paper look (true) or the original dark look. */
     public static boolean paperUi = true;
+    /** Interface sounds (clicks, and a soft tick when you point at something). */
+    public static boolean sounds = true;
+    /** Buttons and cards lift a little when you point at them. */
+    public static boolean animations = true;
+    /** New pieces line up with a matching piece you just placed. */
+    public static boolean snap = true;
+    /** The catalog's own size: 0 = the game's GUI scale, otherwise that scale while the catalog is open. */
+    public static int catalogScale = 0;
     private static boolean loaded;
 
     private static Path file() {
@@ -39,14 +47,17 @@ public final class ClientPrefs {
                         int[] a = Arrays.stream(v.split(",")).filter(x -> !x.isBlank()).mapToInt(Integer::parseInt).toArray();
                         BuildSettings s = BuildSettings.fromArray(a);
                         BuildSettings cur = ClientBuild.SETTINGS;
-                        int[] arr = s.toArray();
-                        if (a.length >= arr.length) copyInto(s, cur);
+                        if (a.length >= 61) copyInto(s, cur);
                     }
                     case "furniture" -> ClientBuild.SETTINGS.furniture = v;
                     case "sign" -> ClientBuild.SETTINGS.signText = v;
                     case "town" -> ClientBuild.SETTINGS.townQuery = v;
                     case "drawing" -> ImageDrawing.lastFile = v;
                     case "ui" -> paperUi = !"classic".equals(v);
+                    case "sounds" -> sounds = !"off".equals(v);
+                    case "animations" -> animations = !"off".equals(v);
+                    case "snap" -> snap = !"off".equals(v);
+                    case "scale" -> catalogScale = Math.max(0, Math.min(4, Integer.parseInt(v.trim())));
                     default -> {}
                 }
             }
@@ -72,6 +83,7 @@ public final class ClientPrefs {
         to.roadLamps = r.roadLamps; to.land = r.land; to.sign = r.sign; to.signGlow = r.signGlow; to.letters = r.letters;
         to.imgWidth = r.imgWidth; to.imgSense = r.imgSense; to.imgFloors = r.imgFloors; to.imgColors = r.imgColors; to.imgInvert = r.imgInvert;
         to.townRadius = r.townRadius; to.townStyle = r.townStyle; to.townRoads = r.townRoads; to.townScale = r.townScale;
+        to.paint = r.paint; to.scatter = r.scatter; to.scatterRadius = r.scatterRadius; to.scatterMix = r.scatterMix; to.scatterSeed = r.scatterSeed;
     }
 
     public static void save() {
@@ -85,6 +97,10 @@ public final class ClientPrefs {
             out.add("sign=" + s.signText);
             out.add("town=" + s.townQuery);
             out.add("ui=" + (paperUi ? "paper" : "classic"));
+            out.add("sounds=" + (sounds ? "on" : "off"));
+            out.add("animations=" + (animations ? "on" : "off"));
+            out.add("snap=" + (snap ? "on" : "off"));
+            out.add("scale=" + catalogScale);
             if (ImageDrawing.file != null) out.add("drawing=" + ImageDrawing.file);
             for (String fav : FAVORITES) out.add("fav=" + fav);
             for (String r : RECENT) out.add("recent=" + r);

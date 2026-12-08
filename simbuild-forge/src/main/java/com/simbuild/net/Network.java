@@ -24,7 +24,7 @@ import java.util.function.Supplier;
 public final class Network {
     private Network() {}
 
-    private static final String PROTOCOL = "6";
+    private static final String PROTOCOL = "7";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(SimBuild.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -47,6 +47,12 @@ public final class Network {
                 .encoder(ImportPacket::encode).decoder(ImportPacket::new).consumerMainThread(ImportPacket::handle).add();
         CHANNEL.messageBuilder(DrawingPacket.class, 8, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(DrawingPacket::encode).decoder(DrawingPacket::new).consumerMainThread(DrawingPacket::handle).add();
+        CHANNEL.messageBuilder(MoveWallPacket.class, 10, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(MoveWallPacket::encode).decoder(MoveWallPacket::new).consumerMainThread(MoveWallPacket::handle).add();
+        CHANNEL.messageBuilder(SharePacket.class, 11, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(SharePacket::encode).decoder(SharePacket::new).consumerMainThread(SharePacket::handle).add();
+        CHANNEL.messageBuilder(ShareDataPacket.class, 12, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ShareDataPacket::encode).decoder(ShareDataPacket::new).consumerMainThread(ShareDataPacket::handle).add();
         CHANNEL.messageBuilder(BlueprintPacket.class, 5, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(BlueprintPacket::encode).decoder(BlueprintPacket::new).consumerMainThread(BlueprintPacket::handle).add();
     }
@@ -131,21 +137,59 @@ public final class Network {
         }
     }
 
+    /** Client -> server: "give me a share code for this saved build". */
+    public record SharePacket(String id) {
+        public SharePacket(FriendlyByteBuf buf) {
+            this(buf.readUtf(256));
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeUtf(id, 256);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null) BlueprintStore.share(player, id);
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Server -> client: a saved build in full (block entities too), gzipped, to turn into a share code. */
+    public record ShareDataPacket(String name, byte[] data) {
+        public static final int MAX = 1_000_000;
+
+        public ShareDataPacket(FriendlyByteBuf buf) {
+            this(buf.readUtf(256), buf.readByteArray(MAX));
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeUtf(name, 256);
+            buf.writeByteArray(data);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> com.simbuild.client.ClientPackets.share(this)));
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
     /** Client -> server: modify something that's already built. */
-    public record EditPacket(int action, BlockPos pos, int[] settings) {
+    public record EditPacket(int action, BlockPos pos, Direction side, int[] settings) {
         public EditPacket(FriendlyByteBuf buf) {
-            this(buf.readVarInt(), buf.readBlockPos(), buf.readVarIntArray(128));
+            this(buf.readVarInt(), buf.readBlockPos(), buf.readEnum(Direction.class), buf.readVarIntArray(128));
         }
 
         public void encode(FriendlyByteBuf buf) {
             buf.writeVarInt(action);
             buf.writeBlockPos(pos);
+            buf.writeEnum(side);
             buf.writeVarIntArray(settings);
         }
 
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ServerPlayer player = ctx.get().getSender();
-            if (player != null) Modify.handle(player, Palette.get(Modify.Action.values(), action), pos, BuildSettings.fromArray(settings));
+            if (player != null) Modify.handle(player, Palette.get(Modify.Action.values(), action), pos, side, BuildSettings.fromArray(settings));
             ctx.get().setPacketHandled(true);
         }
     }
@@ -213,6 +257,25 @@ public final class Network {
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ServerPlayer player = ctx.get().getSender();
             if (player != null) Modify.move(player, src, dest, Math.floorMod(turns, 4));
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: push a room's wall out (amount > 0) or pull it in. */
+    public record MoveWallPacket(BlockPos wall, Direction side, int amount) {
+        public MoveWallPacket(FriendlyByteBuf buf) {
+            this(buf.readBlockPos(), buf.readEnum(Direction.class), buf.readVarInt());
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeBlockPos(wall);
+            buf.writeEnum(side);
+            buf.writeVarInt(amount);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null) com.simbuild.build.Rooms.moveWall(player, wall, side, amount);
             ctx.get().setPacketHandled(true);
         }
     }

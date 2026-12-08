@@ -47,7 +47,7 @@ public class RealWorldScreen extends Screen {
 
     // option values
     private int area, buildings, outside, groundY, hills;
-    private boolean roofs, windows, floors, doors, roads, pavements, water, rail, parks, trees, terrain;
+    private boolean roofs, windows, floors, doors, roads, pavements, water, rail, parks, trees, terrain, detailed;
 
     private static final double[] AREAS = {0, 1, 2, 4, 8};
     private static final double[] HILLS = {0.5, 1.0, 1.5, 2.0};
@@ -64,7 +64,7 @@ public class RealWorldScreen extends Screen {
         buildings = o.buildings();
         roofs = o.pitchedRoofs(); windows = o.windows(); floors = o.floors(); doors = o.doors();
         roads = o.roads(); pavements = o.pavements(); water = o.water(); rail = o.rail(); parks = o.parks(); trees = o.trees();
-        terrain = o.realTerrain(); outside = o.outside(); groundY = o.groundY();
+        terrain = o.realTerrain(); outside = o.outside(); groundY = o.groundY(); detailed = o.detailed();
         hills = 1;
         for (int i = 0; i < HILLS.length; i++) if (HILLS[i] == o.hillScale()) hills = i;
         if (location.isSet()) found = describe();
@@ -98,6 +98,8 @@ public class RealWorldScreen extends Screen {
                     case 0 -> "None"; case 1 -> "Flat outlines"; case 2 -> "Flat floor plans"; case 3 -> "One storey"; default -> "Full height";
                 }, "Flat = just the footprint on the ground to build on yourself. Full height uses real heights and storeys.", v -> buildings = v));
         opts.add(toggle("Pitched roofs", roofs, "Houses get sloped roofs; big and tall buildings stay flat.", v -> roofs = v));
+        opts.add(toggle("Real buildings", detailed, "Shops, banks, churches, houses and garages become matching Town Pack and landmark builds "
+                + "where one fits the real plot (needs the LittleTiles addon). Also uses real roof shapes, colours and materials.", v -> detailed = v));
         opts.add(toggle("Windows", windows, "Glass windows in the walls.", v -> windows = v));
         opts.add(toggle("Floors inside", floors, "A floor every storey inside buildings.", v -> floors = v));
         opts.add(toggle("Doorways", doors, "An opening in the longest wall of each building.", v -> doors = v));
@@ -185,7 +187,7 @@ public class RealWorldScreen extends Screen {
         RealSettings.Location l = new RealSettings.Location(location.place(), location.lat(), location.lon(), location.south(),
                 location.north(), location.west(), location.east(), AREAS[area]);
         RealSettings.Options opt = new RealSettings.Options(buildings, roofs, windows, floors, doors, roads, pavements, water, rail,
-                parks, trees, terrain, HILLS[hills], outside, groundY);
+                parks, trees, terrain, HILLS[hills], outside, groundY, detailed);
         RealChunkGenerator gen = new RealChunkGenerator(original.getBiomeSource(), new RealSettings(l, opt));
         parent.getUiState().updateDimensions((reg, dims) -> dims.replaceOverworldGenerator(reg, gen));
         minecraft.setScreen(parent);

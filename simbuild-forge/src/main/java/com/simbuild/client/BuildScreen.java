@@ -67,6 +67,12 @@ public class BuildScreen extends Screen {
     private EditBox townBox;
     private String flash = "";
     private float yaw = 35, pitch = 25, spin;
+    /** Hover lift per tile (0..1), the tile last pointed at (for the hover tick) and keyboard focus. */
+    private final Map<String, Float> lift = new HashMap<>();
+    private String lastHover;
+    private long lastTick;
+    private int focus = -1;
+    private boolean scaled;
 
     private final BuildSettings s = ClientBuild.SETTINGS;
 
@@ -87,6 +93,7 @@ public class BuildScreen extends Screen {
 
     @Override
     protected void init() {
+        applyScale();
         W = Math.min(width - 8, 700);
         H = Math.min(height - 8, 420);
         left = (width - W) / 2;
@@ -346,8 +353,7 @@ public class BuildScreen extends Screen {
         // room chips, plus favourites and recent
         x = chip(x, y, "★ Favorites", view == View.FAVORITES, () -> { view = View.FAVORITES; clearSearch(); });
         x = chip(x, y, "⟲ Recent", view == View.RECENT, () -> { view = View.RECENT; clearSearch(); });
-        if (SimBuildApi.importer() != null)
-            x = chip(x, y, "\uff0b Import LittleTiles", false, () -> minecraft.setScreen(new ImportScreen(this)));
+        x = chip(x, y, SimBuildApi.importer() != null ? "\uff0b Import" : "\uff0b Import code", false, () -> minecraft.setScreen(new ImportScreen(this)));
         for (Category c : Category.values()) {
             int w = font.width(c.label) + 10;
             if (x + w > contentX + contentW) { x = contentX; y += PILL + 2; }
@@ -405,6 +411,16 @@ public class BuildScreen extends Screen {
         y = blocks(y, "Fabric colour", Fabric.values(), c -> c.fabric, (c, v) -> c.fabric = v, Mode.FURNITURE);
         y = toggle(y, "Turn to face away from walls automatically", c -> c.autoFace, (c, v) -> c.autoFace = v);
         y = toggle(y, "New colour after every placement", c -> c.randomColor, (c, v) -> c.randomColor = v);
+        if (SimBuildApi.hasDetail())
+            y = toggle(y, "Repaint LittleTiles builds in the fabric colour", c -> c.paint, (c, v) -> c.paint = v);
+        y = header(y, "Scatter brush – drop several at once, turned at random");
+        y = numbers(y, new String[]{"Off", "3", "6", "10", "16"}, 0, c -> c.scatter, (c, v) -> c.scatter = v, Mode.FURNITURE);
+        if (s.scatter > 0) {
+            y = header(y, "Spread");
+            y = numbers(y, new String[]{"3 blocks", "6 blocks", "10 blocks"}, 0, c -> c.scatterRadius, (c, v) -> c.scatterRadius = v, Mode.FURNITURE);
+            y = toggle(y, "Mix in other pieces from the same page and theme", c -> c.scatterMix, (c, v) -> c.scatterMix = v);
+        }
+        y = note(y, "Matching pieces line up end to end as you place them (hold Alt to place freely).");
         return y;
     }
 
@@ -605,8 +621,46 @@ public class BuildScreen extends Screen {
         });
     }
 
+    /** Draw the catalog at its own size (Settings -> Catalog size), separate from the game's GUI scale. */
+    private void applyScale() {
+        if (ClientPrefs.catalogScale <= 0) return;
+        com.mojang.blaze3d.platform.Window win = minecraft.getWindow();
+        int max = win.calculateScale(0, minecraft.isEnforceUnicode());
+        int want = Math.max(1, Math.min(max, ClientPrefs.catalogScale + 1));
+        if ((int) win.getGuiScale() != want) {
+            win.setGuiScale(want);
+            scaled = true;
+        }
+        width = win.getGuiScaledWidth();
+        height = win.getGuiScaledHeight();
+    }
+
+    private static String key(Tile t) {
+        return t.x + "," + t.y + "," + (t.furniture != null ? t.furniture.id : t.text) + "," + t.tip;
+    }
+
+    /** Ease a tile's lift towards 1 while pointed at (or focused), back to 0 otherwise. */
+    private int lift(Tile t, boolean over, float pt) {
+        if (!ClientPrefs.animations) return 0;
+        String k = key(t);
+        float a = lift.getOrDefault(k, 0f);
+        a += ((over ? 1f : 0f) - a) * Math.min(1f, pt * 0.45f);
+        if (a < 0.02f && !over) { lift.remove(k); return 0; }
+        lift.put(k, a);
+        return Math.round(a * 2);
+    }
+
+    private void hoverTick(Tile hovered) {
+        String k = hovered == null ? null : key(hovered);
+        if (k != null && !k.equals(lastHover) && ClientPrefs.sounds && System.currentTimeMillis() - lastTick > 45) {
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 1.9f, 0.18f));
+            lastTick = System.currentTimeMillis();
+        }
+        lastHover = k;
+    }
+
     private void drawCard(GuiGraphics g, Tile t, int y, boolean over) {
-        float cardYaw = 30 + (over ? spin * 3 : 0);
+        float cardYaw = 30 + (over && ClientPrefs.animations ? spin * 3 : 0);
         if (t.furniture != null) {
             MiniRender.draw(g, t.furniture, s, t.x + 1, y + 1, t.w - 2, t.h - 2, cardYaw, 25, 1f);
         } else if (t.block != null) {
@@ -681,6 +735,11 @@ public class BuildScreen extends Screen {
             });
             bx = addButton(bx, by, "↻ " + s.rotation * 90 + "°", "Rotate (R)", false, () -> s.rotation = (s.rotation + 1) % 4);
             bx = addButton(bx, by, "⇄", "Mirror (M)", s.mirror, () -> s.mirror = !s.mirror);
+            if (ff instanceof BlueprintFurniture)
+                bx = addButton(bx, by, "⇪", "Share: copy a code (and save a .simbuild file) that friends can import", false, () -> {
+                    Network.CHANNEL.sendToServer(new Network.SharePacket(ff.id));
+                    flash = "Making a share code...";
+                });
             if (ff instanceof BlueprintFurniture)
                 addButton(bx, by, "✖", "Delete this saved build", false, () -> {
                     Network.CHANNEL.sendToServer(new Network.DeletePacket(ff.id));
@@ -776,7 +835,7 @@ public class BuildScreen extends Screen {
     public void onFilesDrop(java.util.List<java.nio.file.Path> paths) {
         for (java.nio.file.Path p : paths) {
             String n = p.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
-            if ((n.endsWith(".txt") || n.endsWith(".snbt")) && SimBuildApi.importer() != null) {
+            if (n.endsWith(".simbuild") || ((n.endsWith(".txt") || n.endsWith(".snbt")) && SimBuildApi.importer() != null)) {
                 minecraft.setScreen(new ImportScreen(this, p));
                 return;
             }
@@ -839,7 +898,7 @@ public class BuildScreen extends Screen {
         // the look switch, left of the search box
         styleX = left + W - 150 - 58;
         boolean styleOver = mx >= styleX && mx < styleX + 52 && my >= top + 4 && my < top + 20;
-        Ui.button(g, font, styleX, top + 4, 52, 16, Ui.paper() ? "Classic" : "Paper", Ui.Color.WHITE, styleOver, false, true);
+        Ui.button(g, font, styleX, top + 4, 52, 16, "\u2699 Settings", Ui.Color.WHITE, styleOver, false, true);
         for (net.minecraft.client.gui.components.Renderable r : renderables)
             if (r instanceof EditBox b) Ui.field(g, b);
 
@@ -865,11 +924,14 @@ public class BuildScreen extends Screen {
             if (hy > viewTop - 12 && hy < viewTop + viewH) Ui.text(g, font, Ui.fix(h.text), h.x, hy, Ui.heading());
         }
         Tile hovered = null;
+        Tile focused = focus >= 0 && focus < tiles.size() ? tiles.get(focus) : null;
         for (Tile t : tiles) {
             int y = t.y + oy;
             if (y + t.h + 12 < viewTop || y > viewTop + viewH) continue;
             boolean over = my >= viewTop && my < viewTop + viewH && mx >= t.x && mx < t.x + t.w && my >= y && my < y + t.h;
             if (over) hovered = t;
+            y -= lift(t, over || t == focused, pt);
+            if (t == focused) g.renderOutline(t.x - 2, y - 2, t.w + 4, t.h + 4, Ui.paper() ? 0xFF2F5FB0 : 0xFFFFD34D);
             boolean card = t.furniture != null || t.block != null || t.sample != null;
             if (card) {
                 Ui.card(g, t.x, y, t.w, t.h, t.selected, over);
@@ -895,13 +957,15 @@ public class BuildScreen extends Screen {
             Ui.scrollbar(g, barX, viewTop, viewH, barY, barH, draggingScroll);
         }
 
+        hoverTick(hovered);
+        if (hovered == null && focused != null) hovered = focused;
         drawPreview(g, hovered, mx, my, pt);
 
         // footer
         String foot = toolHover != null ? toolHover : flash.isEmpty() ? toolHelp(s.mode) : "§a" + flash;
         Ui.footer(g, left, top + H - 15, W, 15);
         Ui.text(g, font, font.plainSubstrByWidth(Ui.fix(foot.replace("§a", Ui.paper() ? "§2" : "§a")), W - 200), left + 8, top + H - 11, Ui.muted());
-        String keys = "B close · Z/Y undo/redo · G Build Mode";
+        String keys = "B close · arrows+Enter pick · Tab tool · Z/Y undo/redo";
         Ui.text(g, font, keys, left + W - font.width(keys) - 8, top + H - 11, Ui.paper() ? 0xFFA89080 : 0xFF5A6B80);
 
         super.render(g, mx, my, pt);
@@ -913,7 +977,7 @@ public class BuildScreen extends Screen {
     // ================================================================== input
 
     private void click() {
-        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.2f, 0.35f));
+        if (ClientPrefs.sounds) minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.2f, 0.35f));
     }
 
     @Override
@@ -922,9 +986,7 @@ public class BuildScreen extends Screen {
         // switch between the paper and classic looks
         if (mx >= styleX && mx < styleX + 52 && my >= top + 4 && my < top + 20) {
             click();
-            ClientPrefs.paperUi = !ClientPrefs.paperUi;
-            ClientPrefs.save();
-            rebuildWidgets();
+            minecraft.setScreen(new SettingsScreen(this));
             return true;
         }
         // sidebar
@@ -965,6 +1027,7 @@ public class BuildScreen extends Screen {
         for (Tile t : tiles) {
             if (mx >= t.x && mx < t.x + t.w && my >= t.y + oy && my < t.y + oy + t.h) {
                 click();
+                focus = -1;
                 t.apply.accept(s);
                 if (t.furniture != null) flash = "Selected " + t.furniture.name + " – right-click in the world to place";
                 Tab want = tabFor(s.mode);
@@ -976,9 +1039,48 @@ public class BuildScreen extends Screen {
         return false;
     }
 
+    /** Keyboard: move focus to the nearest tile in a direction. */
+    private void moveFocus(int dx, int dy) {
+        if (tiles.isEmpty()) return;
+        if (focus < 0 || focus >= tiles.size()) {
+            focus = 0;
+            reveal();
+            return;
+        }
+        Tile cur = tiles.get(focus);
+        int cx = cur.x + cur.w / 2, cy = cur.y + cur.h / 2, best = -1;
+        double bestD = Double.MAX_VALUE;
+        for (int i = 0; i < tiles.size(); i++) {
+            if (i == focus) continue;
+            Tile t = tiles.get(i);
+            int tx = t.x + t.w / 2, ty = t.y + t.h / 2;
+            int along = dx != 0 ? (tx - cx) * dx : (ty - cy) * dy, across = dx != 0 ? Math.abs(ty - cy) : Math.abs(tx - cx);
+            if (along <= 2) continue;
+            // stay on the same row/column where possible
+            double d = along + across * 3.0;
+            if (d < bestD) { bestD = d; best = i; }
+        }
+        if (best >= 0) {
+            focus = best;
+            reveal();
+            if (ClientPrefs.sounds) minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 1.9f, 0.18f));
+        }
+    }
+
+    /** Scroll so the focused tile is in view. */
+    private void reveal() {
+        if (focus < 0 || focus >= tiles.size()) return;
+        Tile t = tiles.get(focus);
+        float maxScroll = Math.max(0, contentH - viewH);
+        int rel = t.y; // tiles are laid out in content space (0 = top of the list)
+        if (rel - 14 < scrollTarget) scrollTarget = Math.max(0, rel - 14);
+        else if (rel + t.h + 14 > scrollTarget + viewH) scrollTarget = Math.min(maxScroll, rel + t.h + 14 - viewH);
+    }
+
     private void setTab(Tab t) {
         if (tab != t) {
             tab = t;
+            focus = -1;
             scroll = scrollTarget = 0;
             rebuildWidgets();
         } else {
@@ -1025,7 +1127,43 @@ public class BuildScreen extends Screen {
         }
         if (typing) {
             if (key == 256) { onClose(); return true; }
+            // down from the search box goes into the results
+            if (key == 264 && search != null && search.isFocused() && !tiles.isEmpty()) {
+                search.setFocused(false);
+                setFocused(null);
+                focus = 0;
+                reveal();
+                return true;
+            }
             return super.keyPressed(key, scan, mods);
+        }
+        switch (key) {
+            case 262, 263, 264, 265 -> { // right, left, down, up
+                moveFocus(key == 262 ? 1 : key == 263 ? -1 : 0, key == 264 ? 1 : key == 265 ? -1 : 0);
+                return true;
+            }
+            case 257, 335, 32 -> { // enter, keypad enter, space
+                if (focus >= 0 && focus < tiles.size()) {
+                    Tile t = tiles.get(focus);
+                    click();
+                    t.apply.accept(s);
+                    if (t.furniture != null) flash = "Selected " + t.furniture.name + " – right-click in the world to place";
+                    Tab want = tabFor(s.mode);
+                    if (tab != Tab.STYLE && tab != Tab.EDIT && want != tab && t.furniture == null) { focus = -1; setTab(want); }
+                    else layout();
+                    return true;
+                }
+            }
+            case 258 -> { // tab: next / previous tool
+                int n = Mode.values().length, i = tab == Tab.STYLE ? -1 : s.mode.ordinal();
+                i = Math.floorMod(i + ((mods & 1) != 0 ? -1 : 1) + 1, n + 1) - 1;
+                click();
+                focus = -1;
+                if (i < 0) setTab(Tab.STYLE);
+                else { s.mode = Mode.values()[i]; setTab(tabFor(s.mode)); }
+                return true;
+            }
+            default -> {}
         }
         if (ClientModEvents.CATALOG.matches(key, scan)) {
             onClose();
@@ -1037,6 +1175,11 @@ public class BuildScreen extends Screen {
     @Override
     public void removed() {
         ClientPrefs.save();
+        // back to the game's own GUI scale
+        if (scaled) {
+            scaled = false;
+            minecraft.resizeDisplay();
+        }
     }
 
     @Override

@@ -44,6 +44,77 @@ public final class RealWorld {
         MinecraftForge.EVENT_BUS.addListener(RealWorld::aboutToStart);
         MinecraftForge.EVENT_BUS.addListener(RealWorld::started);
         MinecraftForge.EVENT_BUS.addListener(RealWorld::login);
+        MinecraftForge.EVENT_BUS.addListener(RealWorld::tick);
+    }
+
+    // ------------------------------------------------------------------ catalog builds on real plots
+
+    private static final java.util.Set<String> plotsDone = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static int tickCount;
+
+    private static String plotKey(RealMap.Plot p) {
+        return p.x() + "," + p.y() + "," + p.z();
+    }
+
+    /** Every second, place one waiting catalog build whose plot is loaded and has a player near it. */
+    private static void tick(net.minecraftforge.event.TickEvent.ServerTickEvent e) {
+        if (e.phase != net.minecraftforge.event.TickEvent.Phase.END || ++tickCount % 20 != 0) return;
+        MinecraftServer server = e.getServer();
+        RealChunkGenerator g = generator(server);
+        if (g == null || g.map == null || g.map.plots.isEmpty()) return;
+        ServerLevel level = server.overworld();
+        if (level.players().isEmpty()) return;
+        for (RealMap.Plot p : g.map.plots) {
+            if (plotsDone.contains(plotKey(p))) continue;
+            BlockPos at = new BlockPos(p.x(), p.y(), p.z());
+            boolean near = false;
+            for (ServerPlayer pl : level.players())
+                if (Math.abs(pl.getX() - at.getX()) < 96 && Math.abs(pl.getZ() - at.getZ()) < 96) { near = true; break; }
+            if (!near) continue;
+            com.simbuild.furniture.Furniture f = com.simbuild.furniture.FurnitureCatalog.byId(p.id());
+            if (f == null) { done(server, p); continue; }
+            net.minecraft.core.Direction facing = net.minecraft.core.Direction.from2DDataValue(switch (p.facing()) {
+                case 0 -> 2; case 1 -> 3; case 2 -> 0; default -> 1;
+            });
+            java.util.List<BlockPos> cells = f.cells(at, facing);
+            boolean loaded = true;
+            for (BlockPos c : cells) if (!level.hasChunkAt(c)) { loaded = false; break; }
+            if (!loaded) continue;
+            placePlot(level, f, at, facing);
+            done(server, p);
+            return; // one per second keeps it smooth
+        }
+    }
+
+    private static void placePlot(ServerLevel level, com.simbuild.furniture.Furniture f, BlockPos at, net.minecraft.core.Direction facing) {
+        com.simbuild.build.Edit e = new com.simbuild.build.Edit(level);
+        e.maxBlocks = 400_000;
+        com.simbuild.build.BuildSettings s = new com.simbuild.build.BuildSettings();
+        String err;
+        try {
+            if (f instanceof com.simbuild.blueprint.BlueprintFurniture bp) err = bp.place(e, at, facing, false);
+            else if (f.detailed()) {
+                com.simbuild.api.SimBuildApi.DetailProvider d = com.simbuild.api.SimBuildApi.detail();
+                if (d == null) return;
+                net.minecraftforge.common.util.FakePlayer fake = net.minecraftforge.common.util.FakePlayerFactory.getMinecraft(level);
+                fake.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                err = d.placeFurniture(fake, e, f, at, facing, new com.simbuild.api.SimBuildApi.Request(com.simbuild.build.Palette.Mode.FURNITURE,
+                        at.below(), at.below(), net.minecraft.core.Direction.UP, facing, 0, f.id, s));
+            } else err = ((com.simbuild.furniture.BlockFurniture) f).place(e, at, facing, s);
+            if (err == null && !e.tooBig()) e.apply();
+            else LOG.info("Skipped {} at {}: {}", f.id, at, err);
+        } catch (RuntimeException ex) {
+            LOG.warn("Couldn't place {} at {}", f.id, at, ex);
+        }
+    }
+
+    private static void done(MinecraftServer server, RealMap.Plot p) {
+        plotsDone.add(plotKey(p));
+        try {
+            Files.writeString(cache(server).resolve("plots_done.txt"), String.join("\n", plotsDone));
+        } catch (Exception ex) {
+            LOG.warn("Couldn't save placed plots", ex);
+        }
     }
 
     private static RealChunkGenerator generator(MinecraftServer server) {
@@ -70,8 +141,12 @@ public final class RealWorld {
                 status = msg;
                 LOG.info(msg);
             });
-            LOG.info("{}: {} buildings, {} roads, {} water, {} railways in {}s", g.settings.location().place(), g.map.buildings,
-                    g.map.roads, g.map.waters, g.map.rails, (System.currentTimeMillis() - t0) / 1000);
+            LOG.info("{}: {} buildings ({} as catalog builds), {} roads, {} water, {} railways in {}s", g.settings.location().place(), g.map.buildings,
+                    g.map.plots.size(), g.map.roads, g.map.waters, g.map.rails, (System.currentTimeMillis() - t0) / 1000);
+            plotsDone.clear();
+            Path doneFile = cache(e.getServer()).resolve("plots_done.txt");
+            if (Files.exists(doneFile))
+                for (String line : Files.readAllLines(doneFile)) if (!line.isBlank()) plotsDone.add(line.trim());
         } catch (Exception ex) {
             problem = "Couldn't load " + g.settings.location().place() + ": " + ex.getMessage()
                     + ". Check your internet connection and open the world again.";

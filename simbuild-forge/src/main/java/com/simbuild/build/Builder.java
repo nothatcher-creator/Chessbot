@@ -50,6 +50,7 @@ public final class Builder {
         String error = plan(edit, req, player);
         String what = req.mode() == Mode.FURNITURE && findFurniture(req.extra(), player) != null
                 ? findFurniture(req.extra(), player).name : req.mode().label();
+        if (req.mode() == Mode.FURNITURE && req.settings().scatter > 0) what = "Scattered " + what;
         commit(player, edit, error, what, soundBlock(req.mode(), req.settings()), req.a());
     }
 
@@ -193,16 +194,75 @@ public final class Builder {
         return preferred;
     }
 
-    private static String furniture(ServerPlayer player, Edit e, Request req) {
-        Furniture f = findFurniture(req.extra(), player);
-        if (f == null) return "Unknown item - pick one in the catalog.";
-        String problem = furnitureProblem(f, req.side());
-        if (problem != null) return problem;
-        boolean mirror = req.settings().mirror;
-        BlockPos origin = furnitureOrigin(e.world(), f, req.a(), req.side());
-        Direction facing = autoFace(e.world(), f, origin, furnitureFacing(f, req), req.settings());
-        if (blocked(e.world(), f.cells(origin, facing, mirror))) return "Not enough room for the " + f.name + ".";
-        if (f instanceof BlueprintFurniture bp) return bp.place(e, origin, facing, mirror);
+    /** One piece dropped by the scatter brush. */
+    public record Spot(Furniture furniture, BlockPos origin, Direction facing, boolean mirror) {}
+
+    /** Pieces the scatter brush may mix in: same page (and theme), floor pieces not much bigger than the one picked. */
+    private static List<Furniture> scatterPool(Furniture f, BuildSettings s) {
+        if (!s.scatterMix || f.category == Furniture.Category.SAVED) return List.of(f);
+        int max = Math.max(3, Math.max(f.width(), f.depth()));
+        List<Furniture> pool = new ArrayList<>();
+        for (Furniture o : FurnitureCatalog.list(f.category, f.detailed()))
+            if (o.group.equals(f.group) && o.mount == Furniture.Mount.FLOOR && o.width() <= max && o.depth() <= max) pool.add(o);
+        pool.sort(Comparator.comparing(o -> o.id));
+        return pool.isEmpty() ? List.of(f) : pool;
+    }
+
+    /**
+     * Where the scatter brush drops its pieces around a click: random spots on the ground nearby, each turned
+     * (and mirrored) at random. Seeded, so the client's preview and the server's build come out the same.
+     */
+    public static List<Spot> scatterSpots(BlockGetter world, Furniture f, BlockPos clicked, Direction side, BuildSettings s) {
+        int n = BuildSettings.SCATTER_COUNTS[s.scatter], rad = BuildSettings.SCATTER_RADII[s.scatterRadius];
+        List<Furniture> pool = scatterPool(f, s);
+        Random r = new Random(s.scatterSeed * 0x9E3779B97F4A7C15L ^ clicked.asLong());
+        BlockPos centre = furnitureOrigin(world, f, clicked, side);
+        List<Spot> out = new ArrayList<>();
+        Set<BlockPos> used = new HashSet<>();
+        for (int tries = 0; out.size() < n && tries < n * 10; tries++) {
+            Furniture p = pool.get(r.nextInt(pool.size()));
+            double ang = r.nextDouble() * Math.PI * 2, dist = Math.sqrt(r.nextDouble()) * rad;
+            int x = centre.getX() + (int) Math.round(Math.cos(ang) * dist), z = centre.getZ() + (int) Math.round(Math.sin(ang) * dist);
+            Direction facing = Direction.from2DDataValue(r.nextInt(4));
+            boolean mirror = r.nextBoolean();
+            BlockPos o = null;
+            for (int y = centre.getY() + 3; y >= centre.getY() - 4; y--) {
+                BlockPos c = new BlockPos(x, y, z);
+                if (world.getBlockState(c).canBeReplaced() && Plans.solid(world.getBlockState(c.below()))) {
+                    o = c;
+                    break;
+                }
+            }
+            if (o == null) continue;
+            List<BlockPos> cells = p.cells(o, facing, mirror);
+            if (blocked(world, cells) || cells.stream().anyMatch(used::contains)) continue;
+            used.addAll(cells);
+            out.add(new Spot(p, o, facing, mirror));
+        }
+        return out;
+    }
+
+    private static String scatter(ServerPlayer player, Edit e, Furniture f, Request req) {
+        if (f.mount != Furniture.Mount.FLOOR) return "The scatter brush only works with pieces that stand on the floor.";
+        if (req.side() == Direction.DOWN) return "Click the ground to scatter.";
+        List<Spot> spots = scatterSpots(e.world(), f, req.a(), req.side(), req.settings());
+        if (spots.isEmpty()) return "No room to scatter here.";
+        boolean preview = false;
+        for (Spot sp : spots) {
+            BuildSettings cs = req.settings().copy();
+            cs.mirror = sp.mirror();
+            cs.scatter = 0;
+            cs.autoFace = false;
+            Request one = new Request(Mode.FURNITURE, sp.origin().below(), sp.origin().below(), Direction.UP, sp.facing(), req.sub(), sp.furniture().id, cs);
+            String err = placeOne(player, e, sp.furniture(), sp.origin(), sp.facing(), one);
+            if ("preview".equals(err)) preview = true;
+            else if (err != null) return err;
+        }
+        return preview ? "preview" : null;
+    }
+
+    private static String placeOne(ServerPlayer player, Edit e, Furniture f, BlockPos origin, Direction facing, Request req) {
+        if (f instanceof BlueprintFurniture bp) return bp.place(e, origin, facing, req.settings().mirror);
         if (f.detailed()) {
             SimBuildApi.DetailProvider d = SimBuildApi.detail();
             if (d == null) return "This item needs the LittleTiles addon.";
@@ -210,6 +270,19 @@ public final class Builder {
             return d.placeFurniture(player, e, f, origin, facing, req);
         }
         return ((BlockFurniture) f).place(e, origin, facing, req.settings());
+    }
+
+    private static String furniture(ServerPlayer player, Edit e, Request req) {
+        Furniture f = findFurniture(req.extra(), player);
+        if (f == null) return "Unknown item - pick one in the catalog.";
+        String problem = furnitureProblem(f, req.side());
+        if (problem != null) return problem;
+        if (req.settings().scatter > 0) return scatter(player, e, f, req);
+        boolean mirror = req.settings().mirror;
+        BlockPos origin = furnitureOrigin(e.world(), f, req.a(), req.side());
+        Direction facing = autoFace(e.world(), f, origin, furnitureFacing(f, req), req.settings());
+        if (blocked(e.world(), f.cells(origin, facing, mirror))) return "Not enough room for the " + f.name + ".";
+        return placeOne(player, e, f, origin, facing, req);
     }
 
     // ---------------------------------------------------------------- undo

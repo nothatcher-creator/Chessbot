@@ -171,6 +171,8 @@ public class RealChunkGenerator extends ChunkGenerator {
             return;
         }
 
+        // a plot for a catalog build: flat ground at the building's floor height
+        if (t == RealMap.PLOT) g = m.base(x, z);
         boolean building = (t == RealMap.WALL || t == RealMap.INSIDE || t == RealMap.DOOR) && o.buildings() != RealSettings.Options.NONE;
         int base = building ? m.base(x, z) : g;
         int top = Math.max(g, base);
@@ -229,6 +231,15 @@ public class RealChunkGenerator extends ChunkGenerator {
     private void building(RealMap m, int x, int z, byte t, int g, int base, Sink out) {
         RealSettings.Options o = settings.options();
         Block[] mat = MATS[Math.floorMod(m.mat(x, z), MATS.length)];
+        int wc = m.wallColour(x, z), rc = m.roofColour(x, z);
+        if (wc > 0 || rc > 0) {
+            mat = mat.clone();
+            if (wc > 0) mat[0] = RealStyle.WALLS[(wc - 1) % RealStyle.WALLS.length];
+            if (rc > 0) {
+                Block[] r = RealStyle.ROOFS[(rc - 1) % RealStyle.ROOFS.length];
+                mat[1] = r[0]; mat[2] = r[1]; mat[3] = r[2];
+            }
+        }
         BlockState wall = mat[0].defaultBlockState(), floor = mat[4].defaultBlockState(), found = mat[5].defaultBlockState();
         int style = o.buildings();
         // foundation up to the floor where the ground slopes away
@@ -270,8 +281,11 @@ public class RealChunkGenerator extends ChunkGenerator {
         }
         out.set(roofY, mat[2].defaultBlockState());
         int rise = m.rise(x, z);
-        for (int y = roofY + 1; y <= roofY + rise; y++) out.set(y, mat[2].defaultBlockState());
         byte d = m.dir(x, z);
+        boolean gableEnd = (d & RealMap.GABLE) != 0;
+        d = (byte) (d & 7);
+        if (gableEnd && wallCol) out.set(roofY, wall);
+        for (int y = roofY + 1; y <= roofY + rise; y++) out.set(y, gableEnd && wallCol ? wall : mat[2].defaultBlockState());
         if (d == RealMap.FLAT) out.set(roofY + rise + 1, mat[3].defaultBlockState());
         else out.set(roofY + rise + 1, mat[1].defaultBlockState().setValue(StairBlock.FACING, DIRS[d]));
     }

@@ -22,7 +22,7 @@ public final class Modify {
     public enum Action {
         PAINT_WALL("Repaint wall", "Swap this wall's material for your wall choice"),
         PAINT_TRIM("Change trim", "Swap these posts/beams for your trim choice"),
-        REFLOOR("Re-floor", "Relay this floor with your floor + pattern"),
+        REFLOOR("Re-floor room", "Relay this room's whole floor with your floor + pattern"),
         REROOF("Change roof", "Swap the roof material, keeping its shape"),
         REGLASS("Change glass", "Swap this window's glass"),
         REWOOD("Change wood", "Change the wood of this piece of furniture"),
@@ -30,7 +30,9 @@ public final class Modify {
         ROTATE("Rotate", "Turn this piece of furniture 90 degrees"),
         REMOVE_OBJECT("Remove object", "Delete this piece of furniture"),
         REMOVE_SAME("Remove connected", "Delete every connected block of this exact type"),
-        LIGHT_ROOM("Light up room", "Hang lanterns from the ceiling all over this room");
+        LIGHT_ROOM("Light up room", "Hang lanterns from the ceiling all over this room"),
+        WALLPAPER_ROOM("Wallpaper room", "Repaint every wall of this room in your wall material"),
+        CARPET_ROOM("Carpet room", "Lay carpet in your fabric colour across the whole floor");
 
         public final String label, help;
         Action(String label, String help) { this.label = label; this.help = help; }
@@ -38,7 +40,7 @@ public final class Modify {
 
     private static final int LIMIT = 8192;
 
-    public static void handle(ServerPlayer player, Action action, BlockPos pos, BuildSettings s) {
+    public static void handle(ServerPlayer player, Action action, BlockPos pos, Direction side, BuildSettings s) {
         if (!Builder.checkPlayer(player, pos, pos)) return;
         ServerLevel level = player.serverLevel();
         BlockState clicked = level.getBlockState(pos);
@@ -48,7 +50,15 @@ public final class Modify {
             case PAINT_WALL -> replaceSame(e, pos, clicked, 48, st -> Blocksmith.swap(st, s.wall.block));
             case PAINT_TRIM -> s.trim.block == null ? "Pick a trim in the catalog first."
                     : replaceSame(e, pos, clicked, 48, st -> Blocksmith.swap(st, s.trim.block));
-            case REFLOOR -> refloor(e, pos, clicked, s);
+            case REFLOOR -> {
+                Rooms.Room r = side == Direction.UP ? Rooms.flood(level, pos.above()) : null;
+                yield r != null ? Rooms.refloor(e, r, s) : refloor(e, pos, clicked, s);
+            }
+            case WALLPAPER_ROOM, CARPET_ROOM -> {
+                Rooms.Room r = Rooms.around(level, pos, side);
+                if (r == null) yield "That isn't inside a closed room (check for gaps, open doorways or a missing ceiling).";
+                yield action == Action.CARPET_ROOM ? Rooms.carpet(e, r, s) : Rooms.wallpaper(e, r, s);
+            }
             case REROOF -> reroof(e, pos, clicked, s);
             case REGLASS -> reglass(e, pos, s);
             case REWOOD -> rename(e, pos, s, Modify::woodSwap);

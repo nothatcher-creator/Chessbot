@@ -28,12 +28,14 @@ public class ImportScreen extends Screen {
     private EditBox name;
     private volatile String text;
     private volatile Furniture preview;
-    private volatile String status = "Paste a LittleTiles export, choose a file, or drag one onto this window.";
+    private volatile String status = "Paste a share code or LittleTiles export, choose a file, or drag one here.";
+    /** True when the text is a SimBuild share code rather than a LittleTiles export. */
+    private volatile boolean shareCode;
     private volatile boolean busy;
     private float yaw = 30;
 
     public ImportScreen(Screen parent) {
-        super(Component.literal("Import LittleTiles Build"));
+        super(Component.literal("Import a Build"));
         this.parent = parent;
     }
 
@@ -59,10 +61,10 @@ public class ImportScreen extends Screen {
     private void choose() {
         String picked;
         try (MemoryStack stack = MemoryStack.stackPush()) {
-            PointerBuffer filters = stack.mallocPointer(3);
-            for (String f : new String[]{"*.txt", "*.snbt", "*.nbt.txt"}) filters.put(stack.UTF8(f));
-            filters.flip();
-            picked = TinyFileDialogs.tinyfd_openFileDialog("Choose a LittleTiles export", null, filters, "LittleTiles export text", false);
+            PointerBuffer all = stack.mallocPointer(4);
+            for (String f : new String[]{"*.simbuild", "*.txt", "*.snbt", "*.nbt.txt"}) all.put(stack.UTF8(f));
+            all.flip();
+            picked = TinyFileDialogs.tinyfd_openFileDialog("Choose a build to import", null, all, "SimBuild share file or LittleTiles export", false);
         } catch (Throwable t) {
             status = "§cCouldn't open a file picker - paste the text or drag the file here instead.";
             return;
@@ -76,7 +78,7 @@ public class ImportScreen extends Screen {
         CompletableFuture.runAsync(() -> {
             try {
                 String t = Files.readString(p, StandardCharsets.UTF_8);
-                String base = p.getFileName().toString().replaceAll("\\.(txt|snbt)$", "").replace('_', ' ');
+                String base = p.getFileName().toString().replaceAll("\\.(txt|snbt|simbuild)$", "").replace('_', ' ');
                 busy = false;
                 setText(t, base);
             } catch (Exception e) {
@@ -89,8 +91,37 @@ public class ImportScreen extends Screen {
     /** Read the text in the background (huge builds can take a moment) and show a preview. */
     private void setText(String t, String suggestedName) {
         SimBuildApi.LittleImporter imp = SimBuildApi.importer();
-        if (imp == null || t == null || t.isBlank()) {
+        if (t == null || t.isBlank()) {
             status = "§cNothing to import.";
+            return;
+        }
+        if (com.simbuild.blueprint.ShareCode.looksLikeCode(t)) {
+            busy = true;
+            status = "Reading the share code...";
+            CompletableFuture.runAsync(() -> {
+                try {
+                    com.simbuild.blueprint.Blueprint bp = com.simbuild.blueprint.Blueprint.load(
+                            com.simbuild.blueprint.ShareCode.decode(t), com.simbuild.blueprint.Blueprint.blockLookup());
+                    if (bp.entries.isEmpty()) throw new java.io.IOException("it has no blocks in it");
+                    Furniture f = new com.simbuild.blueprint.BlueprintFurniture(bp);
+                    text = t.strip();
+                    shareCode = true;
+                    preview = f;
+                    status = String.format("Share code: \"%s\" by %s · %d x %d x %d · %,d blocks", bp.name, bp.author, f.width(), f.height(), f.depth(), bp.entries.size());
+                    String n = suggestedName != null ? suggestedName : bp.name;
+                    if (minecraft != null) minecraft.execute(() -> { if (name.getValue().isBlank()) name.setValue(n); });
+                } catch (Exception e) {
+                    status = "§cThat share code didn't work: " + e.getMessage();
+                    preview = null;
+                    text = null;
+                } finally {
+                    busy = false;
+                }
+            });
+            return;
+        }
+        if (imp == null) {
+            status = "§cThat's not a share code (LittleTiles exports need the LittleTiles addon).";
             return;
         }
         busy = true;
@@ -99,6 +130,7 @@ public class ImportScreen extends Screen {
             try {
                 Furniture f = imp.create("preview_import", "Preview", t.trim());
                 text = t.trim();
+                shareCode = false;
                 preview = f;
                 status = String.format("%,d characters · %d x %d x %d blocks", text.length(), f.width(), f.height(), f.depth());
                 if (suggestedName != null && minecraft != null) minecraft.execute(() -> { if (name.getValue().isBlank()) name.setValue(suggestedName); });
@@ -115,6 +147,12 @@ public class ImportScreen extends Screen {
     private void add() {
         if (text == null || busy) return;
         String n = name.getValue().isBlank() ? "Imported build" : name.getValue().strip();
+        if (shareCode) {
+            // the server checks it, adds it to My Builds and sends it to everyone
+            Network.ImportPacket.send(n, text);
+            onClose();
+            return;
+        }
         SimBuildApi.LittleImporter imp = SimBuildApi.importer();
         try {
             // show it in this player's catalog straight away; the server keeps its own copy
@@ -141,7 +179,7 @@ public class ImportScreen extends Screen {
         int cx = width / 2, top = height / 2 - 120;
         Ui.window(g, cx - 160, top, 320, 242);
         Ui.titleBar(g, cx - 156, top + 3, 312, 15);
-        Ui.centred(g, font, "§lImport LittleTiles Build", cx, top + 7, Ui.titleText());
+        Ui.centred(g, font, "§lImport a Build", cx, top + 7, Ui.titleText());
         Ui.inset(g, cx - 150, top + 48, 300, 120);
         yaw += pt * 0.8f;
         Furniture f = preview;

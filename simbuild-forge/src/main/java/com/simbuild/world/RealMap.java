@@ -14,7 +14,9 @@ import java.util.*;
  */
 public final class RealMap {
     public static final byte NONE = 0, PARK = 1, FOREST = 2, FIELD = 3, SAND = 4, WATER = 5, SIDEWALK = 6, ROAD = 7, LINE = 8,
-            PATH = 9, RAIL = 10, PLAZA = 11, WALL = 12, INSIDE = 13, DOOR = 14;
+            PATH = 9, RAIL = 10, PLAZA = 11, WALL = 12, INSIDE = 13, DOOR = 14, PLOT = 15;
+    /** Added to a roof direction on gable-end walls: the wall carries on up to the roof line. */
+    public static final byte GABLE = 8;
     /** Roof directions: stairs facing north/east/south/west, or a flat top. */
     public static final byte N = 0, E = 1, S = 2, W = 3, FLAT = 4;
 
@@ -25,7 +27,7 @@ public final class RealMap {
     private static final class Cols {
         final byte[] type = new byte[256];
         short[] base;
-        byte[] height, mat, rise, dir;
+        byte[] height, mat, rise, dir, wcol, rcol;
 
         void building() {
             if (base != null) return;
@@ -34,6 +36,8 @@ public final class RealMap {
             mat = new byte[256];
             rise = new byte[256];
             dir = new byte[256];
+            wcol = new byte[256];
+            rcol = new byte[256];
         }
     }
 
@@ -55,6 +59,15 @@ public final class RealMap {
     private final Elevation elev;
     private final double elevCentre;
     public int buildings, roads, waters, rails;
+
+    /** A real building swapped for a matching catalog build: which one, where its origin goes, which way it faces (0-3 = N E S W). */
+    public record Plot(String id, int x, int y, int z, int facing) {}
+    /** Catalog builds to place on real plots once their chunks are loaded. */
+    public final List<Plot> plots = new ArrayList<>();
+    /** Points of interest (shops, banks...) by cell. */
+    private final Map<Long, JsonObject> pois = new HashMap<>();
+    private record Pending(Shape shape, Set<Long> cells, int base, List<String> candidates) {}
+    private final List<Pending> pending = new ArrayList<>();
 
     private RealMap(String name, int x0, int z0, int x1, int z1, RealSettings.Options opt, Elevation elev) {
         this.name = name;
@@ -107,6 +120,18 @@ public final class RealMap {
         return c == null || c.rise == null ? 0 : c.rise[idx(x, z)];
     }
 
+    /** Real wall colour (index + 1 into RealStyle.WALLS), or 0. */
+    public int wallColour(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.wcol == null ? 0 : c.wcol[idx(x, z)];
+    }
+
+    /** Real roof colour (index + 1 into RealStyle.ROOFS), or 0. */
+    public int roofColour(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.rcol == null ? 0 : c.rcol[idx(x, z)];
+    }
+
     public byte dir(int x, int z) {
         Cols c = cols(x, z);
         return c == null || c.dir == null ? FLAT : c.dir[idx(x, z)];
@@ -143,6 +168,8 @@ public final class RealMap {
         c.mat[i] = (byte) mat;
         c.rise[i] = 0;
         c.dir[i] = FLAT;
+        c.wcol[i] = 0;
+        c.rcol[i] = 0;
     }
 
     private void putBase(int x, int z, int base) {
@@ -324,6 +351,11 @@ public final class RealMap {
             JsonObject o = e.getAsJsonObject();
             if (!o.has("tags")) continue;
             JsonObject t = o.getAsJsonObject("tags");
+            if (o.has("lat") && o.has("lon")) {
+                int px = (int) Math.round((o.get("lon").getAsDouble() - loc.lon()) * mx), pz = (int) Math.round(-(o.get("lat").getAsDouble() - loc.lat()) * mz);
+                m.pois.put(pack(px, pz), t);
+                continue;
+            }
             List<int[][]> r = rings(o, loc.lat(), loc.lon());
             if (r.isEmpty()) continue;
             Shape s = new Shape(r, t, o.has("id") ? o.get("id").getAsLong() : r.hashCode());
@@ -406,6 +438,7 @@ public final class RealMap {
             m.rails++;
         }
         if (opt.buildings() != RealSettings.Options.NONE) for (Shape s : buildings) m.building(s);
+        m.placePlots();
         return m;
     }
 
@@ -445,9 +478,30 @@ public final class RealMap {
         for (long k : edge) { sx += ux(k); sz += uz(k); }
         int base = terrain((int) (sx / edge.size()), (int) (sz / edge.size()));
         int mat = material(type, s.id);
+        // real materials, colours and roof shapes (new worlds only, so older ones keep generating the same)
+        boolean real = opt.detailed();
+        int realMat = real ? RealStyle.material(tag(s.tags, "building:material")) : -1;
+        if (realMat >= 0) mat = realMat;
         for (long k : inside) putBuilding(ux(k), uz(k), INSIDE, base, h, mat);
         for (long k : edge) putBuilding(ux(k), uz(k), WALL, base, h, mat);
         buildings++;
+        int wc = RealStyle.wall(tag(s.tags, "building:colour"));
+        int rc = RealStyle.roof(tag(s.tags, "roof:colour"));
+        if (rc == 0) rc = RealStyle.roofMaterial(tag(s.tags, "roof:material"));
+        if (real && (wc != 0 || rc != 0)) {
+            for (long k : inside) { Cols c = colsFor(ux(k), uz(k)); c.wcol[idx(ux(k), uz(k))] = (byte) wc; c.rcol[idx(ux(k), uz(k))] = (byte) rc; }
+            for (long k : edge) { Cols c = colsFor(ux(k), uz(k)); c.wcol[idx(ux(k), uz(k))] = (byte) wc; c.rcol[idx(ux(k), uz(k))] = (byte) rc; }
+        }
+        if (opt.detailed() && style == RealSettings.Options.FULL) {
+            JsonObject poi = null;
+            for (long k : inside) if ((poi = pois.get(k)) != null) break;
+            List<String> cand = RealPlots.candidates(type, s.tags, poi);
+            if (!cand.isEmpty()) {
+                Set<Long> cells = new HashSet<>(inside);
+                cells.addAll(edge);
+                pending.add(new Pending(s, cells, base, cand));
+            }
+        }
 
         // a doorway in the middle of the longest wall
         if (opt.doors() && style == RealSettings.Options.FULL) {
@@ -466,9 +520,19 @@ public final class RealMap {
 
         // roof: distance from the outer wall, so any shape gets a neat hip roof
         if (style != RealSettings.Options.FULL) return;
-        boolean pitch = opt.pitchedRoofs() && pitched(type, inside.size(), h);
+        String roofShape = real ? tag(s.tags, "roof:shape") : "";
+        boolean pitch = opt.pitchedRoofs() && (roofShape.isEmpty() ? pitched(type, inside.size(), h) : !roofShape.equals("flat"));
         Set<Long> all = new HashSet<>(inside);
         all.addAll(edge);
+        boolean gable = switch (roofShape) {
+            case "gabled", "saltbox", "gambrel", "half-hipped", "round", "skillion" -> true;
+            case "" -> real && RealPlots.houseLike(type) && inside.size() < 400 && (s.id & 1) == 0;
+            default -> false;
+        };
+        if (pitch && gable) {
+            gableRoof(all, edge, h);
+            return;
+        }
         Map<Long, Integer> dist = new HashMap<>();
         ArrayDeque<Long> q = new ArrayDeque<>();
         for (long k : edge) { dist.put(k, 0); q.add(k); }
@@ -498,6 +562,72 @@ public final class RealMap {
             }
             c.dir[i] = dir;
         }
+    }
+
+    /** A gable roof: slopes rise from the two long sides; the short ends are walls up to the roof line. */
+    private void gableRoof(Set<Long> all, Set<Long> edge, int h) {
+        int bx0 = Integer.MAX_VALUE, bx1 = Integer.MIN_VALUE, bz0 = Integer.MAX_VALUE, bz1 = Integer.MIN_VALUE;
+        for (long k : all) { bx0 = Math.min(bx0, ux(k)); bx1 = Math.max(bx1, ux(k)); bz0 = Math.min(bz0, uz(k)); bz1 = Math.max(bz1, uz(k)); }
+        boolean ridgeAlongX = bx1 - bx0 >= bz1 - bz0;
+        // across the ridge: north/south when the ridge runs east-west, else west/east
+        int ax = ridgeAlongX ? 0 : 1, az = ridgeAlongX ? 1 : 0;
+        byte lo = ridgeAlongX ? N : W, hi = ridgeAlongX ? S : E;
+        int cap = Math.max(1, Math.min(7, h / 2 + 1));
+        for (long k : all) {
+            int x = ux(k), z = uz(k);
+            int a = 0, b = 0;
+            while (all.contains(pack(x - ax * (a + 1), z - az * (a + 1)))) a++;
+            while (all.contains(pack(x + ax * (b + 1), z + az * (b + 1)))) b++;
+            int d = Math.min(a, b);
+            Cols c = colsFor(x, z);
+            c.building();
+            int i = idx(x, z);
+            c.rise[i] = (byte) Math.min(d, cap);
+            byte dir = d >= cap || a == b ? FLAT : a < b ? hi : lo;
+            // a wall cell that isn't on a long side is a gable end
+            if (edge.contains(k) && d > 0) dir = (byte) (dir | GABLE);
+            c.dir[i] = dir;
+        }
+    }
+
+    /** Swap matching real buildings for catalog builds, where one fits the plot. */
+    private void placePlots() {
+        Set<Long> claimed = new HashSet<>();
+        for (Pending p : pending) {
+            int bx0 = Integer.MAX_VALUE, bx1 = Integer.MIN_VALUE, bz0 = Integer.MAX_VALUE, bz1 = Integer.MIN_VALUE;
+            for (long k : p.cells) { bx0 = Math.min(bx0, ux(k)); bx1 = Math.max(bx1, ux(k)); bz0 = Math.min(bz0, uz(k)); bz1 = Math.max(bz1, uz(k)); }
+            int cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2;
+            int facingRoad = nearestRoad(cx, cz, Math.max(bx1 - bx0, bz1 - bz0) / 2 + 40);
+            RealPlots.Fit fit = RealPlots.fit(p.candidates, bx1 - bx0 + 1, bz1 - bz0 + 1, facingRoad, p.shape.id, (x, z) -> {
+                long k = pack(cx + x, cz + z);
+                if (claimed.contains(k)) return false;
+                if (p.cells.contains(k)) return true;
+                byte t = type(cx + x, cz + z);
+                return t == NONE || t == PARK || t == FIELD || t == FOREST || t == SAND || t == PLAZA;
+            });
+            if (fit == null) continue;
+            for (long k : p.cells) putBuilding(ux(k), uz(k), PLOT, p.base, 0, 0);
+            for (int x = fit.x0(); x <= fit.x1(); x++)
+                for (int z = fit.z0(); z <= fit.z1(); z++) {
+                    putBuilding(cx + x, cz + z, PLOT, p.base, 0, 0);
+                    claimed.add(pack(cx + x, cz + z));
+                }
+            plots.add(new Plot(fit.id(), cx + fit.ox(), p.base + 1, cz + fit.oz(), fit.facing()));
+        }
+        pending.clear();
+        pois.clear();
+    }
+
+    /** Which way (0-3 = N E S W) the nearest road or pavement is from a point. */
+    private int nearestRoad(int x, int z, int reach) {
+        int[][] nb = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        int best = 2, bestD = Integer.MAX_VALUE;
+        for (int o = 0; o < 4; o++)
+            for (int d = 1; d < reach && d < bestD; d++) {
+                byte t = type(x + nb[o][0] * d, z + nb[o][1] * d);
+                if (t == ROAD || t == SIDEWALK || t == LINE || t == PATH) { bestD = d; best = o; break; }
+            }
+        return best;
     }
 
     /** A road near the middle to start on, as {x, y, z}. */

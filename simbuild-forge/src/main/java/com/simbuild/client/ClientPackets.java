@@ -24,4 +24,25 @@ public final class ClientPackets {
         }
         ClientBuild.invalidatePreview();
     }
+
+    /** A saved build arrived in full: turn it into a share code on the clipboard and a .simbuild file. */
+    public static void share(com.simbuild.net.Network.ShareDataPacket p) {
+        Minecraft mc = Minecraft.getInstance();
+        String code = com.simbuild.blueprint.ShareCode.encode(p.data());
+        mc.keyboardHandler.setClipboard(code);
+        String where = "";
+        try {
+            java.nio.file.Path dir = mc.gameDirectory.toPath().resolve("config/simbuild/shared");
+            java.nio.file.Files.createDirectories(dir);
+            java.nio.file.Path file = dir.resolve(com.simbuild.blueprint.ShareCode.fileName(p.name()));
+            java.nio.file.Files.writeString(file, code + System.lineSeparator());
+            where = " and saved to config/simbuild/shared/" + file.getFileName();
+        } catch (Exception e) {
+            where = " (couldn't save the file: " + e.getMessage() + ")";
+        }
+        if (mc.player != null)
+            mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("Share code for \"" + p.name() + "\" copied to the clipboard ("
+                    + String.format("%,d", code.length()) + " characters)" + where + ". Friends add it with Import in the catalog.")
+                    .withStyle(net.minecraft.ChatFormatting.GREEN), false);
+    }
 }

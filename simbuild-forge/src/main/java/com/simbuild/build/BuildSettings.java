@@ -94,6 +94,16 @@ public class BuildSettings {
     public int imgWidth = 2;
     public int imgSense = 1;
     public boolean imgFloors = true, imgColors = true, imgInvert = false;
+    /** LittleTiles builds: repaint their main colour in the fabric colour. */
+    public boolean paint = false;
+    // scatter brush (furniture): how many pieces, how far, mix pieces from the same theme
+    public static final int[] SCATTER_COUNTS = {0, 3, 6, 10, 16};
+    public static final int[] SCATTER_RADII = {3, 6, 10};
+    public int scatter = 0;
+    public int scatterRadius = 1;
+    public boolean scatterMix = true;
+    /** Picks where scattered pieces land; changed after every placement so the preview and the build agree. */
+    public int scatterSeed = 1;
     /** Selected furniture / saved build id (sent separately as a string). */
     public String furniture = "sofa";
 
@@ -122,7 +132,8 @@ public class BuildSettings {
                 road.ordinal(), roadWidth, roadLines ? 1 : 0, roadSidewalk ? 1 : 0, roadLamps ? 1 : 0,
                 land.ordinal(), sign.ordinal(), signGlow ? 1 : 0, letters.ordinal(),
                 townRadius, townStyle.ordinal(), townRoads ? 1 : 0, townScale,
-                imgWidth, imgSense, imgFloors ? 1 : 0, imgColors ? 1 : 0, imgInvert ? 1 : 0};
+                imgWidth, imgSense, imgFloors ? 1 : 0, imgColors ? 1 : 0, imgInvert ? 1 : 0,
+                paint ? 1 : 0, scatter, scatterRadius, scatterMix ? 1 : 0, scatterSeed};
     }
 
     /** Untrusted input from the network: every index is wrapped/clamped into range. */
@@ -190,6 +201,12 @@ public class BuildSettings {
         s.imgFloors = a[58] != 0;
         s.imgColors = a[59] != 0;
         s.imgInvert = a[60] != 0;
+        if (a.length < 66) return s;
+        s.paint = a[61] != 0;
+        s.scatter = clamp(a[62], 0, SCATTER_COUNTS.length - 1);
+        s.scatterRadius = clamp(a[63], 0, SCATTER_RADII.length - 1);
+        s.scatterMix = a[64] != 0;
+        s.scatterSeed = a[65];
         return s;
     }
 

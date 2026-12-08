@@ -42,7 +42,7 @@ public record RealSettings(Location location, Options options) {
     /** What to build. */
     public record Options(int buildings, boolean pitchedRoofs, boolean windows, boolean floors, boolean doors,
                           boolean roads, boolean pavements, boolean water, boolean rail, boolean parks, boolean trees,
-                          boolean realTerrain, double hillScale, int outside, int groundY) {
+                          boolean realTerrain, double hillScale, int outside, int groundY, boolean detailed) {
         public static final int NONE = 0, FLAT_OUTLINE = 1, FLAT_MAP = 2, LOW = 3, FULL = 4;
         public static final int OUT_GRASS = 0, OUT_FOREST = 1, OUT_OCEAN = 2;
 
@@ -61,11 +61,12 @@ public record RealSettings(Location location, Options options) {
                 Codec.BOOL.optionalFieldOf("real_terrain", false).forGetter(Options::realTerrain),
                 Codec.DOUBLE.optionalFieldOf("hill_scale", 1.0).forGetter(Options::hillScale),
                 Codec.INT.optionalFieldOf("outside", OUT_GRASS).forGetter(Options::outside),
-                Codec.INT.optionalFieldOf("ground_y", 64).forGetter(Options::groundY)
+                Codec.INT.optionalFieldOf("ground_y", 64).forGetter(Options::groundY),
+                Codec.BOOL.optionalFieldOf("detailed", false).forGetter(Options::detailed)
         ).apply(i, Options::new));
 
         public static Options defaults() {
-            return new Options(FULL, true, true, true, true, true, true, true, true, true, true, false, 1.0, OUT_GRASS, 64);
+            return new Options(FULL, true, true, true, true, true, true, true, true, true, true, false, 1.0, OUT_GRASS, 64, true);
         }
     }
 

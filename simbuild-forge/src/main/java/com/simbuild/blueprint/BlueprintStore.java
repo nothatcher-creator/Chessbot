@@ -97,6 +97,73 @@ public class BlueprintStore extends SavedData {
         player.displayClientMessage(Component.literal("Deleted \"" + f.name + "\"").withStyle(ChatFormatting.YELLOW), true);
     }
 
+    /** Send a saved build in full to the player, to turn into a share code. */
+    public static void share(ServerPlayer player, String id) {
+        BlueprintFurniture f = get(player.server).byId.get(id);
+        if (f == null) {
+            Builder.fail(player, "That saved build is gone.");
+            return;
+        }
+        try {
+            byte[] gz = ShareCode.pack(f.blueprint.save(true));
+            if (gz.length > Network.ShareDataPacket.MAX) {
+                Builder.fail(player, "That build is too big to share as a code.");
+                return;
+            }
+            Network.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Network.ShareDataPacket(f.name, gz));
+        } catch (java.io.IOException e) {
+            Builder.fail(player, "Couldn't make a share code: " + e.getMessage());
+        }
+    }
+
+    /** Blocks only operators may bring in through a share code (they could carry commands or spawn anything). */
+    private static boolean restricted(net.minecraft.world.level.block.state.BlockState st) {
+        net.minecraft.world.level.block.Block b = st.getBlock();
+        return b instanceof net.minecraft.world.level.block.CommandBlock || b instanceof net.minecraft.world.level.block.StructureBlock
+                || b instanceof net.minecraft.world.level.block.JigsawBlock || b instanceof net.minecraft.world.level.block.SpawnerBlock;
+    }
+
+    /** Add a build from a share code to this world's saved builds. */
+    public static void importShared(ServerPlayer player, String rawName, String code) {
+        if (!player.isCreative()) return;
+        BlueprintStore store = get(player.server);
+        if (store.byId.size() >= MAX_BLUEPRINTS) {
+            Builder.fail(player, "This world already has " + MAX_BLUEPRINTS + " saved builds. Delete some first.");
+            return;
+        }
+        Blueprint in;
+        try {
+            in = Blueprint.load(ShareCode.decode(code), Blueprint.blockLookup());
+        } catch (Exception e) {
+            Builder.fail(player, "That share code didn't work: " + e.getMessage());
+            return;
+        }
+        boolean op = player.hasPermissions(2);
+        List<Blueprint.Entry> entries = new ArrayList<>();
+        int dropped = 0;
+        for (Blueprint.Entry e : in.entries) {
+            if (e.r() >= Blueprint.MAX_SIZE || e.y() >= Blueprint.MAX_SIZE || e.f() >= Blueprint.MAX_SIZE) { dropped++; continue; }
+            if (!op && restricted(e.state())) { dropped++; continue; }
+            entries.add(e);
+            if (entries.size() >= Blueprint.MAX_BLOCKS) break;
+        }
+        if (entries.isEmpty()) {
+            Builder.fail(player, "That share code has no blocks in it.");
+            return;
+        }
+        String name = rawName == null || rawName.isBlank() ? in.name : rawName.strip();
+        if (name.isBlank()) name = "Shared build";
+        if (name.length() > 32) name = name.substring(0, 32);
+        String id = UUID.randomUUID().toString().substring(0, 8);
+        String author = in.author.isBlank() ? player.getGameProfile().getName() : in.author;
+        Blueprint bp = new Blueprint(id, name, author, entries);
+        store.byId.put(PREFIX + id, new BlueprintFurniture(bp));
+        store.setDirty();
+        Network.CHANNEL.send(PacketDistributor.ALL.noArg(), Network.BlueprintPacket.add(bp));
+        player.displayClientMessage(Component.literal("Added \"" + name + "\" to My Builds (" + entries.size() + " blocks"
+                + (dropped > 0 ? ", " + dropped + " left out" : "") + ")").withStyle(ChatFormatting.GREEN), false);
+    }
+
     /** Send the whole list to someone who just joined. */
     public static void syncTo(ServerPlayer player) {
         Network.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), Network.BlueprintPacket.clear());

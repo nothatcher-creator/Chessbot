@@ -31,7 +31,7 @@ public final class Imports {
 
     static void receive(ServerPlayer player, String name, int index, int total, byte[] part) {
         SimBuildApi.LittleImporter imp = SimBuildApi.importer();
-        if (imp == null || !player.isCreative()) return;
+        if (!player.isCreative()) return;
         Upload u = UPLOADS.get(player.getUUID());
         if (index == 0 || u == null) {
             u = new Upload(name, total, new ByteArrayOutputStream(), new int[]{0});
@@ -52,6 +52,14 @@ public final class Imports {
         if (u.next()[0] < total) return;
         UPLOADS.remove(player.getUUID());
         String text = u.data().toString(StandardCharsets.UTF_8);
+        if (com.simbuild.blueprint.ShareCode.looksLikeCode(text)) {
+            com.simbuild.blueprint.BlueprintStore.importShared(player, u.name(), text);
+            return;
+        }
+        if (imp == null) {
+            Builder.fail(player, "LittleTiles imports need the SimBuild LittleTiles addon on the server.");
+            return;
+        }
         String slug = SimBuildApi.slug(u.name());
         try {
             Furniture f = imp.create("user_" + slug, u.name(), text);

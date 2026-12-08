@@ -92,6 +92,8 @@ public final class RealData {
                 "relation[landuse=forest];" +
                 "way[leisure~\"^(park|garden|pitch|playground|golf_course|nature_reserve|common)$\"];relation[leisure=park];" +
                 "way[amenity=parking];" +
+                "node[shop];node[amenity~\"^(bank|pharmacy|fuel|restaurant|fast_food|cafe|pub|bar|place_of_worship|fire_station|courthouse|townhall|library|post_office)$\"];" +
+                "node[tourism=museum];node[railway=station];" +
                 ");out geom tags;", a[0], a[2], a[1], a[3]);
     }
 
@@ -115,6 +117,7 @@ public final class RealData {
         int ny = (int) Math.ceil((a[1] - a[0]) / step), nx = (int) Math.ceil((a[3] - a[2]) / step);
         Map<Long, double[]> nodes = new HashMap<>();
         Map<Long, JsonObject> ways = new LinkedHashMap<>(), relations = new LinkedHashMap<>();
+        JsonArray out = new JsonArray();
         int done = 0;
         for (int iy = 0; iy < ny; iy++)
             for (int ix = 0; ix < nx; ix++) {
@@ -127,7 +130,13 @@ public final class RealData {
                     JsonObject o = e.getAsJsonObject();
                     long id = o.get("id").getAsLong();
                     switch (o.get("type").getAsString()) {
-                        case "node" -> nodes.put(id, new double[]{o.get("lat").getAsDouble(), o.get("lon").getAsDouble()});
+                        case "node" -> {
+                            nodes.put(id, new double[]{o.get("lat").getAsDouble(), o.get("lon").getAsDouble()});
+                            if (o.has("tags")) {
+                                JsonObject t = o.getAsJsonObject("tags");
+                                if (t.has("shop") || t.has("amenity") || t.has("tourism") || t.has("railway")) out.add(o);
+                            }
+                        }
                         case "way" -> ways.put(id, o);
                         case "relation" -> relations.put(id, o);
                         default -> {}
@@ -135,7 +144,6 @@ public final class RealData {
                 }
             }
         Map<Long, JsonArray> geom = new HashMap<>();
-        JsonArray out = new JsonArray();
         for (JsonObject w : ways.values()) {
             JsonArray g = new JsonArray();
             for (JsonElement n : w.getAsJsonArray("nodes")) {
