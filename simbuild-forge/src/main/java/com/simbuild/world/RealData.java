@@ -48,8 +48,12 @@ public final class RealData {
      * Load the place's plan: from the world's cache if it's there, otherwise download (and cache) it.
      * @param log progress messages
      */
+    /** Something the player should know about the last load (shown in chat when they join), or null. */
+    public static volatile String warning;
+
     public static RealMap load(RealSettings s, Path cacheDir, Consumer<String> log) throws Exception {
         Files.createDirectories(cacheDir);
+        warning = null;
         Path osmFile = cacheDir.resolve("osm.json"), elevFile = cacheDir.resolve("elevation.json"), keyFile = cacheDir.resolve("key.txt");
         String key = s.areaKey();
         boolean haveMap = Files.exists(osmFile) && Files.exists(keyFile) && Files.readString(keyFile).equals(key);
@@ -72,6 +76,8 @@ public final class RealData {
                     Files.writeString(elevFile, writeElevation(elev));
                 } catch (Exception e) {
                     log.accept("Couldn't get ground heights (" + e.getMessage() + ") - the ground will be flat");
+                    warning = "Couldn't download ground heights (" + e.getMessage() + "), so this town is flat. "
+                            + "Make a new world to try Real hills again later.";
                 }
             }
         }
@@ -189,41 +195,87 @@ public final class RealData {
 
     // ------------------------------------------------------------------ ground heights
 
+    /** Most time to spend waiting on busy height services before giving up and using flat ground. */
+    private static final long HEIGHT_BUDGET_MS = 150_000;
+
     static RealMap.Elevation elevation(RealSettings.Location loc, double[] a, Consumer<String> log) throws Exception {
         double mx = 111320.0 * Math.cos(Math.toRadians(loc.lat())), mz = 110540.0;
         int x0 = (int) Math.floor((a[2] - loc.lon()) * mx) - 64, x1 = (int) Math.ceil((a[3] - loc.lon()) * mx) + 64;
         int z0 = (int) Math.floor(-(a[1] - loc.lat()) * mz) - 64, z1 = (int) Math.ceil(-(a[0] - loc.lat()) * mz) + 64;
-        int spacing = Math.max(30, (int) Math.ceil(Math.sqrt((double) (x1 - x0) * (z1 - z0) / 1200.0)));
+        // about 600 points: few enough requests for the free services, smoothed between them anyway
+        int spacing = Math.max(40, (int) Math.ceil(Math.sqrt((double) (x1 - x0) * (z1 - z0) / 600.0)));
         int nx = (x1 - x0) / spacing + 2, nz = (z1 - z0) / spacing + 2;
         float[] v = new float[nx * nz];
         int total = nx * nz;
+        long deadline = System.currentTimeMillis() + HEIGHT_BUDGET_MS;
+        boolean useBackup = false;
         for (int start = 0; start < total; start += 100) {
-            StringBuilder lats = new StringBuilder(), lons = new StringBuilder();
             int end = Math.min(total, start + 100);
+            double[] lats = new double[end - start], lons = new double[end - start];
             for (int i = start; i < end; i++) {
                 int gx = i % nx, gz = i / nx;
-                double lat = loc.lat() - (z0 + gz * spacing) / mz, lon = loc.lon() + (x0 + gx * spacing) / mx;
-                if (i > start) { lats.append(','); lons.append(','); }
-                lats.append(String.format(Locale.ROOT, "%.5f", lat));
-                lons.append(String.format(Locale.ROOT, "%.5f", lon));
+                lats[i - start] = loc.lat() - (z0 + gz * spacing) / mz;
+                lons[i - start] = loc.lon() + (x0 + gx * spacing) / mx;
             }
-            if (start % 1000 == 0) log.accept("Downloading ground heights " + start * 100 / total + "%...");
-            String url = "https://api.open-meteo.com/v1/elevation?latitude=" + lats + "&longitude=" + lons;
-            JsonArray e = null;
-            for (int attempt = 0; e == null; attempt++) {
+            log.accept("Downloading ground heights " + start * 100 / total + "%...");
+            float[] got = null;
+            for (int attempt = 0; got == null; attempt++) {
                 try {
-                    e = JsonParser.parseString(get(url, 60)).getAsJsonObject().getAsJsonArray("elevation");
-                } catch (IllegalStateException busy) {
-                    // free service: back off when it says "too many requests"
-                    if (attempt >= 5 || !busy.getMessage().contains("429")) throw busy;
-                    log.accept("  ground height service is busy, waiting " + (10 << attempt) + "s...");
-                    Thread.sleep(10_000L << attempt);
+                    got = useBackup ? openTopoData(lats, lons) : openMeteo(lats, lons);
+                } catch (Exception busy) {
+                    long left = deadline - System.currentTimeMillis();
+                    if (!useBackup && (attempt >= 1 || left <= 0)) {
+                        // the main service is busy (common on phone networks, which share one address): try the other one
+                        log.accept("  ground height service is busy (" + busy.getMessage() + "), trying another one...");
+                        useBackup = true;
+                        attempt = -1;
+                        continue;
+                    }
+                    if (left <= 0 || attempt >= 3) throw new IllegalStateException("height services are busy right now");
+                    long wait = Math.min(left, 5_000L << attempt);
+                    log.accept("  ground height service is busy, waiting " + wait / 1000 + "s...");
+                    Thread.sleep(wait);
                 }
             }
-            for (int i = start; i < end; i++) v[i] = e.get(i - start).getAsFloat();
-            Thread.sleep(1200);
+            System.arraycopy(got, 0, v, start, got.length);
+            Thread.sleep(useBackup ? 1100 : 400);
         }
         return new RealMap.Elevation(x0, z0, spacing, nx, nz, v);
+    }
+
+    private static String coords(double[] lats, double[] lons, String sep, String pairSep) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < lats.length; i++) {
+            if (i > 0) sb.append(pairSep);
+            sb.append(String.format(Locale.ROOT, "%.5f%s%.5f", lats[i], sep, lons[i]));
+        }
+        return sb.toString();
+    }
+
+    private static float[] openMeteo(double[] lats, double[] lons) throws Exception {
+        StringBuilder la = new StringBuilder(), lo = new StringBuilder();
+        for (int i = 0; i < lats.length; i++) {
+            if (i > 0) { la.append(','); lo.append(','); }
+            la.append(String.format(Locale.ROOT, "%.5f", lats[i]));
+            lo.append(String.format(Locale.ROOT, "%.5f", lons[i]));
+        }
+        JsonArray e = JsonParser.parseString(get("https://api.open-meteo.com/v1/elevation?latitude=" + la + "&longitude=" + lo, 30))
+                .getAsJsonObject().getAsJsonArray("elevation");
+        float[] out = new float[lats.length];
+        for (int i = 0; i < out.length; i++) out[i] = e.get(i).isJsonNull() ? 0 : e.get(i).getAsFloat();
+        return out;
+    }
+
+    /** Backup: OpenTopoData's free SRTM heights (100 points a request, one request a second). */
+    private static float[] openTopoData(double[] lats, double[] lons) throws Exception {
+        JsonArray r = JsonParser.parseString(get("https://api.opentopodata.org/v1/srtm90m?locations="
+                + URLEncoder.encode(coords(lats, lons, ",", "|"), StandardCharsets.UTF_8), 30)).getAsJsonObject().getAsJsonArray("results");
+        float[] out = new float[lats.length];
+        for (int i = 0; i < out.length; i++) {
+            JsonElement el = r.get(i).getAsJsonObject().get("elevation");
+            out[i] = el == null || el.isJsonNull() ? 0 : el.getAsFloat();
+        }
+        return out;
     }
 
     static String writeElevation(RealMap.Elevation e) {

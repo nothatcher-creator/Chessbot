@@ -180,6 +180,7 @@ public final class RealWorld {
             return;
         }
         if (g.map == null) return;
+        if (RealData.warning != null) p.sendSystemMessage(Component.literal(RealData.warning).withStyle(ChatFormatting.YELLOW));
         p.sendSystemMessage(Component.literal("Welcome to " + g.settings.location().place() + "! ")
                 .withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(g.map.buildings + " buildings, " + g.map.roads + " roads. ").withStyle(ChatFormatting.YELLOW))

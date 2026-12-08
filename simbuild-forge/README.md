@@ -4,7 +4,7 @@ Build in Minecraft the way you would in The Sims. Drag out rooms, click a wall t
 
 ## Install
 1. Install **Forge 1.20.1** (47.x).
-2. Put `simbuild-1.20.1-1.9.0.jar` in your `mods` folder.
+2. Put `simbuild-1.20.1-1.9.1.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** (the shimmering wand with a little house on top) from the *Tools & Utilities* tab.
 
 ## Build Mode (the Sims camera)
@@ -84,7 +84,7 @@ Settings (hover any button for a hint):
 - **Real buildings** (new worlds; on by default): where a real building matches something in the catalog and the build fits its plot, it's swapped for that build, turned to face the nearest street. Banks, pharmacies, barbers, corner stores, diners, pizza places and gas stations (from OpenStreetMap shop and amenity tags) become the Town Pack shops. Churches, fire stations, train stations, court houses and museums become the Perth landmarks, and Perth's own landmarks are matched by name. Houses, semis, terraces, apartments, garages and sheds become Town Pack houses and City Pack garages. The builds need the LittleTiles addon. They're placed a second at a time as you walk near them, and the world remembers which are done. The same option also uses real **roof shapes** (`roof:shape`: flat, gabled or hipped), real **wall and roof colours** (`building:colour`, `roof:colour`, matched to the nearest blocks) and real **materials** (`building:material`, `roof:material`). Houses with no roof shape get a mix of gable and hip roofs. In Perth, Ontario, about 1,300 of 2,700 buildings become catalog builds.
 - **Pitched roofs**, **Windows**, **Floors inside**, **Doorways**: what full-height buildings get. Houses get sloped roofs that fit any shape; big or tall buildings stay flat-topped.
 - **Roads** (grey with yellow centre lines; footpaths are dirt path), **Pavements**, **Water** (rivers, lakes, ponds), **Train tracks**, **Parks & fields** (parks, woods, farmland, beaches, car parks), **Trees**.
-- **Real hills**: real ground heights (downloaded too), with **Hill height** to flatten or exaggerate them. Off makes the town perfectly flat.
+- **Real hills**: real ground heights (downloaded too), with **Hill height** to flatten or exaggerate them. Off makes the town perfectly flat. Heights come from open-meteo, with OpenTopoData as a backup when it's busy (common on phone networks). If both are busy for about 2½ minutes, the town is made flat and the chat says so.
 - **Outside town**: grass, forest or ocean past the edge of the map.
 - **Ground height**: the Y level of the town's middle.
 
