@@ -72,7 +72,7 @@ public class SimBuildLT {
         t.start();
     }
 
-    /** Built-in LittleTiles creations: {@code creations/index.txt} lists id | name | room | icon | file [| floor/wall/ceiling]. */
+    /** Built-in LittleTiles creations: {@code creations/index.txt} lists id | name | room | icon | file [| floor/wall/ceiling [| group]]. */
     private static void loadBuiltInCreations() {
         InputStream index = SimBuildLT.class.getResourceAsStream("/assets/simbuild_lt/creations/index.txt");
         if (index == null) return;
@@ -89,6 +89,7 @@ public class SimBuildLT {
                     Furniture.Mount mount = p.length > 5 ? Furniture.Mount.valueOf(p[5].trim().toUpperCase(Locale.ROOT)) : Furniture.Mount.FLOOR;
                     CreationFurniture c = new CreationFurniture(p[0].trim(), p[1].trim(), p[3].trim(),
                             Furniture.Category.valueOf(p[2].trim().toUpperCase(Locale.ROOT)), mount, snbt);
+                    if (p.length > 6) c.group = p[6].trim();
                     FurnitureCatalog.register(c);
                     if (c.big()) BIG.add(c);
                 } catch (Exception e) {

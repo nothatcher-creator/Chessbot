@@ -16,7 +16,7 @@ public abstract class Furniture {
     public enum Category {
         LIVING("Living"), BEDROOM("Bedroom"), KITCHEN("Kitchen"), BATHROOM("Bathroom"), DINING("Dining"),
         OFFICE("Office"), LIGHTING("Lights"), DECOR("Decor"), STORAGE("Storage"), OUTDOOR("Outdoor"), FUN("Fun"),
-        STREET("Street"), HOUSES("Houses"), SHOPS("Shops & Public"), VEHICLES("Vehicles"), BRIDGES("Bridges & Highways"), LANDMARKS("Landmarks"), ANIMATED("Animated"), SAVED("My Builds");
+        STREET("Street"), HOUSES("Houses"), SHOPS("Shops & Public"), VEHICLES("Vehicles"), BRIDGES("Bridges & Highways"), LANDMARKS("Landmarks"), KIT("Kit Pieces"), ANIMATED("Animated"), SAVED("My Builds");
         public final String label;
         Category(String label) { this.label = label; }
     }
@@ -26,6 +26,8 @@ public abstract class Furniture {
     public final String id, name, iconSpec;
     public final Category category;
     public final Mount mount;
+    /** A sub-group within the category (the theme of a Kit Piece), or "" for none. */
+    public String group = "";
     /** Bounding box in local cells, before centring. */
     protected int minR = Integer.MAX_VALUE, maxR = Integer.MIN_VALUE, minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE,
             minF = Integer.MAX_VALUE, maxF = Integer.MIN_VALUE;

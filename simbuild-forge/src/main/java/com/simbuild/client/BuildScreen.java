@@ -38,6 +38,8 @@ public class BuildScreen extends Screen {
 
     private static Tab tab = Tab.STYLE;
     private static Category category = Category.LIVING;
+    /** The theme picked on the Kit Pieces page. */
+    private static String kitGroup = "";
     private static View view = View.ROOM;
     private static String query = "";
 
@@ -361,11 +363,29 @@ public class BuildScreen extends Screen {
             case RECENT -> { items = idsToItems(ClientPrefs.RECENT); title = "Recently used"; }
             default -> { items = FurnitureCatalog.list(category, realistic()); title = category.label + " · " + items.size() + " items" + (realistic() ? " (realistic)" : ""); }
         }
+        // pages with themes (Kit Pieces) get a second row of chips, one per theme
+        if (view == View.ROOM) {
+            List<String> groups = new ArrayList<>();
+            for (Furniture f : items) if (!f.group.isEmpty() && !groups.contains(f.group)) groups.add(f.group);
+            if (!groups.isEmpty()) {
+                if (!groups.contains(kitGroup)) kitGroup = groups.get(0);
+                x = contentX;
+                for (String gr : groups) {
+                    int w = font.width(gr) + 10;
+                    if (x + w > contentX + contentW) { x = contentX; y += PILL + 2; }
+                    x = chip(x, y, gr, gr.equals(kitGroup), () -> kitGroup = gr);
+                }
+                y += PILL + 8;
+                int all = items.size();
+                items.removeIf(f -> !f.group.equals(kitGroup));
+                title = category.label + " · " + kitGroup + " · " + items.size() + " of " + all;
+            }
+        }
         y = header(y, title);
         if (items.isEmpty()) {
             y = note(y, view == View.ROOM && category == Category.SAVED ? "Nothing saved yet – use the Save tool to drag a box around a build."
                     : view == View.ROOM && !realistic() && (category == Category.STREET || category == Category.HOUSES || category == Category.SHOPS || category == Category.VEHICLES
-                    || category == Category.BRIDGES || category == Category.LANDMARKS)
+                    || category == Category.BRIDGES || category == Category.LANDMARKS || category == Category.KIT)
                     ? category.label + " items are LittleTiles builds: switch Style → Realistic."
                     : "Nothing here yet.");
         } else {

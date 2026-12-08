@@ -66,6 +66,10 @@ On a server, the server needs the same files too.
 - **Lights**: floor lamp and side table, **ceiling fan with light** (click a ceiling to hang it)
 - **Storage / Fun / Decor**: checkout counter, grocery shelf, clothing rack, upright piano, vending machine, fiddle leaf plant
 
+## Nothatcher Kit Pack (Furniture → Kit Pieces)
+720 building pieces in 20 themes. The **Kit Pieces** page has a row of theme chips: Industrial, Greenery, Roads, Urban, Construction, Water, Rural, Wilderness, Interior, Electrical, Abandoned, Medieval, Sci-Fi, Mining, Parks, Roofing, Weathering, Fencing, Lighting and Snow. Pick a theme to see its pieces, or use Search to find a piece in any theme (try "pipe", "rock" or "snow").
+Ceiling pieces (ceiling fans and lights, recessed and high-bay lights, fluorescent tubes, hanging moss and foliage, stalactites, icicles) hang from the ceiling.
+
 ## Nothatcher Town Pack
 61 builds for a small Canadian town:
 - **Houses**: Bungalow, Two-Storey House, Duplex, Townhouse Row and Apartment Block (all furnished, doors open), plus a Garden Shed and Garage Workshop
