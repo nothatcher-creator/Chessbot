@@ -74,6 +74,11 @@ public class CreationFurniture extends Furniture {
     }
 
     @Override
+    protected String materialText() {
+        return iconSpec + " " + snbt;
+    }
+
+    @Override
     public boolean detailed() {
         return true;
     }

@@ -99,7 +99,7 @@ public final class RealData {
                 "way[leisure~\"^(park|garden|pitch|playground|golf_course|nature_reserve|common)$\"];relation[leisure=park];" +
                 "way[amenity=parking];" +
                 "node[shop];node[amenity~\"^(bank|pharmacy|fuel|restaurant|fast_food|cafe|pub|bar|place_of_worship|fire_station|courthouse|townhall|library|post_office)$\"];" +
-                "node[tourism=museum];node[railway=station];" +
+                "node[tourism=museum];node[railway=station];node[\"addr:housenumber\"];" +
                 ");out geom tags;", a[0], a[2], a[1], a[3]);
     }
 

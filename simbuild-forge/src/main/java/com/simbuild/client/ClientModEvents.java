@@ -21,6 +21,9 @@ public final class ClientModEvents {
     public static final KeyMapping REDO = new KeyMapping("key.simbuild.redo", InputConstants.KEY_Y, CATEGORY);
     public static final KeyMapping BUILD_VIEW = new KeyMapping("key.simbuild.view", InputConstants.KEY_G, CATEGORY);
     public static final KeyMapping MIRROR = new KeyMapping("key.simbuild.mirror", InputConstants.KEY_M, CATEGORY);
+    /** The town map: also M, but only when you're not holding the wand (then M is mirror). */
+    public static final KeyMapping MAP = new KeyMapping("key.simbuild.map", net.minecraftforge.client.settings.KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM, InputConstants.KEY_M, CATEGORY);
 
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
@@ -31,6 +34,7 @@ public final class ClientModEvents {
         event.register(MIRROR);
         event.register(REDO);
         event.register(BUILD_VIEW);
+        event.register(MAP);
     }
 
     @SubscribeEvent

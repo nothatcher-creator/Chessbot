@@ -33,7 +33,10 @@ public class SimBuild {
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> Builder.forget(e.getEntity().getUUID()));
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedOutEvent e) -> com.simbuild.net.Imports.forget(e.getEntity().getUUID()));
         MinecraftForge.EVENT_BUS.addListener((PlayerEvent.PlayerLoggedInEvent e) -> {
-            if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) com.simbuild.blueprint.BlueprintStore.syncTo(sp);
+            if (e.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp) {
+                com.simbuild.blueprint.BlueprintStore.syncTo(sp);
+                com.simbuild.net.Imports.syncTo(sp);
+            }
         });
     }
 

@@ -696,15 +696,108 @@ public final class Builder {
         BlockPos start = req.a().above();
         Direction d = req.facing().getAxis().isHorizontal() ? req.facing() : Direction.NORTH;
         // climb to the storey above: find the ceiling over the bottom step
-        int steps = s.height;
+        int steps = s.height, ceiling = -1;
         for (int i = 1; i <= 14; i++) {
             if (Plans.solid(e.world().getBlockState(start.above(i)))) {
                 steps = i + 1;
+                ceiling = start.getY() + i;
                 break;
             }
         }
-        stairRun(e, start, d, steps, s.stairWidth, s.stairMat, s.stairBase);
+        int width = s.stairWidth;
+        // walk the flight; when a wall is in the way, put in a landing and turn (L, then U)
+        BlockPos pos = start;
+        Direction dir = d, across = d.getClockWise();
+        int y = start.getY(), left = steps;
+        List<BlockPos> stepCells = new ArrayList<>();
+        for (int flight = 0; flight < 4 && left > 0; flight++) {
+            int free = freeRun(e, pos, dir, across, width, start.getY(), left + width);
+            if (free >= left || flight == 3) {
+                flight(e, pos, dir, across, left, y, width, s.stairMat, s.stairBase, start.getY(), stepCells);
+                pos = pos.relative(dir, left);
+                left = 0;
+                break;
+            }
+            int n = free - width;
+            if (n < 1) return flight == 0 ? "There's a wall too close in front - turn to face the open floor, or start further back."
+                    : "Not enough room to turn the stairs here - try starting somewhere else.";
+            flight(e, pos, dir, across, n, y, width, s.stairMat, s.stairBase, start.getY(), stepCells);
+            // the landing: a square, as wide as the stairs, level with the top step
+            BlockState landing = s.stairMat.full.defaultBlockState();
+            for (int j = 0; j < width; j++)
+                for (int w = 0; w < width; w++) {
+                    BlockPos c = pos.relative(dir, n + j).relative(across, w).atY(y + n - 1);
+                    e.set(c, landing);
+                    if (s.stairBase) for (int f = start.getY(); f < c.getY(); f++) e.set(c.atY(f), landing);
+                    clearHead(e, c, s.stairMat);
+                }
+            // turn towards whichever side has more room
+            BlockPos posA = pos.relative(dir, n + width - 1).relative(across, width);
+            BlockPos posB = pos.relative(dir, n).relative(across.getOpposite());
+            int roomA = freeRun(e, posA, across, dir.getOpposite(), width, start.getY(), left - n + width);
+            int roomB = freeRun(e, posB, across.getOpposite(), dir, width, start.getY(), left - n + width);
+            if (roomA >= roomB) { pos = posA; Direction nd = across; across = dir.getOpposite(); dir = nd; }
+            else { pos = posB; Direction nd = across.getOpposite(); across = dir; dir = nd; }
+            y += n;
+            left -= n;
+        }
+        // a railing round the hole upstairs, leaving the top of the stairs open
+        if (ceiling >= 0) {
+            Set<BlockPos> hole = new HashSet<>();
+            for (Map.Entry<BlockPos, BlockState> c : e.changes().entrySet())
+                if (c.getKey().getY() == ceiling && c.getValue().isAir()) hole.add(c.getKey());
+            Set<BlockPos> stairsUp = new HashSet<>();
+            for (BlockPos c : stepCells) stairsUp.add(c.atY(ceiling));
+            Set<BlockPos> exit = new HashSet<>();
+            for (int w = 0; w < width; w++) {
+                BlockPos top = pos.relative(dir, -1).relative(across, w).atY(ceiling);
+                exit.add(top.relative(dir));
+                exit.add(top.relative(dir, 2));
+            }
+            BlockState rail = s.fence.state();
+            for (BlockPos h : hole)
+                for (int dx = -1; dx <= 1; dx++)
+                    for (int dz = -1; dz <= 1; dz++) {
+                        BlockPos n = h.offset(dx, 0, dz);
+                        if (hole.contains(n) || stairsUp.contains(n) || exit.contains(n)) continue;
+                        if (!Plans.solid(e.peek(n)) || !e.peek(n.above()).canBeReplaced()) continue;
+                        e.set(n.above(), rail);
+                    }
+        }
         return null;
+    }
+
+    /** How many rows of floor are free in front of {@code pos} (walls block, furniture doesn't count as floor). */
+    private static int freeRun(Edit e, BlockPos pos, Direction dir, Direction across, int width, int floorY, int max) {
+        for (int k = 0; k < max; k++)
+            for (int w = 0; w < width; w++) {
+                BlockPos c = pos.relative(dir, k).relative(across, w);
+                if (Plans.solid(e.peek(c.atY(floorY))) || Plans.solid(e.peek(c.atY(floorY + 1)))) return k;
+                if (!Plans.solid(e.peek(c.atY(floorY - 1)))) return k;
+            }
+        return max;
+    }
+
+    private static void flight(Edit e, BlockPos pos, Direction dir, Direction across, int n, int y, int width, RoofMat mat,
+                               boolean solidBase, int floorY, List<BlockPos> cells) {
+        BlockState step = mat.stairs.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, dir)
+                .setValue(BlockStateProperties.HALF, Half.BOTTOM);
+        for (int i = 0; i < n; i++)
+            for (int w = 0; w < width; w++) {
+                BlockPos p = pos.relative(dir, i).relative(across, w).atY(y + i);
+                e.set(p, step);
+                cells.add(p);
+                if (solidBase) for (int f = floorY; f < p.getY(); f++) e.set(p.atY(f), mat.full.defaultBlockState());
+                clearHead(e, p, mat);
+            }
+    }
+
+    private static void clearHead(Edit e, BlockPos p, RoofMat mat) {
+        for (int h = 1; h <= 3; h++) {
+            BlockPos head = p.above(h);
+            BlockState placed = e.changes().get(head);
+            if (!e.peek(head).isAir() && (placed == null || placed.isAir())) e.set(head, Blocks.AIR.defaultBlockState());
+        }
     }
 
     /**
@@ -712,20 +805,7 @@ public final class Builder {
      * cutting a hole in any ceiling so you can walk up.
      */
     public static void stairRun(Edit e, BlockPos start, Direction d, int steps, int width, RoofMat mat, boolean solidBase) {
-        Direction right = d.getClockWise();
-        BlockState step = mat.stairs.defaultBlockState().setValue(BlockStateProperties.HORIZONTAL_FACING, d)
-                .setValue(BlockStateProperties.HALF, Half.BOTTOM);
-        for (int i = 0; i < steps; i++) {
-            for (int w = 0; w < width; w++) {
-                BlockPos p = start.relative(d, i).relative(right, w).above(i);
-                e.set(p, step);
-                if (solidBase) for (int y = start.getY(); y < p.getY(); y++) e.set(p.atY(y), mat.full.defaultBlockState());
-                for (int h = 1; h <= 3; h++) {
-                    BlockPos head = p.above(h);
-                    if (!e.peek(head).isAir() && !e.peek(head).is(mat.stairs)) e.set(head, Blocks.AIR.defaultBlockState());
-                }
-            }
-        }
+        flight(e, start, d, d.getClockWise(), steps, start.getY(), width, mat, solidBase, start.getY(), new ArrayList<>());
     }
 
     private static String fence(Edit e, BlockPos a, BlockPos b, BuildSettings s) {

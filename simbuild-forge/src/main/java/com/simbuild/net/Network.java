@@ -24,7 +24,7 @@ import java.util.function.Supplier;
 public final class Network {
     private Network() {}
 
-    private static final String PROTOCOL = "7";
+    private static final String PROTOCOL = "8";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(SimBuild.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 
@@ -53,6 +53,14 @@ public final class Network {
                 .encoder(SharePacket::encode).decoder(SharePacket::new).consumerMainThread(SharePacket::handle).add();
         CHANNEL.messageBuilder(ShareDataPacket.class, 12, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(ShareDataPacket::encode).decoder(ShareDataPacket::new).consumerMainThread(ShareDataPacket::handle).add();
+        CHANNEL.messageBuilder(MapRequestPacket.class, 13, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(MapRequestPacket::encode).decoder(MapRequestPacket::new).consumerMainThread(MapRequestPacket::handle).add();
+        CHANNEL.messageBuilder(MapPacket.class, 14, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(MapPacket::encode).decoder(MapPacket::new).consumerMainThread(MapPacket::handle).add();
+        CHANNEL.messageBuilder(TeleportPacket.class, 15, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(TeleportPacket::encode).decoder(TeleportPacket::new).consumerMainThread(TeleportPacket::handle).add();
+        CHANNEL.messageBuilder(ImportedPacket.class, 16, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(ImportedPacket::encode).decoder(ImportedPacket::new).consumerMainThread(ImportedPacket::handle).add();
         CHANNEL.messageBuilder(BlueprintPacket.class, 5, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(BlueprintPacket::encode).decoder(BlueprintPacket::new).consumerMainThread(BlueprintPacket::handle).add();
     }
@@ -170,6 +178,92 @@ public final class Network {
         public void handle(Supplier<NetworkEvent.Context> ctx) {
             ctx.get().enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
                     () -> () -> com.simbuild.client.ClientPackets.share(this)));
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: "show me the town map". */
+    public record MapRequestPacket() {
+        public MapRequestPacket(FriendlyByteBuf buf) {
+            this();
+        }
+
+        public void encode(FriendlyByteBuf buf) {}
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null) com.simbuild.world.RealWorld.sendMap(player);
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /**
+     * Server -> client: the town map. {@code pixels} is a gzipped w x h grid of map cell types, each pixel
+     * {@code scale} blocks across, starting at (x0, z0). Streets are names with a point on each.
+     */
+    public record MapPacket(String name, int x0, int z0, int scale, int w, int h, byte[] pixels, java.util.List<String> streets,
+                            int[] points, boolean canTeleport) {
+        public MapPacket(FriendlyByteBuf buf) {
+            this(buf.readUtf(256), buf.readInt(), buf.readInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                    buf.readByteArray(4_000_000), buf.readList(b -> b.readUtf(256)), buf.readVarIntArray(20_000), buf.readBoolean());
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeUtf(name, 256);
+            buf.writeInt(x0);
+            buf.writeInt(z0);
+            buf.writeVarInt(scale);
+            buf.writeVarInt(w);
+            buf.writeVarInt(h);
+            buf.writeByteArray(pixels);
+            buf.writeCollection(streets, (b, s) -> b.writeUtf(s, 256));
+            buf.writeVarIntArray(points);
+            buf.writeBoolean(canTeleport);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> com.simbuild.client.ClientPackets.map(this)));
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Client -> server: take me to this spot on the town map. */
+    public record TeleportPacket(int x, int z) {
+        public TeleportPacket(FriendlyByteBuf buf) {
+            this(buf.readInt(), buf.readInt());
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeInt(x);
+            buf.writeInt(z);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ServerPlayer player = ctx.get().getSender();
+            if (player != null) com.simbuild.world.RealWorld.teleport(player, x, z);
+            ctx.get().setPacketHandled(true);
+        }
+    }
+
+    /** Server -> client: a creation someone imported, so everyone on the server can place it (part {@code part} of {@code parts}). */
+    public record ImportedPacket(String id, String name, String category, int part, int parts, byte[] data) {
+        public ImportedPacket(FriendlyByteBuf buf) {
+            this(buf.readUtf(256), buf.readUtf(256), buf.readUtf(64), buf.readVarInt(), buf.readVarInt(), buf.readByteArray(1_000_000));
+        }
+
+        public void encode(FriendlyByteBuf buf) {
+            buf.writeUtf(id, 256);
+            buf.writeUtf(name, 256);
+            buf.writeUtf(category, 64);
+            buf.writeVarInt(part);
+            buf.writeVarInt(parts);
+            buf.writeByteArray(data);
+        }
+
+        public void handle(Supplier<NetworkEvent.Context> ctx) {
+            ctx.get().enqueueWork(() -> net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> com.simbuild.client.ClientPackets.imported(this)));
             ctx.get().setPacketHandled(true);
         }
     }

@@ -128,6 +128,7 @@ public final class ClientBuild {
             SETTINGS.mirror = !SETTINGS.mirror;
             p.displayClientMessage(Component.literal("Mirror " + (SETTINGS.mirror ? "on" : "off")).withStyle(ChatFormatting.AQUA), true);
         }
+        while (ClientModEvents.MAP.consumeClick()) if (!holding) Network.CHANNEL.sendToServer(new Network.MapRequestPacket());
         while (ClientModEvents.UNDO.consumeClick()) if (holding) {
             Network.CHANNEL.sendToServer(new Network.UndoPacket());
             forgetLast();

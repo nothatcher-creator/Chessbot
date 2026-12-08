@@ -39,10 +39,27 @@ public class EditScreen extends Screen {
     }
 
     private final BuildSettings s = ClientBuild.SETTINGS;
+    private boolean pickingRoom;
 
     @Override
     protected void init() {
         rows.clear();
+        if (pickingRoom) {
+            object.clear();
+            state = minecraft.level.getBlockState(pos);
+            object.put(pos, state);
+            for (com.simbuild.build.Furnisher.Preset p : com.simbuild.build.Furnisher.Preset.values())
+                rows.add(new Row(p.label, "Furnish this room as a " + p.label.toLowerCase(Locale.ROOT), new ItemStack(Items.CRAFTING_TABLE), () -> {
+                    s.furnish = p.ordinal();
+                    Network.CHANNEL.sendToServer(new Network.EditPacket(Action.FURNISH_ROOM.ordinal(), pos, side, s.toArray()));
+                    onClose();
+                }));
+            rows.add(new Row("< Back", "Back to the edit menu", new ItemStack(Items.ARROW), () -> { pickingRoom = false; init(minecraft, width, height); }));
+            h = 150 + rows.size() * 18;
+            left = (width - w) / 2;
+            top = Math.max(4, (height - h) / 2);
+            return;
+        }
         object.clear();
         state = minecraft.level.getBlockState(pos);
         for (BlockPos p : Modify.object(minecraft.level, pos)) object.put(p, minecraft.level.getBlockState(p));
@@ -85,6 +102,11 @@ public class EditScreen extends Screen {
             add(Action.REMOVE_OBJECT, new ItemStack(Items.BARRIER));
         }
         add(Action.LIGHT_ROOM, new ItemStack(Items.LANTERN));
+        rows.add(new Row("Furnish room...", "Fill this room with furniture: pick bedroom, kitchen, shop...", new ItemStack(Items.CRAFTING_TABLE), () -> {
+            pickingRoom = true;
+            init(minecraft, width, height);
+        }));
+        if (solid && !roof) add(Action.FIT_ROOF, new ItemStack(s.roof.stairs));
         add(Action.REMOVE_SAME, new ItemStack(Items.TNT));
 
         // eyedropper
@@ -136,8 +158,9 @@ public class EditScreen extends Screen {
         int y = top + 142;
         for (Row r : rows) {
             if (mx >= left + 8 && mx < left + w - 8 && my >= y && my < y + 16) {
+                boolean wasPicking = pickingRoom;
                 r.run.run();
-                if (minecraft.screen == this) onClose();
+                if (minecraft.screen == this && wasPicking == pickingRoom) onClose();
                 return true;
             }
             y += 18;

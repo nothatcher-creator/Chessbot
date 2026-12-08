@@ -107,7 +107,7 @@ public class BuildScreen extends Screen {
         previewH = Math.min(150, H / 2 - 20);
 
         search = new EditBox(font, left + W - 150, top + 5, 120, 14, Component.literal("Search"));
-        search.setHint(Component.literal("⌕ Search everything").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
+        search.setHint(Component.literal("⌕ Search: red, modern, small...").withStyle(net.minecraft.ChatFormatting.DARK_GRAY));
         search.setValue(query);
         search.setResponder(v -> {
             query = v;

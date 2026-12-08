@@ -66,8 +66,23 @@ public final class RealMap {
     public final List<Plot> plots = new ArrayList<>();
     /** Points of interest (shops, banks...) by cell. */
     private final Map<Long, JsonObject> pois = new HashMap<>();
+    /** House numbers from address points, by cell. */
+    private final Map<Long, String> addresses = new HashMap<>();
     private record Pending(Shape shape, Set<Long> cells, int base, List<String> candidates) {}
+
+    public static final int JOB_FURNISH = 0, JOB_STREET_SIGN = 1, JOB_NUMBER = 2, JOB_NUMBER_POST = 3;
+    /**
+     * Something placed once its chunk is loaded: a ground-floor interior (a = room preset), a street-name sign on a post
+     * (a = sign rotation), a house number on the wall over the door (a = which way the wall faces, 0-3 = N E S W)
+     * or on a post in front of a swapped-in build. {@code id} is the OSM building it belongs to.
+     */
+    public record Job(int kind, int x, int y, int z, int a, String text, long id) {}
+    public final List<Job> jobs = new ArrayList<>();
+    /** A named street and a point on it (for the map and street search). */
+    public record Street(String name, int x, int z) {}
+    public final List<Street> streets = new ArrayList<>();
     private final List<Pending> pending = new ArrayList<>();
+    private final Map<Long, String> numbers = new HashMap<>();
 
     private RealMap(String name, int x0, int z0, int x1, int z1, RealSettings.Options opt, Elevation elev) {
         this.name = name;
@@ -353,7 +368,9 @@ public final class RealMap {
             JsonObject t = o.getAsJsonObject("tags");
             if (o.has("lat") && o.has("lon")) {
                 int px = (int) Math.round((o.get("lon").getAsDouble() - loc.lon()) * mx), pz = (int) Math.round(-(o.get("lat").getAsDouble() - loc.lat()) * mz);
-                m.pois.put(pack(px, pz), t);
+                boolean addressOnly = !t.has("shop") && !t.has("amenity") && !t.has("tourism") && !t.has("railway");
+                if (addressOnly) { if (t.has("addr:housenumber")) m.addresses.put(pack(px, pz), tag(t, "addr:housenumber")); }
+                else m.pois.put(pack(px, pz), t);
                 continue;
             }
             List<int[][]> r = rings(o, loc.lat(), loc.lon());
@@ -421,6 +438,7 @@ public final class RealMap {
                             if (n++ % 8 < 4) m.put(p[0], p[1], LINE);
             }
         }
+        if (opt.roads()) m.nameStreets(roads);
         if (opt.rail()) for (Shape s : rails) {
             String ty = tag(s.tags, "railway");
             if (ty.equals("platform") || ty.equals("station") || ty.equals("abandoned") || ty.equals("razed")) continue;
@@ -456,6 +474,53 @@ public final class RealMap {
             putBase(x, z, Math.min(prev, level));
         }
         waters++;
+    }
+
+    /** Street names: a list for the map, and a name sign on a post every so often along each named road. */
+    private void nameStreets(List<Shape> roads) {
+        Map<String, double[]> best = new LinkedHashMap<>();
+        for (Shape s : roads) {
+            String name = tag(s.tags, "name");
+            if (name.isEmpty()) continue;
+            String ty = tag(s.tags, "highway");
+            double total = 0;
+            int[] mid = null;
+            for (int[][] r : s.rings) for (int i = 0; i + 1 < r.length; i++) total += Math.hypot(r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]);
+            double run = 0, next = 8;
+            int side = 1;
+            for (int[][] r : s.rings)
+                for (int i = 0; i + 1 < r.length; i++) {
+                    double dx = r[i + 1][0] - r[i][0], dz = r[i + 1][1] - r[i][1], len = Math.hypot(dx, dz);
+                    if (len < 0.5) continue;
+                    while (run + len >= next) {
+                        double f = (next - run) / len;
+                        int px = (int) Math.round(r[i][0] + dx * f), pz = (int) Math.round(r[i][1] + dz * f);
+                        if (mid == null && next >= total / 2) mid = new int[]{px, pz};
+                        if (opt.detailed() && drivable(ty) && roadWidth(ty) >= 3) {
+                            // stand it just off the road, on the pavement or verge
+                            double nx = -dz / len * side, nz = dx / len * side;
+                            int off = roadWidth(ty) / 2 + (opt.pavements() ? 2 : 1);
+                            int sx = (int) Math.round(px + nx * off), sz = (int) Math.round(pz + nz * off);
+                            byte t = type(sx, sz);
+                            if (t == SIDEWALK || t == NONE || t == PARK || t == PLAZA || t == FIELD) {
+                                // the front faces the road
+                                double th = Math.toDegrees(Math.atan2(nx, -nz));
+                                int rot = Math.floorMod(Math.round((float) (th / 22.5)), 16);
+                                jobs.add(new Job(JOB_STREET_SIGN, sx, terrain(sx, sz) + 1, sz, rot, name, s.id));
+                            }
+                            side = -side;
+                        }
+                        next += 90;
+                    }
+                    run += len;
+                }
+            if (mid == null && s.rings.get(0).length > 0) mid = s.rings.get(0)[s.rings.get(0).length / 2];
+            double[] b = best.get(name);
+            if (mid != null && (b == null || total > b[0])) best.put(name, new double[]{total, mid[0], mid[1]});
+        }
+        for (Map.Entry<String, double[]> en : best.entrySet())
+            streets.add(new Street(en.getKey(), (int) en.getValue()[1], (int) en.getValue()[2]));
+        streets.sort(Comparator.comparing(Street::name, String.CASE_INSENSITIVE_ORDER));
     }
 
     private void building(Shape s) {
@@ -503,6 +568,39 @@ public final class RealMap {
             }
         }
 
+        // furniture on the ground floor (placed later, once a player is near)
+        if (opt.detailed() && style == RealSettings.Options.FULL && inside.size() >= 9 && inside.size() <= 900) {
+            JsonObject poi = null;
+            for (long k : inside) if ((poi = pois.get(k)) != null) break;
+            String shop = tag(s.tags, "shop"), amenity = tag(s.tags, "amenity");
+            if (poi != null) {
+                if (shop.isEmpty()) shop = tag(poi, "shop");
+                if (amenity.isEmpty()) amenity = tag(poi, "amenity");
+            }
+            com.simbuild.build.Furnisher.Preset preset = com.simbuild.build.Furnisher.forBuilding(type, shop, amenity);
+            if (preset == null && RealPlots.houseLike(type)) preset = com.simbuild.build.Furnisher.homeRoom(s.id);
+            if (preset != null && h >= 3) {
+                long sx2 = 0, sz2 = 0;
+                for (long k : inside) { sx2 += ux(k); sz2 += uz(k); }
+                int mx2 = (int) (sx2 / inside.size()), mz2 = (int) (sz2 / inside.size());
+                long seed = -1;
+                long bestD = Long.MAX_VALUE;
+                for (long k : inside) {
+                    long d = (long) (ux(k) - mx2) * (ux(k) - mx2) + (long) (uz(k) - mz2) * (uz(k) - mz2);
+                    if (d < bestD || d == bestD && k < seed) { bestD = d; seed = k; }
+                }
+                jobs.add(new Job(JOB_FURNISH, ux(seed), base + 1, uz(seed), preset.ordinal(), "", s.id));
+            }
+        }
+        String number = tag(s.tags, "addr:housenumber");
+        if (number.isEmpty()) for (long k : inside) {
+            String a = addresses.get(k);
+            if (a == null && pois.get(k) != null) a = tag(pois.get(k), "addr:housenumber");
+            if (a != null && !a.isEmpty()) { number = a; break; }
+        }
+
+        if (!number.isEmpty()) numbers.put(s.id, number);
+
         // a doorway in the middle of the longest wall
         if (opt.doors() && style == RealSettings.Options.FULL) {
             int[][] ring = s.rings.get(0);
@@ -514,7 +612,20 @@ public final class RealMap {
             }
             if (bestLen >= 3) {
                 int dx = (ring[best][0] + ring[best + 1][0]) / 2, dz = (ring[best][1] + ring[best + 1][1]) / 2;
-                if (type(dx, dz) == WALL) colsFor(dx, dz).type[idx(dx, dz)] = DOOR;
+                if (type(dx, dz) == WALL) {
+                    colsFor(dx, dz).type[idx(dx, dz)] = DOOR;
+                    // the house number over the door, on the outside
+                    if (opt.detailed() && !number.isEmpty()) {
+                        int[][] nb = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+                        for (int o = 0; o < 4; o++) {
+                            long n = pack(dx + nb[o][0], dz + nb[o][1]);
+                            if (!inside.contains(n) && !edge.contains(n)) {
+                                jobs.add(new Job(JOB_NUMBER, dx + nb[o][0], base + 3, dz + nb[o][1], o, number, s.id));
+                                break;
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -613,9 +724,31 @@ public final class RealMap {
                     claimed.add(pack(cx + x, cz + z));
                 }
             plots.add(new Plot(fit.id(), cx + fit.ox(), p.base + 1, cz + fit.oz(), fit.facing()));
+            // the box building's interior and number go; the number moves to a post out front
+            long id = p.shape.id;
+            String number = numbers.getOrDefault(id, "");
+            jobs.removeIf(j -> j.id() == id && (j.kind() == JOB_FURNISH || j.kind() == JOB_NUMBER));
+            if (!number.isEmpty()) {
+                int fx = cx + (fit.x0() + fit.x1()) / 2, fz = cz + (fit.z0() + fit.z1()) / 2;
+                switch (fit.facing()) {
+                    case 0 -> fz = cz + fit.z0() - 1;
+                    case 1 -> fx = cx + fit.x1() + 1;
+                    case 2 -> fz = cz + fit.z1() + 1;
+                    default -> fx = cx + fit.x0() - 1;
+                }
+                // beside the path, not on it
+                if (fit.facing() == 0 || fit.facing() == 2) fx += 2; else fz += 2;
+                byte t = type(fx, fz);
+                if (t == NONE || t == PARK || t == SIDEWALK || t == PLAZA || t == FIELD) {
+                    int rot = switch (fit.facing()) { case 0 -> 8; case 1 -> 12; case 2 -> 0; default -> 4; };
+                    jobs.add(new Job(JOB_NUMBER_POST, fx, terrain(fx, fz) + 1, fz, rot, number, id));
+                }
+            }
         }
         pending.clear();
         pois.clear();
+        addresses.clear();
+        numbers.clear();
     }
 
     /** Which way (0-3 = N E S W) the nearest road or pavement is from a point. */

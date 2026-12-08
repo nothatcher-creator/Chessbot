@@ -3,7 +3,7 @@
 An addon for **SimBuild** that uses **LittleTiles** to build at 1/16th-block detail. It uses the same controls and catalog, but everything looks much more like a real house.
 
 ## Requirements (Forge 1.20.1)
-- SimBuild 1.9.0+
+- SimBuild 1.10.0+
 - LittleTiles 1.6.0 (pre150 or newer)
 - CreativeCore 2.12.30+
 
@@ -47,6 +47,7 @@ They use your chosen **wood** wherever they're made of planks, and **R** turns t
 ### Import LittleTiles builds in game (no size limit)
 Open the catalog → **Furniture** → **＋ Import**. Then **paste** your export from the clipboard, **choose a file**, or **drag a .txt file** onto the Minecraft window. You'll see a 3D preview. Give it a name and press **Add to catalog**.
 There's no character limit (the export is sent in pieces, up to 256 MB), so huge builds work. On a server the build is sent to the server and saved there too. Imports are saved to `config/simbuild/littletiles/` and load again on restart.
+**Everyone on the server gets your import too**: players who are online get it straight away (the chat says who shared it), and players who join later get every import the server has. Each of them keeps a copy in their own `config/simbuild/littletiles/`, so it's in their catalog in their own worlds as well.
 Very big builds (thousands of tiles) are previewed in a simplified form so the catalog stays smooth, but they're placed with every tile.
 
 ### Add your own LittleTiles creations by hand

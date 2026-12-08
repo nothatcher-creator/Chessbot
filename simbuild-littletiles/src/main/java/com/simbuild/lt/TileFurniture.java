@@ -30,6 +30,13 @@ public class TileFurniture extends Furniture {
     }
 
     @Override
+    protected String materialText() {
+        StringBuilder b = new StringBuilder(iconSpec);
+        for (Part p : parts) b.append(' ').append(p.spec());
+        return b.toString();
+    }
+
+    @Override
     public boolean detailed() {
         return true;
     }

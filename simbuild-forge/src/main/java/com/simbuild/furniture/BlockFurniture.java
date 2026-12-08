@@ -27,6 +27,13 @@ public class BlockFurniture extends Furniture {
     }
 
     @Override
+    protected String materialText() {
+        StringBuilder b = new StringBuilder(iconSpec);
+        for (Piece p : pieces) b.append(' ').append(p.spec());
+        return b.toString();
+    }
+
+    @Override
     public boolean detailed() {
         return false;
     }

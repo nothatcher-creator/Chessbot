@@ -127,8 +127,15 @@ public final class FurnitureCatalog {
         ensureLoaded();
         String q = query.toLowerCase(Locale.ROOT);
         List<Furniture> out = new ArrayList<>();
-        for (Furniture f : ALL)
-            if ((f.detailed() == detailed || always(f.category)) && f.name.toLowerCase(Locale.ROOT).contains(q)) out.add(f);
+        if (q.isBlank()) return out;
+        List<Furniture> rest = new ArrayList<>();
+        for (Furniture f : ALL) {
+            if (!(f.detailed() == detailed || always(f.category))) continue;
+            // name matches first, then tag matches (colours, materials, sizes, styles)
+            if (f.name.toLowerCase(Locale.ROOT).contains(q.trim())) out.add(f);
+            else if (f.matches(q)) rest.add(f);
+        }
+        out.addAll(rest);
         return out;
     }
 

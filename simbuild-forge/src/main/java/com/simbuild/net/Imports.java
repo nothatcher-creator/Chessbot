@@ -68,8 +68,51 @@ public final class Imports {
             Files.writeString(imp.folder().resolve(slug + ".txt"), text, StandardCharsets.UTF_8);
             player.displayClientMessage(Component.literal("Imported \"" + u.name() + "\" (" + text.length() + " characters) - it's in Furniture \u2192 Animated")
                     .withStyle(ChatFormatting.GREEN), false);
+            // everyone on the server gets it too (and keeps a copy for their own worlds)
+            send(net.minecraftforge.network.PacketDistributor.ALL.noArg(), "user_" + slug, u.name(), text, "live:" + player.getGameProfile().getName());
         } catch (Exception e) {
             Builder.fail(player, "That isn't a LittleTiles export: " + e.getMessage());
+        }
+    }
+
+    private static final int PART = 900_000;
+
+    /** Send a creation to clients, gzipped and in parts small enough for one packet each. */
+    static void send(net.minecraftforge.network.PacketDistributor.PacketTarget target, String id, String name, String text, String how) {
+        byte[] gz;
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            try (java.util.zip.GZIPOutputStream z = new java.util.zip.GZIPOutputStream(out)) {
+                z.write(text.getBytes(StandardCharsets.UTF_8));
+            }
+            gz = out.toByteArray();
+        } catch (java.io.IOException e) {
+            return;
+        }
+        int parts = Math.max(1, (gz.length + PART - 1) / PART);
+        for (int i = 0; i < parts; i++) {
+            byte[] chunk = java.util.Arrays.copyOfRange(gz, i * PART, Math.min(gz.length, (i + 1) * PART));
+            Network.CHANNEL.send(target, new Network.ImportedPacket(id, name, how, i, parts, chunk));
+        }
+    }
+
+    /** When someone joins, send them every creation imported on this server so they can place them too. */
+    public static void syncTo(ServerPlayer player) {
+        SimBuildApi.LittleImporter imp = SimBuildApi.importer();
+        if (imp == null || !Files.isDirectory(imp.folder())) return;
+        // the person playing single-player already has them
+        if (player.server.isSingleplayerOwner(player.getGameProfile())) return;
+        var target = net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> player);
+        try (java.util.stream.Stream<java.nio.file.Path> files = Files.list(imp.folder())) {
+            for (java.nio.file.Path f : files.sorted().toList()) {
+                String file = f.getFileName().toString();
+                if (!(file.endsWith(".txt") || file.endsWith(".snbt")) || Files.size(f) > 64L * 1024 * 1024) continue;
+                String base = file.substring(0, file.lastIndexOf('.'));
+                String id = "user_" + base.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+                send(target, id, base.replace('_', ' ').replace('-', ' '), Files.readString(f, StandardCharsets.UTF_8), "sync");
+            }
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger("SimBuild").warn("Couldn't send imported creations to {}", player.getGameProfile().getName(), e);
         }
     }
 

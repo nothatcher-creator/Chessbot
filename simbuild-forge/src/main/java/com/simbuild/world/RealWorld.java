@@ -61,9 +61,11 @@ public final class RealWorld {
         if (e.phase != net.minecraftforge.event.TickEvent.Phase.END || ++tickCount % 20 != 0) return;
         MinecraftServer server = e.getServer();
         RealChunkGenerator g = generator(server);
-        if (g == null || g.map == null || g.map.plots.isEmpty()) return;
+        if (g == null || g.map == null) return;
         ServerLevel level = server.overworld();
         if (level.players().isEmpty()) return;
+        runJobs(server, level, g.map);
+        if (jobsDirty && tickCount % 200 == 0) saveJobs(server);
         for (RealMap.Plot p : g.map.plots) {
             if (plotsDone.contains(plotKey(p))) continue;
             BlockPos at = new BlockPos(p.x(), p.y(), p.z());
@@ -84,6 +86,243 @@ public final class RealWorld {
             done(server, p);
             return; // one per second keeps it smooth
         }
+    }
+
+    // ------------------------------------------------------------------ interiors, street signs and house numbers
+
+    private static volatile boolean interiors, signs, jobsDirty;
+    private static final java.util.Set<String> jobsDone = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static String jobKey(RealMap.Job j) {
+        return j.kind() + ":" + j.x() + "," + j.y() + "," + j.z();
+    }
+
+    private static void runJobs(MinecraftServer server, ServerLevel level, RealMap map) {
+        if (!interiors && !signs) return;
+        int budget = 6;
+        for (RealMap.Job j : map.jobs) {
+            boolean furnish = j.kind() == RealMap.JOB_FURNISH;
+            if (furnish ? !interiors : !signs) continue;
+            boolean near = false;
+            for (ServerPlayer pl : level.players())
+                if (Math.abs(pl.getX() - j.x()) < 80 && Math.abs(pl.getZ() - j.z()) < 80) { near = true; break; }
+            if (!near) continue;
+            if (!level.hasChunkAt(new BlockPos(j.x(), 0, j.z()))) continue;
+            String k = jobKey(j);
+            if (jobsDone.contains(k)) continue;
+            try {
+                if (furnish && !furnishJob(level, map, j)) continue;
+                if (!furnish) signJob(level, j);
+            } catch (RuntimeException ex) {
+                LOG.warn("Couldn't place {} at {} {} {}", j.kind(), j.x(), j.y(), j.z(), ex);
+            }
+            jobsDone.add(k);
+            jobsDirty = true;
+            budget -= furnish ? 6 : 1;
+            if (budget <= 0) return;
+        }
+    }
+
+    private static void saveJobs(MinecraftServer server) {
+        jobsDirty = false;
+        try {
+            Files.writeString(cache(server).resolve("jobs_done.txt"), String.join("\n", jobsDone));
+        } catch (Exception ex) {
+            LOG.warn("Couldn't save placed interiors", ex);
+        }
+    }
+
+    /** Furniture for a real building's ground floor, if its insides are all loaded and still empty. */
+    private static boolean furnishJob(ServerLevel level, RealMap map, RealMap.Job j) {
+        java.util.Set<Long> cols = new java.util.HashSet<>();
+        java.util.ArrayDeque<long[]> q = new java.util.ArrayDeque<>();
+        q.add(new long[]{j.x(), j.z()});
+        cols.add(BlockPos.asLong(j.x(), 0, j.z()));
+        while (!q.isEmpty()) {
+            long[] c = q.poll();
+            for (int[] o : new int[][]{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}) {
+                int x = (int) c[0] + o[0], z = (int) c[1] + o[1];
+                long key = BlockPos.asLong(x, 0, z);
+                if (cols.contains(key) || map.type(x, z) != RealMap.INSIDE) continue;
+                if (cols.size() > 1200) return true;
+                cols.add(key);
+                q.add(new long[]{x, z});
+            }
+        }
+        java.util.Set<BlockPos> inside = new java.util.HashSet<>();
+        for (long key : cols) {
+            int x = BlockPos.getX(key), z = BlockPos.getZ(key);
+            if (!level.hasChunkAt(new BlockPos(x, 0, z))) return false;
+            for (int y = j.y(); y < j.y() + 3; y++) {
+                BlockPos p = new BlockPos(x, y, z);
+                if (level.getBlockState(p).isAir()) inside.add(p);
+            }
+        }
+        com.simbuild.build.Edit e = new com.simbuild.build.Edit(level);
+        e.maxBlocks = 4000;
+        com.simbuild.build.BuildSettings s = new com.simbuild.build.BuildSettings();
+        long seed = j.id();
+        s.furnWood = com.simbuild.build.Palette.FurnWood.values()[(int) Math.floorMod(seed, com.simbuild.build.Palette.FurnWood.values().length)];
+        s.fabric = com.simbuild.build.Palette.Fabric.values()[(int) Math.floorMod(seed >> 3, com.simbuild.build.Palette.Fabric.values().length)];
+        com.simbuild.build.Furnisher.Preset preset = com.simbuild.build.Furnisher.Preset.values()[j.a()];
+        int passes = Math.max(1, Math.min(4, cols.size() / 90));
+        for (int i = 0; i < passes; i++) com.simbuild.build.Furnisher.furnish(e, inside, j.y(), preset, s, seed + i);
+        if (!e.tooBig()) e.apply();
+        return true;
+    }
+
+    private static void signJob(ServerLevel level, RealMap.Job j) {
+        BlockPos p = new BlockPos(j.x(), j.y(), j.z());
+        net.minecraft.world.level.block.state.BlockState st;
+        if (j.kind() == RealMap.JOB_NUMBER) {
+            // on the wall over the door
+            net.minecraft.core.Direction face = net.minecraft.core.Direction.from2DDataValue(switch (j.a()) {
+                case 0 -> 2; case 1 -> 3; case 2 -> 0; default -> 1;
+            });
+            if (!level.getBlockState(p).isAir() || !level.getBlockState(p.relative(face.getOpposite())).isSolid()) return;
+            st = net.minecraft.world.level.block.Blocks.SPRUCE_WALL_SIGN.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.WallSignBlock.FACING, face);
+        } else {
+            // on a post: find the ground (the map's height may be a block off where the land was smoothed)
+            for (int i = 0; i < 4 && !level.getBlockState(p).isAir(); i++) p = p.above();
+            for (int i = 0; i < 4 && level.getBlockState(p.below()).isAir(); i++) p = p.below();
+            if (!level.getBlockState(p).isAir() || !level.getBlockState(p.above()).isAir() || !level.getBlockState(p.below()).isSolid()) return;
+            level.setBlock(p, (j.kind() == RealMap.JOB_STREET_SIGN ? net.minecraft.world.level.block.Blocks.DARK_OAK_FENCE
+                    : net.minecraft.world.level.block.Blocks.SPRUCE_FENCE).defaultBlockState(), 3);
+            p = p.above();
+            st = (j.kind() == RealMap.JOB_STREET_SIGN ? net.minecraft.world.level.block.Blocks.DARK_OAK_SIGN : net.minecraft.world.level.block.Blocks.SPRUCE_SIGN)
+                    .defaultBlockState().setValue(net.minecraft.world.level.block.StandingSignBlock.ROTATION, j.a());
+        }
+        level.setBlock(p, st, 3);
+        if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign) {
+            net.minecraft.world.level.block.entity.SignText text = new net.minecraft.world.level.block.entity.SignText();
+            String[] lines = signLines(j.text(), j.kind() == RealMap.JOB_STREET_SIGN);
+            for (int i = 0; i < lines.length && i < 4; i++)
+                text = text.setMessage(i, Component.literal(lines[i]).withStyle(j.kind() == RealMap.JOB_STREET_SIGN ? ChatFormatting.WHITE : ChatFormatting.BLACK));
+            if (j.kind() == RealMap.JOB_STREET_SIGN) text = text.setHasGlowingText(true).setColor(net.minecraft.world.item.DyeColor.WHITE);
+            sign.setText(text, true);
+            if (j.kind() == RealMap.JOB_STREET_SIGN) sign.setText(text, false);
+            sign.setWaxed(true);
+            sign.setChanged();
+            level.sendBlockUpdated(p, st, st, 3);
+        }
+    }
+
+    /** Wrap a name onto up to four sign lines (about 15 letters each), centred on the sign. */
+    static String[] signLines(String s, boolean street) {
+        if (!street) return new String[]{"", s.length() > 15 ? s.substring(0, 15) : s, "", ""};
+        java.util.List<String> out = new java.util.ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String w : s.split(" ")) {
+            if (line.length() > 0 && line.length() + 1 + w.length() > 15) { out.add(line.toString()); line.setLength(0); }
+            if (line.length() > 0) line.append(' ');
+            line.append(w.length() > 15 ? w.substring(0, 15) : w);
+        }
+        if (line.length() > 0) out.add(line.toString());
+        while (out.size() > 4) out.remove(out.size() - 1);
+        if (out.size() <= 2) out.add(0, "");
+        while (out.size() < 4) out.add("");
+        return out.toArray(new String[0]);
+    }
+
+    // ------------------------------------------------------------------ town map
+
+    private static volatile com.simbuild.net.Network.MapPacket mapImage;
+    private static volatile boolean mapBusy;
+
+    /** Send the town map, drawing it the first time (off the main thread: it reads the whole town). */
+    public static void sendMap(ServerPlayer player) {
+        RealChunkGenerator g = generator(player.server);
+        if (g == null || g.map == null) {
+            player.displayClientMessage(Component.literal("The map is for Real Place worlds.").withStyle(ChatFormatting.YELLOW), true);
+            return;
+        }
+        boolean tp = canTeleport(player);
+        com.simbuild.net.Network.MapPacket m = mapImage;
+        if (m != null) {
+            send(player, m, tp);
+            return;
+        }
+        player.displayClientMessage(Component.literal("Drawing the map...").withStyle(ChatFormatting.GRAY), true);
+        if (mapBusy) return;
+        mapBusy = true;
+        MinecraftServer server = player.server;
+        java.util.UUID who = player.getUUID();
+        java.util.concurrent.CompletableFuture.supplyAsync(() -> drawMap(g.map)).whenComplete((pkt, ex) -> server.execute(() -> {
+            mapBusy = false;
+            if (ex != null) { LOG.warn("Couldn't draw the map", ex); return; }
+            mapImage = pkt;
+            ServerPlayer pl = server.getPlayerList().getPlayer(who);
+            if (pl != null) send(pl, pkt, canTeleport(pl));
+        }));
+    }
+
+    private static void send(ServerPlayer p, com.simbuild.net.Network.MapPacket m, boolean tp) {
+        com.simbuild.net.Network.CHANNEL.send(net.minecraftforge.network.PacketDistributor.PLAYER.with(() -> p),
+                new com.simbuild.net.Network.MapPacket(m.name(), m.x0(), m.z0(), m.scale(), m.w(), m.h(), m.pixels(), m.streets(), m.points(), tp));
+    }
+
+    private static boolean canTeleport(ServerPlayer p) {
+        return p.isCreative() || p.isSpectator() || p.hasPermissions(2);
+    }
+
+    static com.simbuild.net.Network.MapPacket drawMap(RealMap m) {
+        int bw = m.x1 - m.x0 + 1, bh = m.z1 - m.z0 + 1;
+        int scale = Math.max(1, (Math.max(bw, bh) + 767) / 768);
+        int w = (bw + scale - 1) / scale, h = (bh + scale - 1) / scale;
+        byte[] px = new byte[w * h];
+        int[] count = new int[16];
+        for (int pz = 0; pz < h; pz++)
+            for (int pxi = 0; pxi < w; pxi++) {
+                java.util.Arrays.fill(count, 0);
+                for (int dz = 0; dz < scale; dz++)
+                    for (int dx = 0; dx < scale; dx++) count[m.type(m.x0 + pxi * scale + dx, m.z0 + pz * scale + dz) & 15]++;
+                int n = scale * scale;
+                int roads = count[RealMap.ROAD] + count[RealMap.LINE];
+                int built = count[RealMap.WALL] + count[RealMap.INSIDE] + count[RealMap.DOOR] + count[RealMap.PLOT];
+                byte t;
+                if (roads * 5 >= n && roads > 0) t = RealMap.ROAD;
+                else if (built * 3 >= n && built > 0) t = count[RealMap.PLOT] > count[RealMap.INSIDE] ? RealMap.PLOT : RealMap.INSIDE;
+                else if (count[RealMap.RAIL] * 6 >= n && count[RealMap.RAIL] > 0) t = RealMap.RAIL;
+                else if ((count[RealMap.PATH] + count[RealMap.SIDEWALK]) * 4 >= n && count[RealMap.PATH] + count[RealMap.SIDEWALK] > 0)
+                    t = count[RealMap.PATH] > count[RealMap.SIDEWALK] ? RealMap.PATH : RealMap.SIDEWALK;
+                else {
+                    int best = 0;
+                    for (int i = 1; i < 16; i++) if (count[i] > count[best]) best = i;
+                    t = (byte) best;
+                }
+                px[pz * w + pxi] = t;
+            }
+        java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.GZIPOutputStream gz = new java.util.zip.GZIPOutputStream(bytes)) {
+            gz.write(px);
+        } catch (java.io.IOException ex) {
+            throw new java.io.UncheckedIOException(ex);
+        }
+        java.util.List<String> names = new java.util.ArrayList<>();
+        java.util.List<RealMap.Street> streets = m.streets.size() > 2000 ? m.streets.subList(0, 2000) : m.streets;
+        int[] pts = new int[streets.size() * 2];
+        for (int i = 0; i < streets.size(); i++) {
+            names.add(streets.get(i).name());
+            pts[i * 2] = streets.get(i).x();
+            pts[i * 2 + 1] = streets.get(i).z();
+        }
+        return new com.simbuild.net.Network.MapPacket(m.name, m.x0, m.z0, scale, w, h, bytes.toByteArray(), names, pts, false);
+    }
+
+    /** Teleport from the map: creative players (or ops) only, onto the ground at that spot. */
+    public static void teleport(ServerPlayer player, int x, int z) {
+        RealChunkGenerator g = generator(player.server);
+        if (g == null || g.map == null) return;
+        if (!canTeleport(player)) {
+            player.displayClientMessage(Component.literal("Teleporting from the map needs creative mode.").withStyle(ChatFormatting.RED), true);
+            return;
+        }
+        x = Math.max(g.map.x0 - 64, Math.min(g.map.x1 + 64, x));
+        z = Math.max(g.map.z0 - 64, Math.min(g.map.z1 + 64, z));
+        ServerLevel level = player.serverLevel();
+        int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+        player.teleportTo(level, x + 0.5, y + 0.1, z + 0.5, player.getYRot(), player.getXRot());
     }
 
     private static void placePlot(ServerLevel level, com.simbuild.furniture.Furniture f, BlockPos at, net.minecraft.core.Direction facing) {
@@ -137,6 +376,16 @@ public final class RealWorld {
         }
         try {
             long t0 = System.currentTimeMillis();
+            // worlds made before 1.10 don't get interiors and signs added round their (maybe changed) buildings
+            Path feat = cache(e.getServer()).resolve("features.txt");
+            if (!Files.exists(feat)) {
+                boolean old = Files.exists(cache(e.getServer()).resolve("osm.json"));
+                Files.createDirectories(feat.getParent());
+                Files.writeString(feat, old ? "" : "interiors signs");
+            }
+            String features = Files.readString(feat);
+            interiors = features.contains("interiors");
+            signs = features.contains("signs");
             g.map = RealData.load(g.settings, cache(e.getServer()), msg -> {
                 status = msg;
                 LOG.info(msg);
@@ -147,6 +396,11 @@ public final class RealWorld {
             Path doneFile = cache(e.getServer()).resolve("plots_done.txt");
             if (Files.exists(doneFile))
                 for (String line : Files.readAllLines(doneFile)) if (!line.isBlank()) plotsDone.add(line.trim());
+            jobsDone.clear();
+            Path jobsFile = cache(e.getServer()).resolve("jobs_done.txt");
+            if (Files.exists(jobsFile))
+                for (String line : Files.readAllLines(jobsFile)) if (!line.isBlank()) jobsDone.add(line.trim());
+            mapImage = null;
         } catch (Exception ex) {
             problem = "Couldn't load " + g.settings.location().place() + ": " + ex.getMessage()
                     + ". Check your internet connection and open the world again.";

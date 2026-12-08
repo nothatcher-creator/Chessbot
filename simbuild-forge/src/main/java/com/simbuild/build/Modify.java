@@ -32,7 +32,9 @@ public final class Modify {
         REMOVE_SAME("Remove connected", "Delete every connected block of this exact type"),
         LIGHT_ROOM("Light up room", "Hang lanterns from the ceiling all over this room"),
         WALLPAPER_ROOM("Wallpaper room", "Repaint every wall of this room in your wall material"),
-        CARPET_ROOM("Carpet room", "Lay carpet in your fabric colour across the whole floor");
+        CARPET_ROOM("Carpet room", "Lay carpet in your fabric colour across the whole floor"),
+        FURNISH_ROOM("Furnish room", "Fill this room with furniture that suits it"),
+        FIT_ROOF("Fit a roof", "Put a roof over this whole building, whatever its shape, with the slopes joined up");
 
         public final String label, help;
         Action(String label, String help) { this.label = label; this.help = help; }
@@ -54,6 +56,12 @@ public final class Modify {
                 Rooms.Room r = side == Direction.UP ? Rooms.flood(level, pos.above()) : null;
                 yield r != null ? Rooms.refloor(e, r, s) : refloor(e, pos, clicked, s);
             }
+            case FURNISH_ROOM -> {
+                Rooms.Room r = Rooms.around(level, pos, side);
+                if (r == null) yield "That isn't inside a closed room (check for gaps, open doorways or a missing ceiling).";
+                yield Furnisher.furnish(e, r, Furnisher.Preset.values()[s.furnish], s, pos.asLong() ^ System.nanoTime());
+            }
+            case FIT_ROOF -> Roofer.fit(e, pos, side, s);
             case WALLPAPER_ROOM, CARPET_ROOM -> {
                 Rooms.Room r = Rooms.around(level, pos, side);
                 if (r == null) yield "That isn't inside a closed room (check for gaps, open doorways or a missing ceiling).";

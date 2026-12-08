@@ -45,4 +45,45 @@ public final class ClientPackets {
                     + String.format("%,d", code.length()) + " characters)" + where + ". Friends add it with Import in the catalog.")
                     .withStyle(net.minecraft.ChatFormatting.GREEN), false);
     }
+
+    public static void map(com.simbuild.net.Network.MapPacket p) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen == null || mc.screen instanceof MapScreen) mc.setScreen(new MapScreen(p));
+    }
+
+    private static final java.util.Map<String, java.io.ByteArrayOutputStream> INCOMING = new java.util.HashMap<>();
+
+    /** A creation imported on the server: add it to my catalog, and keep a copy for my own worlds. */
+    public static void imported(com.simbuild.net.Network.ImportedPacket p) {
+        java.io.ByteArrayOutputStream buf = p.part() == 0 ? new java.io.ByteArrayOutputStream() : INCOMING.get(p.id());
+        if (buf == null) return;
+        buf.write(p.data(), 0, p.data().length);
+        if (p.part() + 1 < p.parts()) {
+            INCOMING.put(p.id(), buf);
+            return;
+        }
+        INCOMING.remove(p.id());
+        com.simbuild.api.SimBuildApi.LittleImporter imp = com.simbuild.api.SimBuildApi.importer();
+        Minecraft mc = Minecraft.getInstance();
+        boolean known = FurnitureCatalog.byId(p.id()) != null;
+        if (imp == null || known && !p.category().startsWith("live")) return;
+        try {
+            String text;
+            try (java.util.zip.GZIPInputStream in = new java.util.zip.GZIPInputStream(new java.io.ByteArrayInputStream(buf.toByteArray()))) {
+                text = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            }
+            if (!known) FurnitureCatalog.register(imp.create(p.id(), p.name(), text));
+            java.nio.file.Path file = imp.folder().resolve(p.id().substring(Math.min(5, p.id().length())) + ".txt");
+            if (!java.nio.file.Files.exists(file)) {
+                java.nio.file.Files.createDirectories(imp.folder());
+                java.nio.file.Files.writeString(file, text, java.nio.charset.StandardCharsets.UTF_8);
+            }
+            ClientBuild.invalidatePreview();
+            if (p.category().startsWith("live:") && mc.player != null && !known)
+                mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(p.category().substring(5) + " shared \"" + p.name()
+                        + "\" - it's in Furniture \u2192 Animated").withStyle(net.minecraft.ChatFormatting.GREEN), false);
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger("SimBuild").warn("Couldn't add shared creation {}", p.id(), e);
+        }
+    }
 }

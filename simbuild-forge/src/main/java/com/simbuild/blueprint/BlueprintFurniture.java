@@ -32,6 +32,15 @@ public class BlueprintFurniture extends Furniture {
     }
 
     @Override
+    protected String materialText() {
+        java.util.Set<net.minecraft.world.level.block.Block> seen = new java.util.HashSet<>();
+        StringBuilder b = new StringBuilder("saved build ");
+        for (var e : blueprint.entries)
+            if (seen.add(e.state().getBlock())) b.append(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(e.state().getBlock())).append(' ');
+        return b.toString();
+    }
+
+    @Override
     public boolean detailed() {
         return false;
     }

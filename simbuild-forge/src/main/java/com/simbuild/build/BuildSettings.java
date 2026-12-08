@@ -104,6 +104,8 @@ public class BuildSettings {
     public boolean scatterMix = true;
     /** Picks where scattered pieces land; changed after every placement so the preview and the build agree. */
     public int scatterSeed = 1;
+    /** Edit tool -> Furnish room: which preset (an index into Furnisher.Preset). */
+    public int furnish = 0;
     /** Selected furniture / saved build id (sent separately as a string). */
     public String furniture = "sofa";
 
@@ -133,7 +135,7 @@ public class BuildSettings {
                 land.ordinal(), sign.ordinal(), signGlow ? 1 : 0, letters.ordinal(),
                 townRadius, townStyle.ordinal(), townRoads ? 1 : 0, townScale,
                 imgWidth, imgSense, imgFloors ? 1 : 0, imgColors ? 1 : 0, imgInvert ? 1 : 0,
-                paint ? 1 : 0, scatter, scatterRadius, scatterMix ? 1 : 0, scatterSeed};
+                paint ? 1 : 0, scatter, scatterRadius, scatterMix ? 1 : 0, scatterSeed, furnish};
     }
 
     /** Untrusted input from the network: every index is wrapped/clamped into range. */
@@ -207,6 +209,8 @@ public class BuildSettings {
         s.scatterRadius = clamp(a[63], 0, SCATTER_RADII.length - 1);
         s.scatterMix = a[64] != 0;
         s.scatterSeed = a[65];
+        if (a.length < 67) return s;
+        s.furnish = clamp(a[66], 0, Furnisher.Preset.values().length - 1);
         return s;
     }
 

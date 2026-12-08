@@ -4,7 +4,7 @@ Build in Minecraft the way you would in The Sims. Drag out rooms, click a wall t
 
 ## Install
 1. Install **Forge 1.20.1** (47.x).
-2. Put `simbuild-1.20.1-1.9.1.jar` in your `mods` folder.
+2. Put `simbuild-1.20.1-1.10.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** (the shimmering wand with a little house on top) from the *Tools & Utilities* tab.
 
 ## Build Mode (the Sims camera)
@@ -45,7 +45,7 @@ It's laid out like The Sims Build/Buy mode:
   - every piece of furniture is shown as a little model
   - houses, roofs, fences, roads, landscaping and signs are shown as a mini sample built with that option
 - **A big preview on the right** that follows whatever you hover. Drag it to spin it. Buttons: ★ favorite, ↻ rotate, ⇄ mirror, ▶ Place it.
-- **Search** across everything, plus **★ Favorites** and **⟲ Recently used** lists.
+- **Search** across everything, plus **★ Favorites** and **⟲ Recently used** lists. Search understands **colours** ("red", "grey"), **woods and materials** ("oak", "glass", "brick"), **sizes** ("small", "medium", "large"), **styles** ("modern", "rustic", "fancy") and rooms, and every word has to match, so "red sofa" or "small modern" narrow it down. Pieces made in your chosen fabric or wood match every colour or wood, since you can make them any.
 - A smooth scrolling list with a scrollbar you can drag, and click sounds.
 - **Your choices are remembered** between sessions.
 - **Paper look**: the catalog, Build Mode bar, HUD, Edit, Save, Import and Real Place screens use hand-cut paper panels and chunky buttons (from the Paper UI Kit). Cards lift a little and give a soft paper tick when you point at them.
@@ -63,7 +63,7 @@ It's laid out like The Sims Build/Buy mode:
 - **Floor**: drag across the ground to re-floor it with your pattern.
 - **Roof**: click any wall. The roof finds the building's outline and height and fits itself to it.
 - **Window** / **Door**: click the side of a wall.
-- **Stairs**: click a floor. The stairs climb to the storey above and cut a hole through the ceiling. You can pick the material, a width of 1 to 3, and whether they're solid underneath.
+- **Stairs**: click a floor. The stairs climb to the storey above and cut a hole through the ceiling. You can pick the material, a width of 1 to 3, and whether they're solid underneath. If a wall is in the way they put in a landing and turn (an L, or a U if they need to turn twice), towards the side with more room. A railing in your fence choice goes round the hole upstairs, leaving the top of the stairs open.
 - **Fence**: drag a line, or a box to fence in a whole yard. There are 19 fences, walls, railings and hedges, a height of 1 to 3, an automatic gate, and optional lanterns on the posts.
 - **Road**: drag along the ground for a straight road with center and edge lines, pavements with kerbs, and street lamps. There are 10 surfaces: asphalt, dark asphalt, concrete, cobblestone, brick, stone, dirt path, gravel, desert, and a yellow brick road.
 - **Landscape**: drag over the ground to **flatten** it, plant **grass & flowers**, **plant trees** (any wood), dig a **pond** (with sand edges and lily pads), **clear plants**, or lay **stepping stones**.
@@ -87,6 +87,15 @@ Settings (hover any button for a hint):
 - **Real hills**: real ground heights (downloaded too), with **Hill height** to flatten or exaggerate them. Off makes the town perfectly flat. Heights come from open-meteo, with OpenTopoData as a backup when it's busy (common on phone networks). If both are busy for about 2½ minutes, the town is made flat and the chat says so.
 - **Outside town**: grass, forest or ocean past the edge of the map.
 - **Ground height**: the Y level of the town's middle.
+
+New Real Place worlds (from 1.10) also get, as you walk near:
+- **Furniture inside** the ground floor of houses (a living room, kitchen, bedroom or dining room), shops, cafés, offices and halls, in a mix of woods and fabric colours. In Perth, Ontario that's about 1,300 buildings.
+- **Street name signs** on posts along every named road, about every 90 blocks, alternating sides.
+- **House numbers** over the front door (or on a post in front of a swapped-in catalog build), wherever OpenStreetMap has the address.
+
+Worlds made before 1.10 don't get these, so nothing appears inside buildings you might already have changed.
+
+**Town map (M)**: in a Real Place world, press **M** when you're not holding the wand (with the wand, M is still mirror). It shows the whole town as a paper map with every building, road, park and river, and a red dot for you. Drag to move, scroll (or + / −) to zoom, and ◎ jumps back to you. Street names appear as you zoom in. Type in **Find a street...** to search, then pick one. In creative mode you can click any spot (or a street) and press **Go there** to teleport.
 
 The first time the world opens it downloads the town (the loading screen shows the progress, and a big town can take a few minutes). The map is saved in the world folder (`simbuild_real`), so opening it again doesn't need the internet. You start on a street near the middle.
 If the download fails, the world is plain grass and the chat tells you why. Check your connection and open the world again.
@@ -176,6 +185,8 @@ Right-click anything with the Edit tool. A menu shows a spinning preview of the 
 - **Move** furniture: pick it up, see it follow the cursor, turn it with R, and click to put it down
 - **Rotate** furniture 90°, **Remove object**, **Remove connected**
 - **Light up room**: hang lanterns all over a room's ceiling
+- **Furnish room...**: pick **Bedroom**, **Living room**, **Kitchen**, **Dining room**, **Bathroom**, **Office**, **Shop**, **Café** or **Hall / church**, and the room you clicked fills with matching furniture: the big pieces against the walls, tables and rugs in the middle. Doorways are kept clear, every piece keeps room in front of it, and it uses your wood and fabric. Each time you use it you get a different layout; Z undoes it.
+- **Fit a roof**: click inside the top floor of a building (or its wall) and a roof is fitted over the whole thing, whatever its shape: L, T, U or odd angles. Hip roofs join with proper valleys and corners, and gable roofs give every wing its own gable, with the ends walled up to the roof line. It uses your roof material, style (flat, steep and the rest) and overhang.
 - **Room tools** work on the closed room you clicked (inside walls, floor and ceiling):
   - **Re-floor room**: click a floor to relay the room's whole floor, under the furniture too, with your floor and pattern.
   - **Wallpaper room**: click a wall from inside to repaint every wall of that room, corners included, in your wall material. Doors, glass and corner posts are left alone. Block walls only have one material, so a wall shared with the next room changes on both sides.
@@ -196,6 +207,7 @@ Only the person who saved a build (or an operator) can delete it.
 ### Sharing builds with friends
 - **Share**: select a saved build and press **⇪**. A **share code** (one line of text starting `SIMBUILD1:`) is copied to your clipboard. It's also saved as a file in `config/simbuild/shared/<name>.simbuild`. Send either one to a friend, in Discord for example.
 - **Import**: in **Furniture**, press **＋ Import** (or **＋ Import code** without the LittleTiles addon). Paste the code, choose the `.simbuild` file, or drag it onto the window. You'll see a 3D preview with the build's name and author. Press **Add to catalog** and it lands in **My Builds** for everyone on the server.
+- **LittleTiles imports are shared too**: when anyone on a server imports a LittleTiles creation, everyone online gets it in **Furniture → Animated** right away (the chat says who shared it), and anyone who joins later gets all of them. Each player keeps a copy in their own `config/simbuild/littletiles` folder, so the creation is in their catalog in their own worlds too. (Everyone needs the LittleTiles addon.)
 - Codes keep chest contents, signs and LittleTiles tiles. Line breaks added by chat apps are ignored. A cut-off code is rejected with a message. For safety, command blocks, structure blocks, jigsaws and spawners are left out unless the importing player is an operator.
 
 ## Realistic mode (LittleTiles addon)
