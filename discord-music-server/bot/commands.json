@@ -1,0 +1,494 @@
+[
+ {
+  "name": "chords",
+  "description": "Show the chords in a key",
+  "options": [
+   {
+    "type": 3,
+    "name": "key",
+    "description": "Root note",
+    "required": true,
+    "choices": [
+     {
+      "name": "C",
+      "value": "C"
+     },
+     {
+      "name": "C#",
+      "value": "C#"
+     },
+     {
+      "name": "D",
+      "value": "D"
+     },
+     {
+      "name": "Eb",
+      "value": "Eb"
+     },
+     {
+      "name": "E",
+      "value": "E"
+     },
+     {
+      "name": "F",
+      "value": "F"
+     },
+     {
+      "name": "F#",
+      "value": "F#"
+     },
+     {
+      "name": "G",
+      "value": "G"
+     },
+     {
+      "name": "Ab",
+      "value": "Ab"
+     },
+     {
+      "name": "A",
+      "value": "A"
+     },
+     {
+      "name": "Bb",
+      "value": "Bb"
+     },
+     {
+      "name": "B",
+      "value": "B"
+     }
+    ]
+   },
+   {
+    "type": 3,
+    "name": "scale",
+    "description": "Major or minor",
+    "required": false,
+    "choices": [
+     {
+      "name": "major",
+      "value": "major"
+     },
+     {
+      "name": "minor",
+      "value": "minor"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "prompt",
+  "description": "Get a random songwriting prompt"
+ },
+ {
+  "name": "challenge",
+  "description": "Get a random production / songwriting challenge"
+ },
+ {
+  "name": "progression",
+  "description": "Get a random chord progression to write over",
+  "options": [
+   {
+    "type": 3,
+    "name": "key",
+    "description": "Root note (default C)",
+    "required": false,
+    "choices": [
+     {
+      "name": "C",
+      "value": "C"
+     },
+     {
+      "name": "C#",
+      "value": "C#"
+     },
+     {
+      "name": "D",
+      "value": "D"
+     },
+     {
+      "name": "Eb",
+      "value": "Eb"
+     },
+     {
+      "name": "E",
+      "value": "E"
+     },
+     {
+      "name": "F",
+      "value": "F"
+     },
+     {
+      "name": "F#",
+      "value": "F#"
+     },
+     {
+      "name": "G",
+      "value": "G"
+     },
+     {
+      "name": "Ab",
+      "value": "Ab"
+     },
+     {
+      "name": "A",
+      "value": "A"
+     },
+     {
+      "name": "Bb",
+      "value": "Bb"
+     },
+     {
+      "name": "B",
+      "value": "B"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "gig",
+  "description": "Post a show announcement card",
+  "options": [
+   {
+    "type": 3,
+    "name": "who",
+    "description": "Artist / band",
+    "required": true
+   },
+   {
+    "type": 3,
+    "name": "where",
+    "description": "Venue and town",
+    "required": true
+   },
+   {
+    "type": 3,
+    "name": "when",
+    "description": "Date and time, e.g. Sat Dec 19, 8 pm",
+    "required": true
+   },
+   {
+    "type": 3,
+    "name": "price",
+    "description": "Cover / ticket price",
+    "required": false
+   },
+   {
+    "type": 3,
+    "name": "link",
+    "description": "Tickets or info link",
+    "required": false
+   }
+  ]
+ },
+ {
+  "name": "help",
+  "description": "List all the bot's commands"
+ },
+ {
+  "name": "bpm",
+  "description": "Delay times and note lengths in ms for a tempo",
+  "options": [
+   {
+    "type": 4,
+    "name": "bpm",
+    "description": "Tempo (20-300)",
+    "required": true,
+    "min_value": 20,
+    "max_value": 300
+   }
+  ]
+ },
+ {
+  "name": "chord",
+  "description": "Show the notes in a chord, e.g. Am7, Cmaj9, D/F#",
+  "options": [
+   {
+    "type": 3,
+    "name": "name",
+    "description": "Chord name, e.g. Am7",
+    "required": true,
+    "max_length": 12
+   }
+  ]
+ },
+ {
+  "name": "scale",
+  "description": "Show the notes in a scale or mode",
+  "options": [
+   {
+    "type": 3,
+    "name": "key",
+    "description": "Root note",
+    "required": true,
+    "choices": [
+     {
+      "name": "C",
+      "value": "C"
+     },
+     {
+      "name": "C#",
+      "value": "C#"
+     },
+     {
+      "name": "D",
+      "value": "D"
+     },
+     {
+      "name": "Eb",
+      "value": "Eb"
+     },
+     {
+      "name": "E",
+      "value": "E"
+     },
+     {
+      "name": "F",
+      "value": "F"
+     },
+     {
+      "name": "F#",
+      "value": "F#"
+     },
+     {
+      "name": "G",
+      "value": "G"
+     },
+     {
+      "name": "Ab",
+      "value": "Ab"
+     },
+     {
+      "name": "A",
+      "value": "A"
+     },
+     {
+      "name": "Bb",
+      "value": "Bb"
+     },
+     {
+      "name": "B",
+      "value": "B"
+     }
+    ]
+   },
+   {
+    "type": 3,
+    "name": "mode",
+    "description": "Scale / mode (default major)",
+    "required": false,
+    "choices": [
+     {
+      "name": "major",
+      "value": "major"
+     },
+     {
+      "name": "minor",
+      "value": "minor"
+     },
+     {
+      "name": "major pentatonic",
+      "value": "major pentatonic"
+     },
+     {
+      "name": "minor pentatonic",
+      "value": "minor pentatonic"
+     },
+     {
+      "name": "blues",
+      "value": "blues"
+     },
+     {
+      "name": "dorian",
+      "value": "dorian"
+     },
+     {
+      "name": "mixolydian",
+      "value": "mixolydian"
+     },
+     {
+      "name": "lydian",
+      "value": "lydian"
+     },
+     {
+      "name": "phrygian",
+      "value": "phrygian"
+     },
+     {
+      "name": "harmonic minor",
+      "value": "harmonic minor"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "transpose",
+  "description": "Move a chord progression up or down",
+  "options": [
+   {
+    "type": 3,
+    "name": "chords",
+    "description": "Chords separated by spaces, e.g. C G Am F",
+    "required": true,
+    "max_length": 200
+   },
+   {
+    "type": 4,
+    "name": "semitones",
+    "description": "How many half-steps (-11 to 11, e.g. 2 = up a whole step)",
+    "required": true,
+    "min_value": -11,
+    "max_value": 11
+   }
+  ]
+ },
+ {
+  "name": "capo",
+  "description": "Easy guitar chord shapes + capo for any key",
+  "options": [
+   {
+    "type": 3,
+    "name": "key",
+    "description": "Key you want to play in",
+    "required": true,
+    "choices": [
+     {
+      "name": "C",
+      "value": "C"
+     },
+     {
+      "name": "C#",
+      "value": "C#"
+     },
+     {
+      "name": "D",
+      "value": "D"
+     },
+     {
+      "name": "Eb",
+      "value": "Eb"
+     },
+     {
+      "name": "E",
+      "value": "E"
+     },
+     {
+      "name": "F",
+      "value": "F"
+     },
+     {
+      "name": "F#",
+      "value": "F#"
+     },
+     {
+      "name": "G",
+      "value": "G"
+     },
+     {
+      "name": "Ab",
+      "value": "Ab"
+     },
+     {
+      "name": "A",
+      "value": "A"
+     },
+     {
+      "name": "Bb",
+      "value": "Bb"
+     },
+     {
+      "name": "B",
+      "value": "B"
+     }
+    ]
+   },
+   {
+    "type": 3,
+    "name": "scale",
+    "description": "Major or minor (default major)",
+    "required": false,
+    "choices": [
+     {
+      "name": "major",
+      "value": "major"
+     },
+     {
+      "name": "minor",
+      "value": "minor"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "rhyme",
+  "description": "Find rhymes for a word",
+  "options": [
+   {
+    "type": 3,
+    "name": "word",
+    "description": "The word to rhyme",
+    "required": true,
+    "max_length": 40
+   }
+  ]
+ },
+ {
+  "name": "songtitle",
+  "description": "Get 5 song title ideas"
+ },
+ {
+  "name": "roulette",
+  "description": "Random genre, tempo, key and twist: now make a beat!"
+ },
+ {
+  "name": "queue",
+  "description": "Listening party queue",
+  "options": [
+   {
+    "type": 1,
+    "name": "add",
+    "description": "Add your track to the queue",
+    "options": [
+     {
+      "type": 3,
+      "name": "link",
+      "description": "Link to the track",
+      "required": true,
+      "max_length": 300
+     },
+     {
+      "type": 3,
+      "name": "note",
+      "description": "Anything to say about it",
+      "required": false,
+      "max_length": 100
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "name": "list",
+    "description": "Show the queue"
+   },
+   {
+    "type": 1,
+    "name": "next",
+    "description": "Play the next track"
+   },
+   {
+    "type": 1,
+    "name": "leave",
+    "description": "Remove your tracks from the queue"
+   },
+   {
+    "type": 1,
+    "name": "clear",
+    "description": "Clear the whole queue (Mods only)"
+   }
+  ]
+ }
+]

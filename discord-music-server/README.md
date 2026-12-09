@@ -58,7 +58,8 @@ A Cloudflare Worker that answers Discord interactions, so it needs no computer r
 It is deployed as `nwnb-music-bot` at https://nwnb-music-bot.nwnb-music.workers.dev/, which is set as the app's
 Interactions Endpoint URL in the Discord Developer Portal.
 
-- Commands: `/chords`, `/progression`, `/prompt`, `/challenge`, `/gig` (registered by `local_scene.py`)
+- Commands: `/help`, `/chords`, `/chord`, `/scale`, `/progression`, `/transpose`, `/capo`, `/bpm`, `/rhyme`, `/prompt`, `/songtitle`, `/challenge`, `/roulette`, `/gig`, `/queue` (defined in `bot/commands.json`, registered with `register_commands.py`)
+- `/queue` stores the listening party queue in the Cloudflare KV namespace `nwnb-music-queue` (binding `QUEUE`)
 - Role buttons in #pick-your-roles (only the roles listed in `BUTTON_ROLES` can be picked)
 - Settings in Cloudflare → Workers & Pages → nwnb-music-bot → Settings → Variables and Secrets:
   `DISCORD_PUBLIC_KEY` (plain text) and `DISCORD_TOKEN` (secret, the bot token, needed for role buttons)

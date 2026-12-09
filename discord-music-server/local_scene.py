@@ -8,6 +8,7 @@ Usage: python3 local_scene.py --guild <server id>  (token from DISCORD_BOT_TOKEN
 
 import argparse
 import base64
+import json
 import getpass
 import os
 from pathlib import Path
@@ -80,26 +81,7 @@ ROLES_MESSAGE = """\
 
 Roles make it easy to find people for collabs: you can @mention a role, e.g. "need a @Vocalist for a chorus"."""
 
-COMMANDS = [
-    {"name": "chords", "description": "Show the chords in a key",
-     "options": [
-         {"type": 3, "name": "key", "description": "Root note", "required": True,
-          "choices": [{"name": n, "value": n} for n in ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]]},
-         {"type": 3, "name": "scale", "description": "Major or minor", "required": False,
-          "choices": [{"name": "major", "value": "major"}, {"name": "minor", "value": "minor"}]}]},
-    {"name": "prompt", "description": "Get a random songwriting prompt"},
-    {"name": "challenge", "description": "Get a random production / songwriting challenge"},
-    {"name": "progression", "description": "Get a random chord progression to write over",
-     "options": [{"type": 3, "name": "key", "description": "Root note (default C)", "required": False,
-                  "choices": [{"name": n, "value": n} for n in ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]]}]},
-    {"name": "gig", "description": "Post a show announcement card",
-     "options": [
-         {"type": 3, "name": "who", "description": "Artist / band", "required": True},
-         {"type": 3, "name": "where", "description": "Venue and town", "required": True},
-         {"type": 3, "name": "when", "description": "Date and time, e.g. Sat Dec 19, 8 pm", "required": True},
-         {"type": 3, "name": "price", "description": "Cover / ticket price", "required": False},
-         {"type": 3, "name": "link", "description": "Tickets or info link", "required": False}]},
-]
+COMMANDS = json.loads((HERE / "bot" / "commands.json").read_text())  # shared with register_commands.py
 
 
 def main():
