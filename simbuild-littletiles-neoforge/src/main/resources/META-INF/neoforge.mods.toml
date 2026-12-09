@@ -1,0 +1,46 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="simbuild_lt"
+version="1.8.0"
+displayName="SimBuild: Realistic (LittleTiles)"
+description='''
+LittleTiles addon for SimBuild. Adds a Realistic build quality: thin walls with skirting boards, smooth pitched roofs, framed windows with glass and sills, cased doorways and detailed 1/16th-scale furniture.
+'''
+
+[[dependencies.simbuild_lt]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.simbuild_lt]]
+    modId="minecraft"
+    type="required"
+    versionRange="[1.21.1,1.21.2)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.simbuild_lt]]
+    modId="simbuild"
+    type="required"
+    versionRange="[1.10.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.simbuild_lt]]
+    modId="littletiles"
+    type="required"
+    versionRange="[1.6.0-pre150,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.simbuild_lt]]
+    modId="creativecore"
+    type="required"
+    versionRange="[2.13,)"
+    ordering="AFTER"
+    side="BOTH"

@@ -1,5 +1,7 @@
 # SimBuild (Forge 1.20.1)
 
+> On Minecraft 1.21.1? Use the NeoForge port in [`../simbuild-neoforge`](../simbuild-neoforge/README.md).
+
 Build in Minecraft the way you would in The Sims. Drag out rooms, click a wall to drop on a roof that sizes itself to the building, add windows and doors, furnish from a big catalog, change what you've already built, and save your own builds to the catalog.
 
 ## Install

@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="MIT"
+
+[[mods]]
+modId="simbuild"
+version="1.10.0"
+displayName="SimBuild"
+description='''
+Sims-style building in Minecraft. Click and drag rooms and walls, then click a wall to drop on a roof that fits automatically, and add windows and doors from a catalog of styles and themes.
+'''
+
+[[dependencies.simbuild]]
+    modId="neoforge"
+    type="required"
+    versionRange="[21.1,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.simbuild]]
+    modId="minecraft"
+    type="required"
+    versionRange="[1.21.1,1.21.2)"
+    ordering="NONE"
+    side="BOTH"

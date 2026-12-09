@@ -1,0 +1,35 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+version = '1.10.0'
+group = 'com.simbuild'
+base { archivesName = 'simbuild-neoforge-1.21.1' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+// Textures, models, furniture lists and world presets are shared with the 1.20.1 version.
+sourceSets.main.resources {
+    srcDir '../simbuild-forge/src/main/resources'
+    exclude 'META-INF/mods.toml'
+}
+
+neoForge {
+    version = '21.1.219'
+    runs {
+        client { client() }
+        server { server() }
+    }
+    mods {
+        simbuild { sourceSet sourceSets.main }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+tasks.withType(ProcessResources).configureEach {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}

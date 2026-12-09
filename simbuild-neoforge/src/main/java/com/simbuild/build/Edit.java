@@ -1,0 +1,150 @@
+package com.simbuild.build;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.Clearable;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+
+import java.util.*;
+
+/**
+ * A batch of block changes that can be applied and later undone. Block entity data
+ * (chest contents, LittleTiles tiles...) is snapshotted too, so undo restores it.
+ *
+ * <p>An edit can also be a <em>preview</em>: built against any {@link BlockGetter} (the client
+ * world, or a fake one for the catalog) just to see what would be placed.</p>
+ */
+public class Edit {
+    public static final int MAX_BLOCKS = 60000;
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    private record Snap(BlockState state, CompoundTag nbt) {}
+
+    private final BlockGetter world;
+    private final ServerLevel level;
+    private final Map<BlockPos, Snap> before = new LinkedHashMap<>();
+    private final Map<BlockPos, BlockState> after = new LinkedHashMap<>();
+    private final Map<BlockPos, CompoundTag> nbtAfter = new HashMap<>();
+    private final List<Runnable> post = new ArrayList<>();
+    /** 0-3, mixes weathered variants into everything placed. */
+    public int weathering;
+
+    public Edit(ServerLevel level) {
+        this.world = level;
+        this.level = level;
+    }
+
+    /** A preview edit: reads from {@code world}, can never be applied. */
+    public Edit(BlockGetter world) {
+        this.world = world;
+        this.level = world instanceof ServerLevel sl ? sl : null;
+    }
+
+    /** The real server level, or null for previews. */
+    public ServerLevel level() { return level; }
+    /** What this edit reads from. */
+    public BlockGetter world() { return world; }
+    public boolean isPreview() { return level == null; }
+
+    public int size() { return Math.max(after.size(), before.size()); }
+    public boolean isEmpty() { return after.isEmpty() && post.isEmpty(); }
+    /** Most blocks one edit may change (towns get more room). */
+    public int maxBlocks = MAX_BLOCKS;
+    public boolean tooBig() { return after.size() > maxBlocks || before.size() > maxBlocks; }
+    /** Planned changes (position -> new state). */
+    public Map<BlockPos, BlockState> changes() { return Collections.unmodifiableMap(after); }
+
+    /** Remember a position's current contents so undo can restore it, without changing it. */
+    public void touch(BlockPos pos) {
+        if (world.isOutsideBuildHeight(pos)) return;
+        pos = pos.immutable();
+        if (before.containsKey(pos)) return;
+        BlockEntity be = level == null ? null : level.getBlockEntity(pos);
+        before.put(pos, new Snap(world.getBlockState(pos), be == null ? null : be.saveWithFullMetadata(com.simbuild.Regs.get())));
+    }
+
+    public void set(BlockPos pos, BlockState state) {
+        if (world.isOutsideBuildHeight(pos) || tooBig()) return;
+        pos = pos.immutable();
+        touch(pos);
+        after.put(pos, Blocksmith.weather(state, pos, weathering));
+    }
+
+    /** Set a block exactly (no weathering), optionally with block entity data to load afterwards. */
+    public void setExact(BlockPos pos, BlockState state, CompoundTag nbt) {
+        if (world.isOutsideBuildHeight(pos) || tooBig()) return;
+        pos = pos.immutable();
+        touch(pos);
+        after.put(pos, state);
+        if (nbt != null) nbtAfter.put(pos, nbt);
+    }
+
+    /** Only place where there is currently nothing solid (used for decorations that sit outside a wall). */
+    public void setIfFree(BlockPos pos, BlockState state) {
+        if (!Plans.solid(peek(pos))) set(pos, state);
+    }
+
+    /** Queue work that runs after the block changes (e.g. placing LittleTiles). Touch what it changes first. */
+    public void then(Runnable action) {
+        post.add(action);
+    }
+
+    /** What the world will look like once this edit is applied. */
+    public BlockState peek(BlockPos pos) {
+        BlockState s = after.get(pos);
+        return s != null ? s : world.getBlockState(pos);
+    }
+
+    public void apply() {
+        if (level == null) throw new IllegalStateException("Preview edits can't be applied");
+        for (Map.Entry<BlockPos, BlockState> e : after.entrySet()) {
+            // empty containers first so replacing them doesn't spill items (undo puts them back)
+            if (level.getBlockEntity(e.getKey()) instanceof Clearable c) c.clearContent();
+            level.setBlock(e.getKey(), e.getValue(), FLAGS);
+        }
+        for (Map.Entry<BlockPos, CompoundTag> e : nbtAfter.entrySet()) {
+            BlockEntity be = level.getBlockEntity(e.getKey());
+            if (be != null) {
+                be.loadWithComponents(e.getValue(), com.simbuild.Regs.get());
+                be.setChanged();
+                level.sendBlockUpdated(e.getKey(), be.getBlockState(), be.getBlockState(), Block.UPDATE_ALL);
+            }
+        }
+        // Second pass: let stairs form corners, panes/bars connect, etc.
+        Set<BlockPos> touchSet = new LinkedHashSet<>(after.keySet());
+        for (BlockPos p : after.keySet()) for (Direction d : Direction.values()) touchSet.add(p.relative(d));
+        for (BlockPos p : touchSet) {
+            BlockState cur = level.getBlockState(p);
+            if (cur.isAir()) continue;
+            BlockState fixed = Block.updateFromNeighbourShapes(cur, level, p);
+            if (fixed != cur && !fixed.isAir()) {
+                touch(p);
+                level.setBlock(p, fixed, FLAGS);
+            }
+        }
+        for (Runnable r : post) r.run();
+    }
+
+    public void undo() {
+        if (level == null) return;
+        for (Map.Entry<BlockPos, Snap> e : before.entrySet()) {
+            BlockPos pos = e.getKey();
+            Snap snap = e.getValue();
+            if (level.getBlockEntity(pos) instanceof Clearable c) c.clearContent();
+            level.setBlock(pos, snap.state(), FLAGS);
+            if (snap.nbt() != null) {
+                BlockEntity be = level.getBlockEntity(pos);
+                if (be != null) {
+                    be.loadWithComponents(snap.nbt(), com.simbuild.Regs.get());
+                    be.setChanged();
+                    level.sendBlockUpdated(pos, snap.state(), snap.state(), Block.UPDATE_ALL);
+                }
+            }
+        }
+    }
+}

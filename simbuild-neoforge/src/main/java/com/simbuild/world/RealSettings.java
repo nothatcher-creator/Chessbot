@@ -1,0 +1,83 @@
+package com.simbuild.world;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+
+/** Everything the "Real Place" world type needs to know, saved inside the world. */
+public record RealSettings(Location location, Options options) {
+
+    /** Where: the place you typed and the area to load (its outline box, or a square of {@code areaKm}). */
+    public record Location(String place, double lat, double lon, double south, double north, double west, double east, double areaKm) {
+        public static final Codec<Location> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.STRING.optionalFieldOf("place", "").forGetter(Location::place),
+                Codec.DOUBLE.optionalFieldOf("lat", 0.0).forGetter(Location::lat),
+                Codec.DOUBLE.optionalFieldOf("lon", 0.0).forGetter(Location::lon),
+                Codec.DOUBLE.optionalFieldOf("south", 0.0).forGetter(Location::south),
+                Codec.DOUBLE.optionalFieldOf("north", 0.0).forGetter(Location::north),
+                Codec.DOUBLE.optionalFieldOf("west", 0.0).forGetter(Location::west),
+                Codec.DOUBLE.optionalFieldOf("east", 0.0).forGetter(Location::east),
+                Codec.DOUBLE.optionalFieldOf("area_km", 0.0).forGetter(Location::areaKm)
+        ).apply(i, Location::new));
+
+        public boolean isSet() {
+            return !place.isBlank() && (lat != 0 || lon != 0);
+        }
+
+        /** South, north, west, east of the area that's actually loaded (capped to 10 km across). */
+        public double[] area() {
+            double s = south, n = north, w = west, e = east;
+            double cos = Math.cos(Math.toRadians(lat));
+            if (areaKm > 0 || n <= s || e <= w) {
+                double half = (areaKm > 0 ? areaKm : 2) * 500;
+                s = lat - half / 110540.0; n = lat + half / 110540.0;
+                w = lon - half / (111320.0 * cos); e = lon + half / (111320.0 * cos);
+            }
+            double maxHalfLat = 5000 / 110540.0, maxHalfLon = 5000 / (111320.0 * cos);
+            s = Math.max(s, lat - maxHalfLat); n = Math.min(n, lat + maxHalfLat);
+            w = Math.max(w, lon - maxHalfLon); e = Math.min(e, lon + maxHalfLon);
+            return new double[]{s, n, w, e};
+        }
+    }
+
+    /** What to build. */
+    public record Options(int buildings, boolean pitchedRoofs, boolean windows, boolean floors, boolean doors,
+                          boolean roads, boolean pavements, boolean water, boolean rail, boolean parks, boolean trees,
+                          boolean realTerrain, double hillScale, int outside, int groundY, boolean detailed) {
+        public static final int NONE = 0, FLAT_OUTLINE = 1, FLAT_MAP = 2, LOW = 3, FULL = 4;
+        public static final int OUT_GRASS = 0, OUT_FOREST = 1, OUT_OCEAN = 2;
+
+        public static final Codec<Options> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.INT.optionalFieldOf("buildings", FULL).forGetter(Options::buildings),
+                Codec.BOOL.optionalFieldOf("pitched_roofs", true).forGetter(Options::pitchedRoofs),
+                Codec.BOOL.optionalFieldOf("windows", true).forGetter(Options::windows),
+                Codec.BOOL.optionalFieldOf("floors", true).forGetter(Options::floors),
+                Codec.BOOL.optionalFieldOf("doors", true).forGetter(Options::doors),
+                Codec.BOOL.optionalFieldOf("roads", true).forGetter(Options::roads),
+                Codec.BOOL.optionalFieldOf("pavements", true).forGetter(Options::pavements),
+                Codec.BOOL.optionalFieldOf("water", true).forGetter(Options::water),
+                Codec.BOOL.optionalFieldOf("rail", true).forGetter(Options::rail),
+                Codec.BOOL.optionalFieldOf("parks", true).forGetter(Options::parks),
+                Codec.BOOL.optionalFieldOf("trees", true).forGetter(Options::trees),
+                Codec.BOOL.optionalFieldOf("real_terrain", false).forGetter(Options::realTerrain),
+                Codec.DOUBLE.optionalFieldOf("hill_scale", 1.0).forGetter(Options::hillScale),
+                Codec.INT.optionalFieldOf("outside", OUT_GRASS).forGetter(Options::outside),
+                Codec.INT.optionalFieldOf("ground_y", 64).forGetter(Options::groundY),
+                Codec.BOOL.optionalFieldOf("detailed", false).forGetter(Options::detailed)
+        ).apply(i, Options::new));
+
+        public static Options defaults() {
+            return new Options(FULL, true, true, true, true, true, true, true, true, true, true, false, 1.0, OUT_GRASS, 64, true);
+        }
+    }
+
+    public static final Codec<RealSettings> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Location.CODEC.optionalFieldOf("location", new Location("", 0, 0, 0, 0, 0, 0, 0)).forGetter(RealSettings::location),
+            Options.CODEC.optionalFieldOf("options", Options.defaults()).forGetter(RealSettings::options)
+    ).apply(i, RealSettings::new));
+
+    /** Identifies what was downloaded, so a world's cache is reused only for the same place and area. */
+    public String areaKey() {
+        double[] a = location.area();
+        return String.format(java.util.Locale.ROOT, "%.5f,%.5f,%.5f,%.5f", a[0], a[1], a[2], a[3]);
+    }
+}
