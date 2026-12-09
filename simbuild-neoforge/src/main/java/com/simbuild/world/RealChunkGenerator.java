@@ -113,12 +113,22 @@ public class RealChunkGenerator extends ChunkGenerator {
         if (outside(m, x, z)) chance = o.outside() == RealSettings.Options.OUT_FOREST ? 19 : 0;
         else chance = switch (m.type(x, z)) {
             case RealMap.FOREST -> 17;
-            case RealMap.PARK -> 71;
-            case RealMap.NONE -> 211;
+            case RealMap.PARK -> o.realTrees() ? 0 : 71;    // only real trees: no made-up ones in parks and yards,
+            case RealMap.NONE -> o.realTrees() ? 0 : 211;   // just mapped trees and mapped woods
             default -> 0;
         };
-        if (m != null && o.streetDetails() && (m.fix(x, z) & RealMap.FIX_TREE) != 0 && !blocked(m.type(x, z)))
-            return 5 + (int) Math.floorMod(hash(x, z) >>> 8, 2); // a real tree from the map
+        if (m != null && (o.streetDetails() || o.realTrees()) && !outside(m, x, z)) {
+            int f = m.fix(x, z) & 0xFF;
+            if ((f & RealMap.FIX_TREE) != 0 && !blocked(m.type(x, z))) {
+                if (!o.realTrees()) return 5 + (int) Math.floorMod(hash(x, z) >>> 8, 2); // a real tree from the map
+                return switch (f >>> RealMap.TREE_SIZE_SHIFT & 3) {
+                    case 1 -> 3;
+                    case 2 -> 7;
+                    case 3 -> 8;
+                    default -> 5 + (int) Math.floorMod(hash(x, z) >>> 8, 2);
+                };
+            }
+        }
         if (chance == 0) return 0;
         long h = hash(x, z);
         if (Math.floorMod(h, chance) != 0) return 0;
@@ -137,16 +147,32 @@ public class RealChunkGenerator extends ChunkGenerator {
                 || t == RealMap.ROAD || t == RealMap.LINE || t == RealMap.CROSSING || t == RealMap.RAIL;
     }
 
-    private static BlockState log(long h) {
-        return switch ((int) Math.floorMod(h >>> 16, 4)) {
+    /** Which tree this is: a mapped tree's kind when only real trees are on, else picked at random (0 birch, 1 spruce, else oak). */
+    private int kind(RealMap m, int x, int z, long h) {
+        if (m != null && settings.options().realTrees() && !outside(m, x, z)) {
+            int f = m.fix(x, z) & 0xFF;
+            if ((f & RealMap.FIX_TREE) != 0) switch (f >>> RealMap.TREE_KIND_SHIFT & 7) {
+                case RealMap.TREE_OAK: return 2;
+                case RealMap.TREE_BIRCH: return 0;
+                case RealMap.TREE_CONIFER: return 1;
+                case RealMap.TREE_BLOSSOM: return 4;
+                default: break;
+            }
+        }
+        return (int) Math.floorMod(h >>> 16, 4);
+    }
+
+    private static BlockState log(int kind) {
+        if (kind == 4) return Blocks.CHERRY_LOG.defaultBlockState();
+        return switch (kind) {
             case 0 -> Blocks.BIRCH_LOG.defaultBlockState();
             case 1 -> Blocks.SPRUCE_LOG.defaultBlockState();
             default -> Blocks.OAK_LOG.defaultBlockState();
         };
     }
 
-    private static BlockState leaves(long h) {
-        Block b = switch ((int) Math.floorMod(h >>> 16, 4)) {
+    private static BlockState leaves(int kind) {
+        Block b = kind == 4 ? Blocks.CHERRY_LEAVES : switch (kind) {
             case 0 -> Blocks.BIRCH_LEAVES;
             case 1 -> Blocks.SPRUCE_LEAVES;
             default -> Blocks.OAK_LEAVES;
@@ -306,10 +332,10 @@ public class RealChunkGenerator extends ChunkGenerator {
                 int tx = x + dx, tz = z + dz, th = tree(m, tx, tz);
                 if (th == 0) continue;
                 long h = hash(tx, tz);
-                int ty = ground(m, tx, tz);
+                int ty = ground(m, tx, tz), kind = kind(m, tx, tz, h);
                 if (dx == 0 && dz == 0) {
-                    for (int y = ty + 1; y <= ty + th; y++) out.set(y, log(h));
-                    out.set(ty + th + 1, leaves(h));
+                    for (int y = ty + 1; y <= ty + th; y++) out.set(y, log(kind));
+                    out.set(ty + th + 1, leaves(kind));
                     continue;
                 }
                 int d = Math.max(Math.abs(dx), Math.abs(dz));
@@ -319,7 +345,7 @@ public class RealChunkGenerator extends ChunkGenerator {
                     if (layer >= 0 && d > 1) continue;
                     if (layer == 1 && (Math.abs(dx) + Math.abs(dz) > 1)) continue;
                     if (corner && ((h >>> (dx + 3 + (dz + 3) * 5)) & 1) == 0) continue;
-                    if (y > top) out.set(y, leaves(h));
+                    if (y > top) out.set(y, leaves(kind));
                 }
             }
     }

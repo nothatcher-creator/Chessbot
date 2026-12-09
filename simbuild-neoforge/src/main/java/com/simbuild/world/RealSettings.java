@@ -42,7 +42,8 @@ public record RealSettings(Location location, Options options) {
     /** What to build. */
     public record Options(int buildings, boolean pitchedRoofs, boolean windows, boolean floors, boolean doors,
                           boolean roads, boolean pavements, boolean water, boolean rail, boolean parks, boolean trees,
-                          boolean realTerrain, double hillScale, int outside, int groundY, boolean detailed, boolean streetDetails) {
+                          boolean realTerrain, double hillScale, int outside, int groundY, boolean detailed, boolean streetDetails,
+                          boolean realTrees) {
         public static final int NONE = 0, FLAT_OUTLINE = 1, FLAT_MAP = 2, LOW = 3, FULL = 4;
         public static final int OUT_GRASS = 0, OUT_FOREST = 1, OUT_OCEAN = 2;
 
@@ -75,15 +76,17 @@ public record RealSettings(Location location, Options options) {
                     realTerrain, hillScale, outside, groundY, detailed);
         }
 
-        /** Bridges, street lamps, real trees, zebra crossings and pitch lines: off for worlds made before them, so those generate the same. */
+        /** realTrees: trees only where OpenStreetMap maps one (single trees, tree rows and woods), none made up.
+            Bridges, street lamps, real trees, zebra crossings and pitch lines: off for worlds made before them, so those generate the same. */
         public static final Codec<Options> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BASE.forGetter(Options::base),
-                Codec.BOOL.optionalFieldOf("street_details", false).forGetter(Options::streetDetails)
-        ).apply(i, (b, sd) -> new Options(b.buildings(), b.pitchedRoofs(), b.windows(), b.floors(), b.doors(), b.roads(), b.pavements(),
-                b.water(), b.rail(), b.parks(), b.trees(), b.realTerrain(), b.hillScale(), b.outside(), b.groundY(), b.detailed(), sd)));
+                Codec.BOOL.optionalFieldOf("street_details", false).forGetter(Options::streetDetails),
+                Codec.BOOL.optionalFieldOf("real_trees", false).forGetter(Options::realTrees)
+        ).apply(i, (b, sd, rt) -> new Options(b.buildings(), b.pitchedRoofs(), b.windows(), b.floors(), b.doors(), b.roads(), b.pavements(),
+                b.water(), b.rail(), b.parks(), b.trees(), b.realTerrain(), b.hillScale(), b.outside(), b.groundY(), b.detailed(), sd, rt)));
 
         public static Options defaults() {
-            return new Options(FULL, true, true, true, true, true, true, true, true, true, true, false, 1.0, OUT_GRASS, 64, true, true);
+            return new Options(FULL, true, true, true, true, true, true, true, true, true, true, false, 1.0, OUT_GRASS, 64, true, true, false);
         }
     }
 

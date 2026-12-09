@@ -92,7 +92,7 @@ public final class RealData {
                 "way[building];relation[building];" +
                 "way[highway];" +
                 "way[railway~\"^(rail|light_rail|tram|narrow_gauge|subway|preserved)$\"];" +
-                "way[natural~\"^(water|wood|beach|sand|scrub)$\"];relation[natural=water];" +
+                "way[natural~\"^(water|wood|beach|sand|scrub|tree_row)$\"];relation[natural=water];" +
                 "way[waterway~\"^(river|stream|canal|riverbank|ditch|drain)$\"];relation[waterway=riverbank];" +
                 "way[landuse~\"^(grass|forest|meadow|recreation_ground|village_green|cemetery|farmland|farmyard|orchard|allotments|reservoir)$\"];" +
                 "relation[landuse=forest];" +

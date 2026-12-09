@@ -19,6 +19,9 @@ public final class RealMap {
             CROSSING = 16, PITCH_LINE = 17;
     /** Things standing on a column: a street lamp, a real (mapped) tree, a bridge pier. */
     public static final byte FIX_LAMP = 1, FIX_TREE = 2, FIX_PIER = 4;
+    /** A mapped tree's kind (bits 3-5: 0 unknown, 1 oak, 2 birch, 3 conifer, 4 blossom) and size (bits 6-7: 0 usual, 1 small, 2 tall, 3 very tall). */
+    public static final int TREE_KIND_SHIFT = 3, TREE_SIZE_SHIFT = 6;
+    public static final int TREE_UNKNOWN = 0, TREE_OAK = 1, TREE_BIRCH = 2, TREE_CONIFER = 3, TREE_BLOSSOM = 4;
     /** No bridge deck over this column. */
     public static final int NO_DECK = Integer.MIN_VALUE;
     /** Added to a roof direction on gable-end walls: the wall carries on up to the roof line. */
@@ -322,6 +325,45 @@ public final class RealMap {
 
     private record Shape(List<int[][]> rings, JsonObject tags, long id) {}
 
+    /** A tree every 6 blocks along a mapped row of trees. */
+    private static void treeRow(List<int[][]> lines, long bits, List<long[]> out) {
+        for (int[][] line : lines) {
+            double carry = 0;
+            for (int i = 0; i + 1 < line.length; i++) {
+                double dx = line[i + 1][0] - line[i][0], dz = line[i + 1][1] - line[i][1], len = Math.sqrt(dx * dx + dz * dz);
+                double d = carry;
+                for (; d <= len; d += 6) {
+                    double f = len == 0 ? 0 : d / len;
+                    out.add(new long[]{Math.round(line[i][0] + dx * f), Math.round(line[i][1] + dz * f), bits});
+                }
+                carry = d - len;
+            }
+        }
+    }
+
+    /** Kind and size of a mapped tree from its tags (leaf_type, genus, species, height). */
+    static long treeBits(JsonObject t) {
+        String g = (tag(t, "genus") + " " + tag(t, "species") + " " + tag(t, "taxon") + " " + tag(t, "genus:en") + " " + tag(t, "species:en"))
+                .toLowerCase(java.util.Locale.ROOT);
+        String leaf = tag(t, "leaf_type");
+        int kind;
+        if (g.contains("betula") || g.contains("birch")) kind = TREE_BIRCH;
+        else if (g.matches(".*(picea|pinus|abies|larix|thuja|taxus|cedrus|pseudotsuga|tsuga|juniperus|cupressus|sequoia|spruce|pine|fir|larch|cedar|yew|cypress|redwood).*")
+                || leaf.equals("needleleaved")) kind = TREE_CONIFER;
+        else if (g.matches(".*(prunus|malus|pyrus|magnolia|cercis|cherry|apple|pear|plum).*")) kind = TREE_BLOSSOM;
+        else if (!g.isBlank() || leaf.equals("broadleaved")) kind = TREE_OAK;
+        else kind = TREE_UNKNOWN;
+        int size = 0;
+        try {
+            String h = tag(t, "height").replaceAll("[^0-9.]", "");
+            if (!h.isEmpty()) {
+                double m = Double.parseDouble(h);
+                size = m < 6 ? 1 : m < 14 ? 0 : m < 22 ? 2 : 3;
+            }
+        } catch (NumberFormatException ignored) {}
+        return ((long) kind << TREE_KIND_SHIFT) | ((long) size << TREE_SIZE_SHIFT);
+    }
+
     private static List<int[][]> rings(JsonObject el, double lat0, double lon0) {
         double mx = 111320.0 * Math.cos(Math.toRadians(lat0)), mz = 110540.0;
         List<int[][]> out = new ArrayList<>();
@@ -422,8 +464,8 @@ public final class RealMap {
                     String hw = tag(t, "highway"), cr = tag(t, "crossing");
                     if (hw.equals("street_lamp")) lamps.add(new long[]{px, pz});
                     else if (hw.equals("crossing") && !cr.equals("unmarked") && !cr.equals("no") && !cr.equals("informal")) crossings.add(new long[]{px, pz});
-                    else if ("tree".equals(tag(t, "natural"))) trees.add(new long[]{px, pz});
                 }
+                if ((details || opt.realTrees()) && "tree".equals(tag(t, "natural"))) trees.add(new long[]{px, pz, treeBits(t)});
                 boolean addressOnly = !t.has("shop") && !t.has("amenity") && !t.has("tourism") && !t.has("railway");
                 if (addressOnly) { if (t.has("addr:housenumber")) m.addresses.put(pack(px, pz), tag(t, "addr:housenumber")); }
                 else m.pois.put(pack(px, pz), t);
@@ -432,6 +474,10 @@ public final class RealMap {
             List<int[][]> r = rings(o, loc.lat(), loc.lon());
             if (r.isEmpty()) continue;
             Shape s = new Shape(r, t, o.has("id") ? o.get("id").getAsLong() : r.hashCode());
+            if ("tree_row".equals(tag(t, "natural"))) {
+                if (details || opt.realTrees()) treeRow(r, treeBits(t), trees);
+                continue;
+            }
             if (t.has("building") && !"no".equals(tag(t, "building"))) buildings.add(s);
             else if (t.has("highway")) {
                 if ("yes".equals(tag(t, "area"))) areas.add(s);
@@ -453,7 +499,8 @@ public final class RealMap {
         if (opt.parks()) for (Shape s : land) {
             String lu = tag(s.tags, "landuse"), le = tag(s.tags, "leisure"), na = tag(s.tags, "natural");
             byte ty;
-            if (lu.equals("forest") || na.equals("wood") || na.equals("scrub")) ty = FOREST;
+            if (lu.equals("forest") || na.equals("wood")) ty = FOREST;
+            else if (na.equals("scrub")) ty = opt.realTrees() ? PARK : FOREST; // bushes, not trees
             else if (lu.equals("farmland") || lu.equals("farmyard") || lu.equals("orchard") || lu.equals("allotments")) ty = FIELD;
             else if (na.equals("beach") || na.equals("sand")) ty = SAND;
             else ty = PARK;
@@ -533,11 +580,22 @@ public final class RealMap {
                 m.crossings(crossings);
                 m.lamps(lamps, roads);
             }
-            if (opt.trees()) for (long[] t : trees) {
-                byte ty = m.type((int) t[0], (int) t[1]);
-                if (ty == NONE || ty == PARK || ty == FOREST || ty == FIELD || ty == SIDEWALK || ty == PLAZA || ty == SAND)
-                    m.putFix((int) t[0], (int) t[1], FIX_TREE);
-            }
+        }
+        // mapped trees: a street tree that rounds onto the road is nudged to the nearest spot it can stand (up to 5 blocks)
+        if (opt.trees()) for (long[] t : trees) {
+            int tx = (int) t[0], tz = (int) t[1];
+            search:
+            for (int r = 0; r <= (opt.realTrees() ? 5 : 0); r++) // 1.12.0 worlds without it keep their exact trees
+                for (int dx = -r; dx <= r; dx++)
+                    for (int dz = -r; dz <= r; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                        byte ty = m.type(tx + dx, tz + dz);
+                        if ((ty == NONE || ty == PARK || ty == FOREST || ty == FIELD || ty == SIDEWALK || ty == PLAZA || ty == SAND)
+                                && (!opt.realTrees() || m.deckTop(tx + dx, tz + dz) == NO_DECK)) {
+                            m.putFix(tx + dx, tz + dz, (byte) (FIX_TREE | t[2]));
+                            break search;
+                        }
+                    }
         }
         if (opt.buildings() != RealSettings.Options.NONE) for (Shape s : buildings) m.building(s);
         m.placePlots();

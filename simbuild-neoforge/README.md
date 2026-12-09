@@ -1,10 +1,10 @@
 # SimBuild (NeoForge 1.21.1)
 
-This is SimBuild 1.12.0 for Minecraft 1.21.1. It has everything the Forge 1.20.1 version has, plus the features below (1.21.1 only). The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
+This is SimBuild 1.13.0 for Minecraft 1.21.1. It has everything the Forge 1.20.1 version has, plus the features below (1.21.1 only). The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
 
 ## Install
 1. Install **NeoForge 1.21.1** (21.1.x). This port does not support Forge on 1.21.1.
-2. Put `simbuild-neoforge-1.21.1-1.12.0.jar` in your `mods` folder.
+2. Put `simbuild-neoforge-1.21.1-1.13.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** from the *Tools & Utilities* tab.
 
 ## Save builds of any size
@@ -38,6 +38,19 @@ New Real Place worlds have a **Bridges & details** switch on the Real Place scre
 
 Worlds made before 1.12.0 don't change, so chunks you haven't explored yet still match the ones you have.
 
+## Real Place: only real trees
+The **Trees** setting on the Real Place screen has three choices:
+- **None:** no trees.
+- **Natural:** trees scattered through woods and parks, and the odd one in yards. This is how it worked before.
+- **Only real:** a tree only where OpenStreetMap has one, and no made-up trees in parks or yards.
+  - Each tree mapped on its own is planted where it stands.
+  - Rows of trees get a tree every 6 blocks.
+  - Mapped woods and forests are still filled with trees. Scrub becomes grass.
+  - Where the map says what kind of tree it is, it's used: birch, conifers (spruce), blossom trees like cherry and apple (cherry), and other broadleaf trees (oak). The tree's mapped height makes it small, normal or tall.
+  - A street tree that lands on the road is moved onto the nearest pavement or verge, up to 5 blocks away.
+
+How good this looks depends on how well the town's trees are mapped. Some towns have every street tree mapped, and others have almost none. Only real works for new worlds only.
+
 ## Coming from 1.20.1
 - Builds you saved to **My Builds** and share codes made in 1.20.1 still work. They are upgraded to 1.21.1 block data the first time they're loaded.
 - Copy your 1.20.1 world into 1.21.1 the usual way. Minecraft upgrades the world, and the SimBuild data saved inside it comes along.
@@ -47,5 +60,5 @@ Worlds made before 1.12.0 don't change, so chunks you haven't explored yet still
 This project has no copy of the textures, models or catalog files. It reads them from `../simbuild-forge/src/main/resources`, so keep both folders side by side. Its own `pack.mcmeta` and `META-INF/neoforge.mods.toml` take priority over the shared ones.
 
 ```
-./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.12.0.jar
+./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.13.0.jar
 ```
