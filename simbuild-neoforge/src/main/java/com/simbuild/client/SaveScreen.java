@@ -22,6 +22,7 @@ public class SaveScreen extends Screen {
     private final Map<BlockPos, BlockState> blocks = new LinkedHashMap<>();
     private EditBox name;
     private float yaw = 30;
+    private long count;
 
     public SaveScreen(BlockPos a, BlockPos b) {
         super(Component.literal("Save to Catalog"));
@@ -32,11 +33,20 @@ public class SaveScreen extends Screen {
     @Override
     protected void init() {
         blocks.clear();
+        count = 0;
         if (minecraft != null && minecraft.level != null) {
-            for (BlockPos p : BlockPos.betweenClosed(a, b)) {
-                BlockState st = minecraft.level.getBlockState(p);
-                if (!st.isAir()) blocks.put(p.immutable(), st);
-            }
+            Map<BlockPos, BlockState> all = new LinkedHashMap<>();
+            BlockPos min = new BlockPos(Math.min(a.getX(), b.getX()), Math.min(a.getY(), b.getY()), Math.min(a.getZ(), b.getZ()));
+            BlockPos max = new BlockPos(Math.max(a.getX(), b.getX()), Math.max(a.getY(), b.getY()), Math.max(a.getZ(), b.getZ()));
+            // only for the preview, so stop collecting after a while (the count keeps going)
+            com.simbuild.blueprint.Blueprint.scan(minecraft.level, min, max, (p, st) -> {
+                count++;
+                if (all.size() < 1_500_000) all.put(p.immutable(), st);
+                return true;
+            });
+            if (all.size() <= 4000) blocks.putAll(all);
+            else java.util.concurrent.CompletableFuture.supplyAsync(() -> MiniRender.reduce(all))
+                    .thenAccept(r -> { if (minecraft != null) minecraft.execute(() -> blocks.putAll(r)); });
         }
         int cx = width / 2;
         name = new EditBox(font, cx - 100, height / 2 + 66, 200, 18, Component.literal("Name"));
@@ -77,7 +87,7 @@ public class SaveScreen extends Screen {
         Ui.inset(g, cx - 110, top + 20, 220, 130);
         MiniRender.draw(g, blocks, cx - 110, top + 20, 220, 130, yaw, 25, 1f);
         int sx = Math.abs(a.getX() - b.getX()) + 1, sy = Math.abs(a.getY() - b.getY()) + 1, sz = Math.abs(a.getZ() - b.getZ()) + 1;
-        Ui.centred(g, font, sx + " x " + sy + " x " + sz + "  ·  " + blocks.size() + " blocks", cx, top + 153, Ui.text());
+        Ui.centred(g, font, String.format("%,d x %,d x %,d  ·  %,d blocks", sx, sy, sz, count), cx, top + 153, Ui.text());
         Ui.centred(g, font, "Saved builds go in Furniture → My Builds", cx, top + 164, Ui.muted());
         Ui.fields(g, children());
         super.render(g, mx, my, pt);

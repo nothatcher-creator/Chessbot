@@ -67,7 +67,10 @@ public class ImportScreen extends Screen {
             PointerBuffer all = stack.mallocPointer(4);
             for (String f : new String[]{"*.simbuild", "*.txt", "*.snbt", "*.nbt.txt"}) all.put(stack.UTF8(f));
             all.flip();
-            picked = TinyFileDialogs.tinyfd_openFileDialog("Choose a build to import", null, all, "SimBuild share file or LittleTiles export", false);
+            // start in the build library, where every build you've saved (in any world) is kept
+            java.nio.file.Path lib = com.simbuild.blueprint.Library.folder();
+            String start = Files.isDirectory(lib) ? lib.toAbsolutePath() + java.io.File.separator : null;
+            picked = TinyFileDialogs.tinyfd_openFileDialog("Choose a build to import", start, all, "SimBuild share file or LittleTiles export", false);
         } catch (Throwable t) {
             status = "§cCouldn't open a file picker - paste the text or drag the file here instead.";
             return;
@@ -81,7 +84,7 @@ public class ImportScreen extends Screen {
         CompletableFuture.runAsync(() -> {
             try {
                 String t = Files.readString(p, StandardCharsets.UTF_8);
-                String base = p.getFileName().toString().replaceAll("\\.(txt|snbt|simbuild)$", "").replace('_', ' ');
+                String base = p.getFileName().toString().replaceAll("\\.(txt|snbt|simbuild)$", "").replaceAll("-[A-Za-z0-9]{8}$", "").replace('_', ' ');
                 busy = false;
                 setText(t, base);
             } catch (Exception e) {

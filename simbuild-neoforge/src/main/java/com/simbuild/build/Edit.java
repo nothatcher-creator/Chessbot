@@ -116,18 +116,26 @@ public class Edit {
             }
         }
         // Second pass: let stairs form corners, panes/bars connect, etc.
-        Set<BlockPos> touchSet = new LinkedHashSet<>(after.keySet());
-        for (BlockPos p : after.keySet()) for (Direction d : Direction.values()) touchSet.add(p.relative(d));
-        for (BlockPos p : touchSet) {
-            BlockState cur = level.getBlockState(p);
-            if (cur.isAir()) continue;
-            BlockState fixed = Block.updateFromNeighbourShapes(cur, level, p);
-            if (fixed != cur && !fixed.isAir()) {
-                touch(p);
-                level.setBlock(p, fixed, FLAGS);
+        // (without building a set of every neighbour, which for a huge build would use a lot of memory)
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (BlockPos p : new ArrayList<>(after.keySet())) {
+            fixShape(p);
+            for (Direction d : Direction.values()) {
+                m.setWithOffset(p, d);
+                if (!after.containsKey(m)) fixShape(m.immutable());
             }
         }
         for (Runnable r : post) r.run();
+    }
+
+    private void fixShape(BlockPos p) {
+        BlockState cur = level.getBlockState(p);
+        if (cur.isAir()) return;
+        BlockState fixed = Block.updateFromNeighbourShapes(cur, level, p);
+        if (fixed != cur && !fixed.isAir()) {
+            touch(p);
+            level.setBlock(p, fixed, FLAGS);
+        }
     }
 
     public void undo() {

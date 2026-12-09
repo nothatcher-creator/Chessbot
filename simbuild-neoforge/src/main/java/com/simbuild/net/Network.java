@@ -16,11 +16,14 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.function.Supplier;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
 
 public final class Network {
     private Network() {}
 
-    private static final String PROTOCOL = "8";
+    private static final String PROTOCOL = "9";
     public static final Channel CHANNEL = new Channel();
 
     public static void registerPayloads(net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent e) {
@@ -146,15 +149,30 @@ public final class Network {
     }
 
     /** Server -> client: a saved build in full (block entities too), gzipped, to turn into a share code. */
-    public record ShareDataPacket(String name, byte[] data) {
-        public static final int MAX = 1_000_000;
+    /**
+     * Server -> client: a saved build in full, in pieces. {@code kind} SHARE makes a share code for the clipboard;
+     * LIBRARY keeps a copy in the player's own build library so they can use it in their other worlds.
+     */
+    public record ShareDataPacket(String name, int kind, int part, int parts, byte[] data) {
+        public static final int SHARE = 0, LIBRARY = 1, FORGET = 2;
+
+        public static List<ShareDataPacket> of(String name, int kind, byte[] gz) {
+            int size = BlueprintPacket.PART, parts = Math.max(1, (gz.length + size - 1) / size);
+            List<ShareDataPacket> out = new ArrayList<>(parts);
+            for (int i = 0; i < parts; i++)
+                out.add(new ShareDataPacket(name, kind, i, parts, Arrays.copyOfRange(gz, i * size, Math.min(gz.length, (i + 1) * size))));
+            return out;
+        }
 
         public ShareDataPacket(FriendlyByteBuf buf) {
-            this(buf.readUtf(256), buf.readByteArray(MAX));
+            this(buf.readUtf(256), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readByteArray(BlueprintPacket.PART + 16));
         }
 
         public void encode(FriendlyByteBuf buf) {
             buf.writeUtf(name, 256);
+            buf.writeVarInt(kind);
+            buf.writeVarInt(part);
+            buf.writeVarInt(parts);
             buf.writeByteArray(data);
         }
 
@@ -269,29 +287,44 @@ public final class Network {
     }
 
     /** Server -> client: saved builds list changes. */
-    public record BlueprintPacket(int op, String id, CompoundTag data) {
+    public record BlueprintPacket(int op, String id, int part, int parts, byte[] data) {
         public static final int CLEAR = 0, ADD = 1, REMOVE = 2;
+        /** Pieces small enough for one packet, so builds of any size get through. */
+        public static final int PART = 900_000;
 
-        public static BlueprintPacket add(Blueprint bp) {
-            return new BlueprintPacket(ADD, bp.id, bp.save(false));
+        /** A saved build (gzipped NBT), split into as many packets as it needs. */
+        public static List<BlueprintPacket> add(Blueprint bp) {
+            byte[] gz;
+            try {
+                gz = com.simbuild.blueprint.ShareCode.pack(bp.save(false));
+            } catch (java.io.IOException e) {
+                return List.of();
+            }
+            int parts = Math.max(1, (gz.length + PART - 1) / PART);
+            List<BlueprintPacket> out = new ArrayList<>(parts);
+            for (int i = 0; i < parts; i++)
+                out.add(new BlueprintPacket(ADD, bp.id, i, parts, Arrays.copyOfRange(gz, i * PART, Math.min(gz.length, (i + 1) * PART))));
+            return out;
         }
 
         public static BlueprintPacket remove(String id) {
-            return new BlueprintPacket(REMOVE, id, new CompoundTag());
+            return new BlueprintPacket(REMOVE, id, 0, 1, new byte[0]);
         }
 
         public static BlueprintPacket clear() {
-            return new BlueprintPacket(CLEAR, "", new CompoundTag());
+            return new BlueprintPacket(CLEAR, "", 0, 1, new byte[0]);
         }
 
         public BlueprintPacket(FriendlyByteBuf buf) {
-            this(buf.readVarInt(), buf.readUtf(256), buf.readNbt());
+            this(buf.readVarInt(), buf.readUtf(256), buf.readVarInt(), buf.readVarInt(), buf.readByteArray(PART + 16));
         }
 
         public void encode(FriendlyByteBuf buf) {
             buf.writeVarInt(op);
             buf.writeUtf(id, 256);
-            buf.writeNbt(data);
+            buf.writeVarInt(part);
+            buf.writeVarInt(parts);
+            buf.writeByteArray(data);
         }
 
         public void handle(Supplier<Channel.Ctx> ctx) {

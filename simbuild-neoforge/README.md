@@ -1,11 +1,27 @@
 # SimBuild (NeoForge 1.21.1)
 
-This is the Minecraft 1.21.1 port of SimBuild 1.10.0. It has the same features, controls and catalog as the Forge 1.20.1 version. The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
+This is SimBuild 1.11.0 for Minecraft 1.21.1. It has everything the Forge 1.20.1 version has, plus the two features below (1.21.1 only). The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
 
 ## Install
 1. Install **NeoForge 1.21.1** (21.1.x). This port does not support Forge on 1.21.1.
-2. Put `simbuild-neoforge-1.21.1-1.10.0.jar` in your `mods` folder.
+2. Put `simbuild-neoforge-1.21.1-1.11.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** from the *Tools & Utilities* tab.
+
+## Save builds of any size
+The 48-block limit on the **Save** tool is gone. A build can be as big as you like.
+- **Drag** a box as before, as far as you can reach.
+- **Too big to drag across?** Shift+right-click one corner, fly to the opposite corner (up or down too), and Shift+right-click it. The green box follows you so you can see what's selected. Right-click without Shift to clear the first corner.
+- The save screen shows the size and block count, plus a simplified preview of a huge build.
+- Chunks that aren't loaded are loaded while saving, so a very big build can take a few seconds to save and to place.
+- While you place a huge build, it shows as an outline box instead of every block.
+- The only cap is 3 million solid blocks, so the server doesn't run out of memory. Save anything bigger in parts.
+
+## Your build library: use builds in any world
+Every build you save, or add with Import, is also kept on your computer in `config/simbuild/builds`, one `.simbuild` file per build.
+- **Single player** (or hosting a LAN world): every build in your library is added to **My Builds** in every world you open. The first time you open an older world, the builds already saved there go into your library too.
+- **Multiplayer servers:** your library isn't uploaded automatically. To add a build, use **Furniture → ＋ Import → choose a file**. The file picker opens in your library folder.
+- **Deleting** a build from My Builds also removes it from your library, so it doesn't come back. Other worlds that already have it keep it.
+- Very big builds are too large for the clipboard as a share code. Send the `.simbuild` file from `config/simbuild/shared` instead.
 
 ## Coming from 1.20.1
 - Builds you saved to **My Builds** and share codes made in 1.20.1 still work. They are upgraded to 1.21.1 block data the first time they're loaded.
@@ -16,5 +32,5 @@ This is the Minecraft 1.21.1 port of SimBuild 1.10.0. It has the same features, 
 This project has no copy of the textures, models or catalog files. It reads them from `../simbuild-forge/src/main/resources`, so keep both folders side by side. Its own `pack.mcmeta` and `META-INF/neoforge.mods.toml` take priority over the shared ones.
 
 ```
-./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.10.0.jar
+./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.11.0.jar
 ```

@@ -50,6 +50,8 @@ public final class ClientBuild {
     static final List<Preview> PREVIEW = new ArrayList<>();
     /** Exact blocks the current action would place, drawn see-through. */
     static Map<BlockPos, BlockState> ghost = Map.of();
+    /** First corner of a Save selection made corner by corner (Shift+right-click), or null. */
+    static BlockPos corner;
     /** Sub-block ghost (LittleTiles furniture), relative to {@link #ghostBoxOrigin}. */
     static List<com.simbuild.furniture.PreviewBox> ghostBoxes = List.of();
     static BlockPos ghostBoxOrigin;
@@ -148,6 +150,33 @@ public final class ClientBuild {
         BlockHitResult hit = pick(p);
         boolean pressed = useDown && !prevUseDown;
 
+        if (mode != Mode.SAVE) corner = null;
+        if (mode == Mode.SAVE && (corner != null || pressed && p.isShiftKeyDown() && dragStart == null)) {
+            // corner by corner, for builds too big to drag across: Shift+right-click one corner, fly over, Shift+right-click the other
+            dragStart = null;
+            ghost = Map.of();
+            if (pressed && hit != null) {
+                BlockPos at = hit.getBlockPos();
+                if (corner == null) {
+                    corner = at;
+                } else if (!p.isShiftKeyDown() || at.equals(corner)) {
+                    if (at.equals(corner)) p.displayClientMessage(Component.literal("Corner cleared").withStyle(ChatFormatting.GRAY), true);
+                    corner = null;
+                } else {
+                    mc.setScreen(new SaveScreen(corner, at));
+                    corner = null;
+                }
+            }
+            if (corner != null) {
+                BlockPos to = hit != null ? hit.getBlockPos() : corner;
+                Box box = Box.of(corner, to);
+                PREVIEW.add(new Preview(box, 0.4f, 1f, 0.5f, true));
+                status = String.format("%,d x %,d x %,d", box.sx(), box.sy(), box.sz())
+                        + " - Shift+right-click the opposite corner (right-click clears)";
+            }
+            prevUseDown = useDown;
+            return;
+        }
         if (mode.isDrag()) {
             if (pressed && dragStart == null && hit != null) {
                 dragStart = dragAnchor(mode, hit);
@@ -167,7 +196,7 @@ public final class ClientBuild {
                 if (mode == Mode.SAVE) {
                     Box box = Box.of(dragStart, end);
                     PREVIEW.add(new Preview(box, 0.4f, 1f, 0.5f, true));
-                    status = box.sx() + " x " + box.sy() + " x " + box.sz() + " - let go to save";
+                    status = box.sx() + " x " + box.sy() + " x " + box.sz() + " - let go to save (too big to drag? Shift+right-click each corner)";
                     ghost = Map.of();
                 } else {
                     int h = Plans.roomHeight(mc.level, dragStart, SETTINGS);
@@ -398,6 +427,12 @@ public final class ClientBuild {
                 }
                 Direction facing = f.mount == Furniture.Mount.WALL ? side.getOpposite() : snap != null ? snap.facing() : furnitureFacing(mc.player);
                 BlockPos origin = Builder.furnitureOrigin(mc.level, f, pos, side);
+                if (f instanceof com.simbuild.blueprint.BlueprintFurniture bf && bf.big()) {
+                    BlockPos[] c = bf.corners(origin, facing, SETTINGS.mirror);
+                    PREVIEW.add(new Preview(Box.of(c[0], c[1]), 1f, 0.85f, 0.4f, true));
+                    status = String.format("%s \u00b7 %,d x %,d x %,d \u00b7 click to place", f.name, f.width(), f.height(), f.depth());
+                    return;
+                }
                 for (BlockPos c : f.cells(origin, facing, SETTINGS.mirror)) PREVIEW.add(new Preview(Box.of(c, c), 1f, 0.85f, 0.4f, true));
             }
             case WINDOW -> {
@@ -441,6 +476,13 @@ public final class ClientBuild {
                 + Arrays.toString(settings.toArray()) + "|" + mc.level.getGameTime() / 10;
         if (key.equals(ghostKey)) return;
         ghostKey = key;
+        if (mode == Mode.FURNITURE && settings.scatter == 0 && FurnitureCatalog.byId(SETTINGS.furniture) instanceof com.simbuild.blueprint.BlueprintFurniture bf && bf.big()) {
+            // a huge saved build: just its outline (see outlineGhost), working it all out here would freeze the game
+            ghost = Map.of();
+            ghostBoxes = List.of();
+            ghostError = null;
+            return;
+        }
         Edit e = new Edit(mc.level);
         e.weathering = mode == Mode.FURNITURE ? 0 : SETTINGS.weathering;
         String err;
@@ -634,11 +676,7 @@ public final class ClientBuild {
      * Selections (Save tool) use the block you're looking at, so they can be 3D.
      */
     private static BlockPos dragEnd(LocalPlayer p, Mode mode, BlockPos start, BlockHitResult hit) {
-        if (mode == Mode.SAVE && hit != null) {
-            BlockPos h = hit.getBlockPos();
-            int m = com.simbuild.blueprint.Blueprint.MAX_SIZE - 1;
-            return new BlockPos(clampTo(h.getX(), start.getX(), m), clampTo(h.getY(), start.getY(), m), clampTo(h.getZ(), start.getZ(), m));
-        }
+        if (mode == Mode.SAVE && hit != null) return hit.getBlockPos();
         double planeY = mode == Mode.FLOOR || mode == Mode.SAVE ? start.getY() + 1 : start.getY();
         Vec3 eye = BuildView.active() ? BuildView.cameraPos() : p.getEyePosition(1f);
         Vec3 look = BuildView.active() ? BuildView.cursorDir() : p.getViewVector(1f);
@@ -654,7 +692,4 @@ public final class ClientBuild {
         return mode == Mode.SAVE ? end : Plans.fixDragEnd(mode, start, end);
     }
 
-    private static int clampTo(int v, int from, int max) {
-        return Math.max(from - max, Math.min(from + max, v));
-    }
 }

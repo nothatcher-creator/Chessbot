@@ -70,7 +70,19 @@ public class BlueprintFurniture extends Furniture {
         return out;
     }
 
+    /** Too big to show block by block while placing: shown as an outline instead. */
+    public boolean big() {
+        return blueprint.entries.size() > 6000;
+    }
+
+    /** Two opposite corners of where it would go. */
+    public BlockPos[] corners(BlockPos origin, Direction facing, boolean mirror) {
+        return new BlockPos[]{local(origin, facing, mapR(minR, mirror), minY, minF), local(origin, facing, mapR(maxR, mirror), maxY, maxF)};
+    }
+
     public String place(Edit edit, BlockPos origin, Direction facing, boolean mirror) {
+        // a saved build may be any size (the edit also remembers what was there, for undo)
+        edit.maxBlocks = Math.max(edit.maxBlocks, blueprint.entries.size() * 2 + 1000);
         for (Blueprint.Entry e : blueprint.entries) {
             edit.setExact(local(origin, facing, mapR(e.r(), mirror), e.y(), e.f()), orient(e.state(), facing, mirror),
                     e.nbt() == null ? null : e.nbt().copy());

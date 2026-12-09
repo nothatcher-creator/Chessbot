@@ -340,9 +340,10 @@ public class BuildScreen extends Screen {
                 y = blocks(y, "Fabric colour", Fabric.values(), c -> c.fabric, (c, v) -> c.fabric = v, null);
             }
             case SAVE -> {
-                y = note(y, "Drag a box around anything (up to 48 blocks each way),");
+                y = note(y, "Drag a box around anything, any size (or Shift+right-click two corners),");
                 y = note(y, "name it, and it appears in Furniture → My Builds.");
-                y = note(y, "Saved builds belong to this world, so friends can use them too.");
+                y = note(y, "Everyone in this world can use it, and it's kept in your build");
+                y = note(y, "library so it shows up in your other worlds too.");
                 y += 4;
                 pill(contentX, y, "Open My Builds →", null, false, c -> c.mode = Mode.FURNITURE);
                 y += PILL + 8;

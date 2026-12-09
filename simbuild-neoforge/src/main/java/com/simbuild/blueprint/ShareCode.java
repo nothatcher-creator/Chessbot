@@ -19,7 +19,7 @@ public final class ShareCode {
 
     public static final String PREFIX = "SIMBUILD1:";
     /** Biggest build data a code may unpack to. */
-    private static final long MAX_NBT = 32L * 1024 * 1024;
+    private static final long MAX_NBT = 1024L * 1024 * 1024;
 
     public static boolean looksLikeCode(String text) {
         return text != null && text.strip().toUpperCase(Locale.ROOT).startsWith(PREFIX);
