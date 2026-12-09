@@ -100,6 +100,7 @@ public final class RealData {
                 "way[amenity=parking];" +
                 "node[shop];node[amenity~\"^(bank|pharmacy|fuel|restaurant|fast_food|cafe|pub|bar|place_of_worship|fire_station|courthouse|townhall|library|post_office)$\"];" +
                 "node[tourism=museum];node[railway=station];node[\"addr:housenumber\"];" +
+                "node[highway~\"^(street_lamp|crossing)$\"];node[natural=tree];" +
                 ");out geom tags;", a[0], a[2], a[1], a[3]);
     }
 
@@ -140,7 +141,8 @@ public final class RealData {
                             nodes.put(id, new double[]{o.get("lat").getAsDouble(), o.get("lon").getAsDouble()});
                             if (o.has("tags")) {
                                 JsonObject t = o.getAsJsonObject("tags");
-                                if (t.has("shop") || t.has("amenity") || t.has("tourism") || t.has("railway")) out.add(o);
+                                if (t.has("shop") || t.has("amenity") || t.has("tourism") || t.has("railway") || t.has("addr:housenumber")
+                                        || t.has("highway") || "tree".equals(t.has("natural") ? t.get("natural").getAsString() : "")) out.add(o);
                             }
                         }
                         case "way" -> ways.put(id, o);

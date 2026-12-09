@@ -1,10 +1,10 @@
 # SimBuild (NeoForge 1.21.1)
 
-This is SimBuild 1.11.1 for Minecraft 1.21.1. It has everything the Forge 1.20.1 version has, plus the two features below (1.21.1 only). The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
+This is SimBuild 1.12.0 for Minecraft 1.21.1. It has everything the Forge 1.20.1 version has, plus the features below (1.21.1 only). The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
 
 ## Install
 1. Install **NeoForge 1.21.1** (21.1.x). This port does not support Forge on 1.21.1.
-2. Put `simbuild-neoforge-1.21.1-1.11.1.jar` in your `mods` folder.
+2. Put `simbuild-neoforge-1.21.1-1.12.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** from the *Tools & Utilities* tab.
 
 ## Save builds of any size
@@ -28,6 +28,16 @@ Every build you save, or add with Import, is also kept on your computer in `conf
 - **Deleting** a build from My Builds also removes it from your library, so it doesn't come back. Other worlds that already have it keep it.
 - Very big builds are too large for the clipboard as a share code. Send the `.simbuild` file from `config/simbuild/shared` instead.
 
+## Real Place: bridges and street details
+New Real Place worlds have a **Bridges & details** switch on the Real Place screen. It's on by default.
+- **Bridges:** roads, footpaths and railways that are mapped as bridges are built as bridges over rivers, roads and railways. Each has ramps up from the ground (slabs make them smooth), a stone or wooden deck, railings and support piers. Road bridges get pavements, a centre line and lamps.
+- **Tunnels:** roads, railways and streams in tunnels or culverts are left out, instead of being drawn across the top of the hill or street.
+- **Street lamps:** placed where they're mapped. If the town has few mapped lamps, lamps are added every 30 blocks along bigger roads.
+- **Trees:** trees mapped one by one in OpenStreetMap are planted where they really stand.
+- **Zebra crossings** are painted on the road, and **sports pitches** get white lines.
+
+Worlds made before 1.12.0 don't change, so chunks you haven't explored yet still match the ones you have.
+
 ## Coming from 1.20.1
 - Builds you saved to **My Builds** and share codes made in 1.20.1 still work. They are upgraded to 1.21.1 block data the first time they're loaded.
 - Copy your 1.20.1 world into 1.21.1 the usual way. Minecraft upgrades the world, and the SimBuild data saved inside it comes along.
@@ -37,5 +47,5 @@ Every build you save, or add with Import, is also kept on your computer in `conf
 This project has no copy of the textures, models or catalog files. It reads them from `../simbuild-forge/src/main/resources`, so keep both folders side by side. Its own `pack.mcmeta` and `META-INF/neoforge.mods.toml` take priority over the shared ones.
 
 ```
-./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.11.1.jar
+./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.12.0.jar
 ```

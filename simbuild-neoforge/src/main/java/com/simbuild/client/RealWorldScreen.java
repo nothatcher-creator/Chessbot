@@ -50,7 +50,7 @@ public class RealWorldScreen extends Screen {
 
     // option values
     private int area, buildings, outside, groundY, hills;
-    private boolean roofs, windows, floors, doors, roads, pavements, water, rail, parks, trees, terrain, detailed;
+    private boolean roofs, windows, floors, doors, roads, pavements, water, rail, parks, trees, terrain, detailed, details;
 
     private static final double[] AREAS = {0, 1, 2, 4, 8};
     private static final double[] HILLS = {0.5, 1.0, 1.5, 2.0};
@@ -67,7 +67,7 @@ public class RealWorldScreen extends Screen {
         buildings = o.buildings();
         roofs = o.pitchedRoofs(); windows = o.windows(); floors = o.floors(); doors = o.doors();
         roads = o.roads(); pavements = o.pavements(); water = o.water(); rail = o.rail(); parks = o.parks(); trees = o.trees();
-        terrain = o.realTerrain(); outside = o.outside(); groundY = o.groundY(); detailed = o.detailed();
+        terrain = o.realTerrain(); outside = o.outside(); groundY = o.groundY(); detailed = o.detailed(); details = o.streetDetails();
         hills = 1;
         for (int i = 0; i < HILLS.length; i++) if (HILLS[i] == o.hillScale()) hills = i;
         if (location.isSet()) found = describe();
@@ -111,6 +111,8 @@ public class RealWorldScreen extends Screen {
         opts.add(toggle("Water", water, "Rivers, lakes and ponds.", v -> water = v));
         opts.add(toggle("Train tracks", rail, "Railways with rails on gravel.", v -> rail = v));
         opts.add(toggle("Parks & fields", parks, "Parks, grass, forests, farmland, beaches and car parks.", v -> parks = v));
+        opts.add(toggle("Bridges & details", details, "Bridges over rivers, roads and railways (with railings, piers and lamps), "
+                + "roads and streams in tunnels left out, street lamps, real trees, zebra crossings and sports pitch lines.", v -> details = v));
         opts.add(toggle("Trees", trees, "Trees in woods and parks (and the odd one in yards).", v -> trees = v));
         opts.add(toggle("Real hills", terrain, "Uses real ground heights (downloaded too). Off = perfectly flat.", v -> terrain = v));
         opts.add(choice("Hill height", List.of(0, 1, 2, 3), hills, i -> "x" + HILLS[i], "Makes hills flatter or steeper (with Real hills on).", v -> hills = v));
@@ -190,7 +192,7 @@ public class RealWorldScreen extends Screen {
         RealSettings.Location l = new RealSettings.Location(location.place(), location.lat(), location.lon(), location.south(),
                 location.north(), location.west(), location.east(), AREAS[area]);
         RealSettings.Options opt = new RealSettings.Options(buildings, roofs, windows, floors, doors, roads, pavements, water, rail,
-                parks, trees, terrain, HILLS[hills], outside, groundY, detailed);
+                parks, trees, terrain, HILLS[hills], outside, groundY, detailed, details);
         RealChunkGenerator gen = new RealChunkGenerator(original.getBiomeSource(), new RealSettings(l, opt));
         parent.getUiState().updateDimensions((reg, dims) -> dims.replaceOverworldGenerator(reg, gen));
         minecraft.setScreen(parent);

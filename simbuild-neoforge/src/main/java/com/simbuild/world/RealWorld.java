@@ -276,7 +276,7 @@ public final class RealWorld {
             for (int pxi = 0; pxi < w; pxi++) {
                 java.util.Arrays.fill(count, 0);
                 for (int dz = 0; dz < scale; dz++)
-                    for (int dx = 0; dx < scale; dx++) count[m.type(m.x0 + pxi * scale + dx, m.z0 + pz * scale + dz) & 15]++;
+                    for (int dx = 0; dx < scale; dx++) count[m.mapType(m.x0 + pxi * scale + dx, m.z0 + pz * scale + dz) & 15]++;
                 int n = scale * scale;
                 int roads = count[RealMap.ROAD] + count[RealMap.LINE];
                 int built = count[RealMap.WALL] + count[RealMap.INSIDE] + count[RealMap.DOOR] + count[RealMap.PLOT];

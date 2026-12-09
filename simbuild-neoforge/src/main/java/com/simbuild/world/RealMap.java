@@ -14,7 +14,13 @@ import java.util.*;
  */
 public final class RealMap {
     public static final byte NONE = 0, PARK = 1, FOREST = 2, FIELD = 3, SAND = 4, WATER = 5, SIDEWALK = 6, ROAD = 7, LINE = 8,
-            PATH = 9, RAIL = 10, PLAZA = 11, WALL = 12, INSIDE = 13, DOOR = 14, PLOT = 15;
+            PATH = 9, RAIL = 10, PLAZA = 11, WALL = 12, INSIDE = 13, DOOR = 14, PLOT = 15,
+            /** A white zebra-crossing stripe on a road, and a white line on a sports pitch. */
+            CROSSING = 16, PITCH_LINE = 17;
+    /** Things standing on a column: a street lamp, a real (mapped) tree, a bridge pier. */
+    public static final byte FIX_LAMP = 1, FIX_TREE = 2, FIX_PIER = 4;
+    /** No bridge deck over this column. */
+    public static final int NO_DECK = Integer.MIN_VALUE;
     /** Added to a roof direction on gable-end walls: the wall carries on up to the roof line. */
     public static final byte GABLE = 8;
     /** Roof directions: stairs facing north/east/south/west, or a flat top. */
@@ -28,6 +34,17 @@ public final class RealMap {
         final byte[] type = new byte[256];
         short[] base;
         byte[] height, mat, rise, dir, wcol, rcol;
+        /** Bridge decks: the walking surface in half blocks (so ramps can use slabs), and what it's paved as. */
+        short[] deck;
+        byte[] deckType, fix;
+
+        void extras() {
+            if (deck != null) return;
+            deck = new short[256];
+            Arrays.fill(deck, Short.MIN_VALUE);
+            deckType = new byte[256];
+            fix = new byte[256];
+        }
 
         void building() {
             if (base != null) return;
@@ -152,6 +169,29 @@ public final class RealMap {
         return c == null || c.dir == null ? FLAT : c.dir[idx(x, z)];
     }
 
+    /** A bridge's walking surface over this column, in half blocks (2 x Y), or {@link #NO_DECK}. */
+    public int deckTop(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.deck == null || c.deck[idx(x, z)] == Short.MIN_VALUE ? NO_DECK : c.deck[idx(x, z)];
+    }
+
+    public byte deckType(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.deckType == null ? NONE : c.deckType[idx(x, z)];
+    }
+
+    public byte fix(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.fix == null ? 0 : c.fix[idx(x, z)];
+    }
+
+    /** What to colour this spot on the town map: a bridge shows as its road. */
+    public byte mapType(int x, int z) {
+        if (deckTop(x, z) != NO_DECK && deckTop(x, z) > 2 * (terrain(x, z) + 1)) return deckType(x, z) == PLAZA ? RAIL : deckType(x, z);
+        byte t = type(x, z);
+        return t == CROSSING ? ROAD : t == PITCH_LINE ? PARK : t;
+    }
+
     /** Ground height (Y of the top ground block). */
     public int terrain(int x, int z) {
         if (elev == null || !opt.realTerrain()) return opt.groundY();
@@ -185,6 +225,13 @@ public final class RealMap {
         c.dir[i] = FLAT;
         c.wcol[i] = 0;
         c.rcol[i] = 0;
+    }
+
+    private void putFix(int x, int z, byte f) {
+        if (!inside(x, z)) return;
+        Cols c = colsFor(x, z);
+        c.extras();
+        c.fix[idx(x, z)] |= f;
     }
 
     private void putBase(int x, int z, int base) {
@@ -262,6 +309,7 @@ public final class RealMap {
     /** Roads don't get painted over by pavements of other roads. */
     private static int rank(byte t) {
         return switch (t) {
+            case CROSSING -> 5;
             case LINE -> 4;
             case ROAD -> 3;
             case SIDEWALK, PLAZA -> 2;
@@ -361,13 +409,21 @@ public final class RealMap {
         RealMap m = new RealMap(loc.place(), ax0, az0, ax1, az1, opt, elev);
 
         List<Shape> land = new ArrayList<>(), water = new ArrayList<>(), waterLines = new ArrayList<>(), roads = new ArrayList<>(),
-                areas = new ArrayList<>(), rails = new ArrayList<>(), buildings = new ArrayList<>();
+                areas = new ArrayList<>(), rails = new ArrayList<>(), buildings = new ArrayList<>(), bridges = new ArrayList<>();
+        boolean details = opt.streetDetails();
+        List<long[]> lamps = new ArrayList<>(), crossings = new ArrayList<>(), trees = new ArrayList<>();
         for (JsonElement e : elements) {
             JsonObject o = e.getAsJsonObject();
             if (!o.has("tags")) continue;
             JsonObject t = o.getAsJsonObject("tags");
             if (o.has("lat") && o.has("lon")) {
                 int px = (int) Math.round((o.get("lon").getAsDouble() - loc.lon()) * mx), pz = (int) Math.round(-(o.get("lat").getAsDouble() - loc.lat()) * mz);
+                if (details) {
+                    String hw = tag(t, "highway"), cr = tag(t, "crossing");
+                    if (hw.equals("street_lamp")) lamps.add(new long[]{px, pz});
+                    else if (hw.equals("crossing") && !cr.equals("unmarked") && !cr.equals("no") && !cr.equals("informal")) crossings.add(new long[]{px, pz});
+                    else if ("tree".equals(tag(t, "natural"))) trees.add(new long[]{px, pz});
+                }
                 boolean addressOnly = !t.has("shop") && !t.has("amenity") && !t.has("tourism") && !t.has("railway");
                 if (addressOnly) { if (t.has("addr:housenumber")) m.addresses.put(pack(px, pz), tag(t, "addr:housenumber")); }
                 else m.pois.put(pack(px, pz), t);
@@ -378,10 +434,18 @@ public final class RealMap {
             Shape s = new Shape(r, t, o.has("id") ? o.get("id").getAsLong() : r.hashCode());
             if (t.has("building") && !"no".equals(tag(t, "building"))) buildings.add(s);
             else if (t.has("highway")) {
-                if ("yes".equals(tag(t, "area"))) areas.add(s); else roads.add(s);
-            } else if (t.has("railway")) rails.add(s);
+                if ("yes".equals(tag(t, "area"))) areas.add(s);
+                else if (details && tunnel(t)) continue; // underground: nothing on the surface
+                else if (details && bridge(t)) bridges.add(s);
+                else roads.add(s);
+            } else if (t.has("railway")) {
+                if (details && tunnel(t)) continue;
+                if (details && bridge(t)) bridges.add(s); else rails.add(s);
+            }
             else if ("water".equals(tag(t, "natural")) || "riverbank".equals(tag(t, "waterway")) || "reservoir".equals(tag(t, "landuse"))) water.add(s);
-            else if (t.has("waterway")) waterLines.add(s);
+            else if (t.has("waterway")) {
+                if (!(details && tunnel(t))) waterLines.add(s); // streams in culverts run under the road
+            }
             else if ("parking".equals(tag(t, "amenity"))) areas.add(s);
             else if (t.has("landuse") || t.has("leisure") || t.has("natural")) land.add(s);
         }
@@ -394,6 +458,7 @@ public final class RealMap {
             else if (na.equals("beach") || na.equals("sand")) ty = SAND;
             else ty = PARK;
             for (long k : m.fill(s.rings)) m.put(ux(k), uz(k), ty);
+            if (details && le.equals("pitch")) for (long k : outline(s.rings)) m.put(ux(k), uz(k), PITCH_LINE);
         }
         if (opt.water()) {
             for (Shape s : water) m.water(m.fill(s.rings));
@@ -438,7 +503,11 @@ public final class RealMap {
                             if (n++ % 8 < 4) m.put(p[0], p[1], LINE);
             }
         }
-        if (opt.roads()) m.nameStreets(roads);
+        if (opt.roads()) {
+            List<Shape> named = new ArrayList<>(roads);
+            for (Shape b : bridges) if (b.tags.has("highway")) named.add(b);
+            m.nameStreets(named);
+        }
         if (opt.rail()) for (Shape s : rails) {
             String ty = tag(s.tags, "railway");
             if (ty.equals("platform") || ty.equals("station") || ty.equals("abandoned") || ty.equals("razed")) continue;
@@ -455,9 +524,201 @@ public final class RealMap {
                 }
             m.rails++;
         }
+        if (details) {
+            for (Shape s : bridges) {
+                if (s.tags.has("highway") ? !opt.roads() : !opt.rail()) continue;
+                m.bridge(s);
+            }
+            if (opt.roads()) {
+                m.crossings(crossings);
+                m.lamps(lamps, roads);
+            }
+            if (opt.trees()) for (long[] t : trees) {
+                byte ty = m.type((int) t[0], (int) t[1]);
+                if (ty == NONE || ty == PARK || ty == FOREST || ty == FIELD || ty == SIDEWALK || ty == PLAZA || ty == SAND)
+                    m.putFix((int) t[0], (int) t[1], FIX_TREE);
+            }
+        }
         if (opt.buildings() != RealSettings.Options.NONE) for (Shape s : buildings) m.building(s);
         m.placePlots();
         return m;
+    }
+
+    static boolean bridge(JsonObject t) {
+        String b = tag(t, "bridge");
+        return !b.isEmpty() && !b.equals("no");
+    }
+
+    static boolean tunnel(JsonObject t) {
+        String v = tag(t, "tunnel");
+        return v.equals("yes") || v.equals("culvert");
+    }
+
+    /**
+     * A bridge: a deck that ramps up from the ground at each end (half a block per block, so it can be walked and
+     * driven up), high enough to clear the water, road or railway underneath, with a pavement on road bridges.
+     */
+    private void bridge(Shape s) {
+        String hw = tag(s.tags, "highway");
+        boolean railway = !s.tags.has("highway"), drive = !railway && drivable(hw);
+        int w = railway ? 3 : drive ? Math.max(3, roadWidth(hw) + (opt.pavements() && roadWidth(hw) >= 3 ? 2 : 0)) : 3;
+        if (w % 2 == 0) w++;
+        int half = (w - 1) / 2;
+        // every block along the bridge, with how far along it is
+        List<int[]> pts = new ArrayList<>();
+        List<Double> along = new ArrayList<>();
+        double run = 0;
+        for (int[][] r : s.rings)
+            for (int i = 0; i + 1 < r.length; i++) {
+                List<int[]> seg = line(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1]);
+                double len = Math.hypot(r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]);
+                for (int j = pts.isEmpty() ? 0 : 1; j < seg.size(); j++) {
+                    pts.add(seg.get(j));
+                    along.add(run + len * j / Math.max(1, seg.size() - 1));
+                }
+                run += len;
+            }
+        if (pts.size() < 2 || run < 2) return;
+        double total = run;
+        int[] a = pts.get(0), b = pts.get(pts.size() - 1);
+        int endA = 2 * (terrain(a[0], a[1]) + 1), endB = 2 * (terrain(b[0], b[1]) + 1);
+        // how high it must be over each point to clear what's below
+        int[] need = new int[pts.size()];
+        int peak = Integer.MIN_VALUE;
+        for (int i = 0; i < pts.size(); i++) {
+            int nd = Integer.MIN_VALUE;
+            // near the ends, roads are the ones leading onto the bridge, not ones to clear
+            boolean ends = along.get(i) < 2 * half + 3 || along.get(i) > total - 2 * half - 3;
+            for (int dx = -half; dx <= half; dx++)
+                for (int dz = -half; dz <= half; dz++) {
+                    int x = pts.get(i)[0] + dx, z = pts.get(i)[1] + dz;
+                    byte t = type(x, z);
+                    if (t == WATER) nd = Math.max(nd, 2 * (base(x, z) + 1 + (railway ? 2 : drive ? 4 : 3)));
+                    else if (ends) continue;
+                    else if (t == ROAD || t == LINE || t == SIDEWALK || t == RAIL || t == PATH || t == PLAZA || t == CROSSING)
+                        nd = Math.max(nd, 2 * (terrain(x, z) + 1 + (t == PATH || t == SIDEWALK ? 4 : 5)));
+                }
+            need[i] = nd;
+            peak = Math.max(peak, nd);
+        }
+        boolean high = false;
+        int[] top = new int[pts.size()];
+        for (int i = 0; i < pts.size(); i++) {
+            double d = along.get(i);
+            int lerp = (int) Math.round(endA + (endB - endA) * d / total);
+            int ramp = (int) Math.min(endA + Math.floor(d), endB + Math.floor(total - d));
+            int t = Math.max(lerp, Math.min(peak, ramp));
+            if (railway) t = Math.max(endA, endB); // trains can't climb steps: keep the track level with the line leading to it
+            if (railway && (t & 1) == 1) t++;
+            top[i] = t;
+            high |= t >= 2 * (terrain(pts.get(i)[0], pts.get(i)[1]) + 1) + 3;
+        }
+        int lastPier = -1, lastLamp = -1, n = 0;
+        for (int i = 0; i < pts.size(); i++) {
+            int px = pts.get(i)[0], pz = pts.get(i)[1];
+            double d = along.get(i);
+            boolean pier = high && (int) (d / 10) != lastPier && d > 3 && d < total - 3;
+            boolean lamp = high && drive && (int) ((d + 8) / 16) != lastLamp;
+            if (pier) lastPier = (int) (d / 10);
+            if (lamp) lastLamp = (int) ((d + 8) / 16);
+            byte rdir = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? E : N;
+            for (int dx = -half; dx <= half; dx++)
+                for (int dz = -half; dz <= half; dz++) {
+                    int x = px + dx, z = pz + dz;
+                    if (!inside(x, z)) continue;
+                    int ring = Math.max(Math.abs(dx), Math.abs(dz));
+                    Cols c = colsFor(x, z);
+                    c.extras();
+                    int k = idx(x, z);
+                    byte ty;
+                    if (railway) ty = dx == 0 && dz == 0 ? RAIL : PLAZA;
+                    else if (!drive) ty = PATH;
+                    else if (ring == half && w >= 5 && opt.pavements()) ty = SIDEWALK;
+                    else ty = dx == 0 && dz == 0 && roadWidth(hw) >= 5 && n % 8 < 4 ? LINE : ROAD;
+                    boolean centre = dx == 0 && dz == 0;
+                    if (c.deck[k] == Short.MIN_VALUE || top[i] > c.deck[k] || centre && top[i] == c.deck[k]) {
+                        c.deck[k] = (short) top[i];
+                        // the middle of a bridge wins over the edges of the next step along
+                        if (c.deckType[k] == NONE || centre || ty != SIDEWALK) c.deckType[k] = ty;
+                    }
+                    if (ty == RAIL) {
+                        c.building();
+                        c.dir[k] = rdir;
+                    }
+                    if (ring == half && (pier || lamp)) c.fix[k] |= (byte) ((pier ? FIX_PIER : 0) | (lamp ? FIX_LAMP : 0));
+                }
+            n++;
+        }
+    }
+
+    /** Zebra stripes where footpaths cross roads: white bands along the road, every other block across it. */
+    private void crossings(List<long[]> nodes) {
+        for (long[] p : nodes) {
+            int cx = (int) p[0], cz = (int) p[1];
+            if (!isRoad(type(cx, cz))) continue;
+            // which way the road runs: the axis with more road along it
+            int alongX = 0, alongZ = 0;
+            for (int d = -8; d <= 8; d++) {
+                if (isRoad(type(cx + d, cz))) alongX++;
+                if (isRoad(type(cx, cz + d))) alongZ++;
+            }
+            boolean runsX = alongX >= alongZ;
+            for (int u = -1; u <= 1; u++)
+                for (int v = -7; v <= 7; v++) {
+                    int x = runsX ? cx + u : cx + v, z = runsX ? cz + v : cz + u;
+                    if (Math.floorMod(v, 2) == 0 && isRoad(type(x, z))) put(x, z, CROSSING);
+                }
+        }
+    }
+
+    private static boolean isRoad(byte t) {
+        return t == ROAD || t == LINE || t == CROSSING;
+    }
+
+    /** Street lamps: the real ones where the map has them, otherwise one every 30 blocks along each street, sides taking turns. */
+    private void lamps(List<long[]> real, List<Shape> roads) {
+        int placed = 0;
+        for (long[] p : real) {
+            int x = (int) p[0], z = (int) p[1];
+            // mapped on the road itself? move it to the nearest kerb
+            outer:
+            for (int r = 0; r <= 4; r++)
+                for (int dx = -r; dx <= r; dx++)
+                    for (int dz = -r; dz <= r; dz++) {
+                        if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                        if (lampSpot(type(x + dx, z + dz)) && deckTop(x + dx, z + dz) == NO_DECK) {
+                            putFix(x + dx, z + dz, FIX_LAMP);
+                            placed++;
+                            break outer;
+                        }
+                    }
+        }
+        if (placed >= 10) return;
+        for (Shape s : roads) {
+            String ty = tag(s.tags, "highway");
+            if (!drivable(ty) || roadWidth(ty) < 5) continue;
+            double run = 0, next = 15;
+            int side = 1;
+            for (int[][] r : s.rings)
+                for (int i = 0; i + 1 < r.length; i++) {
+                    double dx = r[i + 1][0] - r[i][0], dz = r[i + 1][1] - r[i][1], len = Math.hypot(dx, dz);
+                    if (len < 0.5) continue;
+                    while (run + len >= next) {
+                        double f = (next - run) / len;
+                        double px = r[i][0] + dx * f, pz = r[i][1] + dz * f, nx = -dz / len * side, nz = dx / len * side;
+                        int off = roadWidth(ty) / 2 + 1;
+                        int lx = (int) Math.round(px + nx * off), lz = (int) Math.round(pz + nz * off);
+                        if (lampSpot(type(lx, lz)) && deckTop(lx, lz) == NO_DECK) putFix(lx, lz, FIX_LAMP);
+                        side = -side;
+                        next += 30;
+                    }
+                    run += len;
+                }
+        }
+    }
+
+    private static boolean lampSpot(byte t) {
+        return t == SIDEWALK || t == NONE || t == PARK || t == PLAZA || t == FIELD;
     }
 
     /** Water sits level: the lowest ground around it, minus one. */

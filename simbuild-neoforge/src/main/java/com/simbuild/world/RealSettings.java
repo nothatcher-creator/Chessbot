@@ -42,31 +42,48 @@ public record RealSettings(Location location, Options options) {
     /** What to build. */
     public record Options(int buildings, boolean pitchedRoofs, boolean windows, boolean floors, boolean doors,
                           boolean roads, boolean pavements, boolean water, boolean rail, boolean parks, boolean trees,
-                          boolean realTerrain, double hillScale, int outside, int groundY, boolean detailed) {
+                          boolean realTerrain, double hillScale, int outside, int groundY, boolean detailed, boolean streetDetails) {
         public static final int NONE = 0, FLAT_OUTLINE = 1, FLAT_MAP = 2, LOW = 3, FULL = 4;
         public static final int OUT_GRASS = 0, OUT_FOREST = 1, OUT_OCEAN = 2;
 
+        /** The first sixteen settings (one codec group can only hold sixteen). */
+        private record Base(int buildings, boolean pitchedRoofs, boolean windows, boolean floors, boolean doors,
+                            boolean roads, boolean pavements, boolean water, boolean rail, boolean parks, boolean trees,
+                            boolean realTerrain, double hillScale, int outside, int groundY, boolean detailed) {}
+
+        private static final com.mojang.serialization.MapCodec<Base> BASE = RecordCodecBuilder.mapCodec(i -> i.group(
+                Codec.INT.optionalFieldOf("buildings", FULL).forGetter(Base::buildings),
+                Codec.BOOL.optionalFieldOf("pitched_roofs", true).forGetter(Base::pitchedRoofs),
+                Codec.BOOL.optionalFieldOf("windows", true).forGetter(Base::windows),
+                Codec.BOOL.optionalFieldOf("floors", true).forGetter(Base::floors),
+                Codec.BOOL.optionalFieldOf("doors", true).forGetter(Base::doors),
+                Codec.BOOL.optionalFieldOf("roads", true).forGetter(Base::roads),
+                Codec.BOOL.optionalFieldOf("pavements", true).forGetter(Base::pavements),
+                Codec.BOOL.optionalFieldOf("water", true).forGetter(Base::water),
+                Codec.BOOL.optionalFieldOf("rail", true).forGetter(Base::rail),
+                Codec.BOOL.optionalFieldOf("parks", true).forGetter(Base::parks),
+                Codec.BOOL.optionalFieldOf("trees", true).forGetter(Base::trees),
+                Codec.BOOL.optionalFieldOf("real_terrain", false).forGetter(Base::realTerrain),
+                Codec.DOUBLE.optionalFieldOf("hill_scale", 1.0).forGetter(Base::hillScale),
+                Codec.INT.optionalFieldOf("outside", OUT_GRASS).forGetter(Base::outside),
+                Codec.INT.optionalFieldOf("ground_y", 64).forGetter(Base::groundY),
+                Codec.BOOL.optionalFieldOf("detailed", false).forGetter(Base::detailed)
+        ).apply(i, Base::new));
+
+        private Base base() {
+            return new Base(buildings, pitchedRoofs, windows, floors, doors, roads, pavements, water, rail, parks, trees,
+                    realTerrain, hillScale, outside, groundY, detailed);
+        }
+
+        /** Bridges, street lamps, real trees, zebra crossings and pitch lines: off for worlds made before them, so those generate the same. */
         public static final Codec<Options> CODEC = RecordCodecBuilder.create(i -> i.group(
-                Codec.INT.optionalFieldOf("buildings", FULL).forGetter(Options::buildings),
-                Codec.BOOL.optionalFieldOf("pitched_roofs", true).forGetter(Options::pitchedRoofs),
-                Codec.BOOL.optionalFieldOf("windows", true).forGetter(Options::windows),
-                Codec.BOOL.optionalFieldOf("floors", true).forGetter(Options::floors),
-                Codec.BOOL.optionalFieldOf("doors", true).forGetter(Options::doors),
-                Codec.BOOL.optionalFieldOf("roads", true).forGetter(Options::roads),
-                Codec.BOOL.optionalFieldOf("pavements", true).forGetter(Options::pavements),
-                Codec.BOOL.optionalFieldOf("water", true).forGetter(Options::water),
-                Codec.BOOL.optionalFieldOf("rail", true).forGetter(Options::rail),
-                Codec.BOOL.optionalFieldOf("parks", true).forGetter(Options::parks),
-                Codec.BOOL.optionalFieldOf("trees", true).forGetter(Options::trees),
-                Codec.BOOL.optionalFieldOf("real_terrain", false).forGetter(Options::realTerrain),
-                Codec.DOUBLE.optionalFieldOf("hill_scale", 1.0).forGetter(Options::hillScale),
-                Codec.INT.optionalFieldOf("outside", OUT_GRASS).forGetter(Options::outside),
-                Codec.INT.optionalFieldOf("ground_y", 64).forGetter(Options::groundY),
-                Codec.BOOL.optionalFieldOf("detailed", false).forGetter(Options::detailed)
-        ).apply(i, Options::new));
+                BASE.forGetter(Options::base),
+                Codec.BOOL.optionalFieldOf("street_details", false).forGetter(Options::streetDetails)
+        ).apply(i, (b, sd) -> new Options(b.buildings(), b.pitchedRoofs(), b.windows(), b.floors(), b.doors(), b.roads(), b.pavements(),
+                b.water(), b.rail(), b.parks(), b.trees(), b.realTerrain(), b.hillScale(), b.outside(), b.groundY(), b.detailed(), sd)));
 
         public static Options defaults() {
-            return new Options(FULL, true, true, true, true, true, true, true, true, true, true, false, 1.0, OUT_GRASS, 64, true);
+            return new Options(FULL, true, true, true, true, true, true, true, true, true, true, false, 1.0, OUT_GRASS, 64, true, true);
         }
     }
 

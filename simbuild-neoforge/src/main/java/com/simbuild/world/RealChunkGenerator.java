@@ -117,6 +117,8 @@ public class RealChunkGenerator extends ChunkGenerator {
             case RealMap.NONE -> 211;
             default -> 0;
         };
+        if (m != null && o.streetDetails() && (m.fix(x, z) & RealMap.FIX_TREE) != 0 && !blocked(m.type(x, z)))
+            return 5 + (int) Math.floorMod(hash(x, z) >>> 8, 2); // a real tree from the map
         if (chance == 0) return 0;
         long h = hash(x, z);
         if (Math.floorMod(h, chance) != 0) return 0;
@@ -127,6 +129,12 @@ public class RealChunkGenerator extends ChunkGenerator {
                 if (t >= RealMap.WATER) return 0;
             }
         return 4 + (int) Math.floorMod(h >>> 8, 3);
+    }
+
+    /** Somewhere a tree or lamp can't stand. */
+    private static boolean blocked(byte t) {
+        return t == RealMap.WALL || t == RealMap.INSIDE || t == RealMap.DOOR || t == RealMap.PLOT || t == RealMap.WATER
+                || t == RealMap.ROAD || t == RealMap.LINE || t == RealMap.CROSSING || t == RealMap.RAIL;
     }
 
     private static BlockState log(long h) {
@@ -147,6 +155,93 @@ public class RealChunkGenerator extends ChunkGenerator {
     }
 
     private void column(RealMap m, int x, int z, Sink out) {
+        baseColumn(m, x, z, out);
+        if (m != null && settings.options().streetDetails() && !outside(m, x, z)) details(m, x, z, out);
+    }
+
+    private static final BlockState LANTERN = Blocks.LANTERN.defaultBlockState(), LAMP_POST = Blocks.POLISHED_BLACKSTONE_WALL.defaultBlockState(),
+            BRIDGE_WALL = Blocks.STONE_BRICK_WALL.defaultBlockState(), BRIDGE_FENCE = Blocks.SPRUCE_FENCE.defaultBlockState(),
+            STONE_BRICKS = Blocks.STONE_BRICKS.defaultBlockState(), PLANKS = Blocks.SPRUCE_PLANKS.defaultBlockState();
+
+    /** Bridges and street lamps, on top of the ordinary column. */
+    private void details(RealMap m, int x, int z, Sink out) {
+        byte t = m.type(x, z);
+        int g = ground(m, x, z);
+        int deck = m.deckTop(x, z);
+        byte fix = m.fix(x, z);
+        if (deck == RealMap.NO_DECK) {
+            if ((fix & RealMap.FIX_LAMP) != 0 && !blocked(t)) {
+                for (int y = g + 1; y <= g + 3; y++) out.set(y, LAMP_POST);
+                out.set(g + 4, LANTERN);
+            }
+            return;
+        }
+        boolean building = t == RealMap.WALL || t == RealMap.INSIDE || t == RealMap.DOOR || t == RealMap.PLOT;
+        if (building) return;
+        byte dt = m.deckType(x, z);
+        boolean water = t == RealMap.WATER && settings.options().water();
+        int under = water ? m.base(x, z) + 1 : g + 1; // the top of the water or ground below, in blocks
+        if (deck <= 2 * under) {
+            // the ends of a bridge: just the road surface on the ground
+            if (water || t == RealMap.ROAD || t == RealMap.LINE || t == RealMap.SIDEWALK || t == RealMap.CROSSING
+                    || t == RealMap.PATH || t == RealMap.PLAZA || t == RealMap.RAIL) return; // already paved
+            out.set(g, switch (dt) {
+                case RealMap.LINE -> LINE;
+                case RealMap.SIDEWALK -> SIDEWALK;
+                case RealMap.PATH -> PATH;
+                case RealMap.PLAZA, RealMap.RAIL -> GRAVEL;
+                default -> ROAD;
+            });
+            if (dt == RealMap.RAIL) out.set(g + 1, rail(m, x, z));
+            return;
+        }
+        boolean slab = (deck & 1) == 1;
+        int y = slab ? (deck - 1) / 2 : deck / 2 - 1; // the block the surface is on
+        BlockState full = switch (dt) {
+            case RealMap.LINE -> LINE;
+            case RealMap.SIDEWALK -> SIDEWALK;
+            case RealMap.PATH -> PLANKS;
+            case RealMap.PLAZA, RealMap.RAIL -> STONE_BRICKS;
+            default -> Blocks.POLISHED_ANDESITE.defaultBlockState();
+        };
+        BlockState half = switch (dt) {
+            case RealMap.SIDEWALK -> Blocks.SMOOTH_STONE_SLAB.defaultBlockState();
+            case RealMap.PATH -> Blocks.SPRUCE_SLAB.defaultBlockState();
+            case RealMap.PLAZA, RealMap.RAIL -> Blocks.STONE_BRICK_SLAB.defaultBlockState();
+            default -> Blocks.POLISHED_ANDESITE_SLAB.defaultBlockState();
+        };
+        boolean wood = dt == RealMap.PATH;
+        out.set(y, slab ? half : full);
+        if (y - 1 > under - 1) out.set(y - 1, wood ? PLANKS : STONE_BRICKS);
+        for (int a = y + 1; a <= y + 4; a++) out.set(a, AIR);
+        boolean edge = false;
+        int[][] nb = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        for (int[] o : nb) if (m.deckTop(x + o[0], z + o[1]) == RealMap.NO_DECK) edge = true;
+        boolean high = deck >= 2 * under + 3;
+        if (edge && high) {
+            BlockState rail = wood ? BRIDGE_FENCE : BRIDGE_WALL;
+            out.set(y + 1, rail);
+            if ((fix & RealMap.FIX_LAMP) != 0) {
+                out.set(y + 2, rail);
+                out.set(y + 3, LANTERN);
+            }
+            boolean onRoad = t == RealMap.ROAD || t == RealMap.LINE || t == RealMap.CROSSING || t == RealMap.RAIL
+                    || t == RealMap.SIDEWALK || t == RealMap.PATH;
+            if ((fix & RealMap.FIX_PIER) != 0 && !onRoad) {
+                // a pier down to the river bed or the ground
+                int bottom = water ? m.base(x, z) - 3 : g;
+                for (int a = y - 2; a >= bottom; a--) out.set(a, wood ? Blocks.SPRUCE_LOG.defaultBlockState() : STONE_BRICKS);
+            }
+        } else if (dt == RealMap.RAIL) {
+            out.set(y + 1, rail(m, x, z));
+        }
+    }
+
+    private static BlockState rail(RealMap m, int x, int z) {
+        return Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, m.dir(x, z) == RealMap.E ? RailShape.EAST_WEST : RailShape.NORTH_SOUTH);
+    }
+
+    private void baseColumn(RealMap m, int x, int z, Sink out) {
         RealSettings.Options o = settings.options();
         int g = ground(m, x, z);
         out.set(MIN_Y, BEDROCK);
@@ -187,6 +282,7 @@ public class RealChunkGenerator extends ChunkGenerator {
             case RealMap.PLAZA -> PLAZA;
             case RealMap.SAND -> SAND;
             case RealMap.RAIL -> GRAVEL;
+            case RealMap.CROSSING, RealMap.PITCH_LINE -> Blocks.WHITE_CONCRETE.defaultBlockState();
             default -> GRASS;
         };
         out.set(g, surface);
