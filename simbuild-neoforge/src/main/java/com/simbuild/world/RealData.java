@@ -62,7 +62,8 @@ public final class RealData {
             log.accept("Using the map saved with this world");
             elements = JsonParser.parseString(Files.readString(osmFile)).getAsJsonArray();
         } else {
-            elements = osm(s.location().area(), log);
+            int[] box = RealMap.blockArea(s.location(), s.options());
+            elements = osm(s.options().explore() ? RealMap.degrees(s.location(), box[0], box[1], box[2], box[3]) : s.location().area(), log);
             Files.writeString(osmFile, elements.toString());
             Files.writeString(keyFile, key);
             Files.deleteIfExists(elevFile);
@@ -72,7 +73,11 @@ public final class RealData {
             if (Files.exists(elevFile)) elev = readElevation(Files.readString(elevFile));
             else {
                 try {
-                    elev = elevation(s.location(), s.location().area(), log);
+                    if (s.options().explore()) {
+                        int[] box = RealMap.blockArea(s.location(), s.options());
+                        int spacing = Math.max(40, (int) Math.ceil(Math.sqrt((double) (box[2] - box[0] + 128) * (box[3] - box[1] + 128) / 600.0)));
+                        elev = elevation(s.location(), box[0] - 64, box[1] - 64, box[2] + 64, box[3] + 64, spacing, true, log);
+                    } else elev = elevation(s.location(), s.location().area(), log);
                     Files.writeString(elevFile, writeElevation(elev));
                 } catch (Exception e) {
                     log.accept("Couldn't get ground heights (" + e.getMessage() + ") - the ground will be flat");
@@ -82,7 +87,68 @@ public final class RealData {
             }
         }
         log.accept("Laying out " + elements.size() + " map features...");
-        return RealMap.build(elements, s.location(), s.options(), elev);
+        RealMap m = RealMap.build(elements, s.location(), s.options(), elev);
+        if (s.options().landCover()) {
+            Path coverFile = cacheDir.resolve("landcover.bin");
+            try {
+                if (haveMap && Files.exists(coverFile)) m.cover = LandCover.load(coverFile);
+                else {
+                    m.cover = m.downloadCover(m.x0, m.z0, m.x1, m.z1, log);
+                    LandCover.save(m.cover, coverFile);
+                }
+            } catch (Exception e) {
+                log.accept("Couldn't get the satellite land cover (" + e.getMessage() + ")");
+                warning = (warning == null ? "" : warning + " ") + "Couldn't download the satellite land cover (" + e.getMessage()
+                        + "), so places the street map leaves blank are plain grass.";
+            }
+        }
+        return m;
+    }
+
+    /**
+     * One explored tile: from the world's cache if it was loaded before, otherwise downloaded (and cached).
+     * It shares the starting town's height grid spacing and reference, so the ground lines up at its edges.
+     */
+    static RealMap loadTile(RealSettings s, Path cacheDir, RealMap town, int tx, int tz, Consumer<String> log) throws Exception {
+        Path dir = cacheDir.resolve("tiles");
+        Files.createDirectories(dir);
+        String name = tx + "_" + tz;
+        int t = RealSettings.Options.TILE;
+        int bx0 = tx * t, bz0 = tz * t, bx1 = bx0 + t - 1, bz1 = bz0 + t - 1;
+        Path osmFile = dir.resolve(name + ".osm.json"), elevFile = dir.resolve(name + ".elev.json"), coverFile = dir.resolve(name + ".cover.bin");
+        JsonArray elements;
+        if (Files.exists(osmFile)) elements = JsonParser.parseString(Files.readString(osmFile)).getAsJsonArray();
+        else {
+            elements = osm(RealMap.degrees(s.location(), bx0, bz0, bx1, bz1), log);
+            Files.writeString(osmFile, elements.toString());
+        }
+        RealMap.Elevation elev = null;
+        RealMap.Elevation townElev = town.elevation();
+        if (s.options().realTerrain() && townElev != null) {
+            if (Files.exists(elevFile)) elev = readElevation(Files.readString(elevFile));
+            else {
+                try {
+                    elev = elevation(s.location(), bx0 - 64, bz0 - 64, bx1 + 64, bz1 + 64, townElev.spacing(), true, log);
+                    Files.writeString(elevFile, writeElevation(elev));
+                } catch (Exception e) {
+                    log.accept("Couldn't get ground heights for tile " + name + " (" + e.getMessage() + ")");
+                    elev = townElev; // the edge of the town's heights, carried on flat
+                }
+            }
+        }
+        RealMap m = RealMap.build(elements, s.location(), s.options(), elev, new int[]{bx0, bz0, bx1, bz1}, town.elevCentre());
+        if (s.options().landCover()) {
+            try {
+                if (Files.exists(coverFile)) m.cover = LandCover.load(coverFile);
+                else {
+                    m.cover = m.downloadCover(bx0, bz0, bx1, bz1, log);
+                    LandCover.save(m.cover, coverFile);
+                }
+            } catch (Exception e) {
+                log.accept("Couldn't get land cover for tile " + name + " (" + e.getMessage() + ")");
+            }
+        }
+        return m;
     }
 
     // ------------------------------------------------------------------ OpenStreetMap
@@ -101,6 +167,9 @@ public final class RealData {
                 "node[shop];node[amenity~\"^(bank|pharmacy|fuel|restaurant|fast_food|cafe|pub|bar|place_of_worship|fire_station|courthouse|townhall|library|post_office)$\"];" +
                 "node[tourism=museum];node[railway=station];node[\"addr:housenumber\"];" +
                 "node[highway~\"^(street_lamp|crossing)$\"];node[natural=tree];" +
+                "way[\"building:part\"];relation[\"building:part\"];" +
+                "way[barrier~\"^(fence|wall|hedge|hedge_bank|retaining_wall|city_wall|guard_rail|handrail|railing)$\"];" +
+                "node[barrier~\"^(gate|swing_gate|wicket_gate|lift_gate|kissing_gate|stile|sliding_gate|bollard)$\"];" +
                 ");out geom tags;", a[0], a[2], a[1], a[3]);
     }
 
@@ -142,7 +211,7 @@ public final class RealData {
                             if (o.has("tags")) {
                                 JsonObject t = o.getAsJsonObject("tags");
                                 if (t.has("shop") || t.has("amenity") || t.has("tourism") || t.has("railway") || t.has("addr:housenumber")
-                                        || t.has("highway") || "tree".equals(t.has("natural") ? t.get("natural").getAsString() : "")) out.add(o);
+                                        || t.has("highway") || t.has("barrier") || "tree".equals(t.has("natural") ? t.get("natural").getAsString() : "")) out.add(o);
                             }
                         }
                         case "way" -> ways.put(id, o);
@@ -206,6 +275,20 @@ public final class RealData {
         int z0 = (int) Math.floor(-(a[1] - loc.lat()) * mz) - 64, z1 = (int) Math.ceil(-(a[0] - loc.lat()) * mz) + 64;
         // about 600 points: few enough requests for the free services, smoothed between them anyway
         int spacing = Math.max(40, (int) Math.ceil(Math.sqrt((double) (x1 - x0) * (z1 - z0) / 600.0)));
+        return elevation(loc, x0, z0, x1, z1, spacing, false, log);
+    }
+
+    /**
+     * Ground heights on a grid over a box of blocks.
+     * @param align put the grid points on multiples of the spacing, so neighbouring explored tiles sample the very same points
+     */
+    static RealMap.Elevation elevation(RealSettings.Location loc, int x0, int z0, int x1, int z1, int spacing, boolean align,
+                                       Consumer<String> log) throws Exception {
+        double mx = 111320.0 * Math.cos(Math.toRadians(loc.lat())), mz = 110540.0;
+        if (align) {
+            x0 = Math.floorDiv(x0, spacing) * spacing;
+            z0 = Math.floorDiv(z0, spacing) * spacing;
+        }
         int nx = (x1 - x0) / spacing + 2, nz = (z1 - z0) / spacing + 2;
         float[] v = new float[nx * nz];
         int total = nx * nz;

@@ -40,6 +40,16 @@ public class SettingsScreen extends Screen {
                 () -> ClientPrefs.animations ? "On" : "Off", () -> ClientPrefs.animations = !ClientPrefs.animations));
         rows.add(new Row("Snap pieces", "Fences, pipes, roads and rail line up end-to-end with the piece you just placed (hold Alt to skip).",
                 () -> ClientPrefs.snap ? "On" : "Off", () -> ClientPrefs.snap = !ClientPrefs.snap));
+        rows.add(new Row("Tutorial tips", "A short tip the first time you pick up the wand, use each tool or open each screen.",
+                () -> ClientPrefs.tips ? "On" : "Off", () -> {
+                    ClientPrefs.tips = !ClientPrefs.tips;
+                    if (!ClientPrefs.tips) Tips.dismiss();
+                }));
+        rows.add(new Row("Show tips again", "Forget which tips you've seen, so each one shows again next time.",
+                () -> ClientPrefs.SEEN_TIPS.isEmpty() ? "All fresh" : "Reset (" + ClientPrefs.SEEN_TIPS.size() + " seen)", () -> {
+                    Tips.reset();
+                    ClientPrefs.tips = true;
+                }));
         h = 46 + rows.size() * 24 + 26;
         left = (width - w) / 2;
         top = (height - h) / 2;

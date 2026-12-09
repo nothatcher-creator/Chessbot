@@ -47,6 +47,8 @@ public class RealChunkGenerator extends ChunkGenerator {
     public final RealSettings settings;
     /** Set when the server starts (see {@link RealWorld}); until then the world is plain grass. */
     volatile RealMap map;
+    /** Loads more map as players explore (worlds with "Explore beyond" on), or null. */
+    volatile RealExplore explore;
 
     public RealChunkGenerator(BiomeSource biomes, RealSettings settings) {
         super(biomes);
@@ -111,7 +113,19 @@ public class RealChunkGenerator extends ChunkGenerator {
         if (!o.trees()) return 0;
         int chance;
         if (outside(m, x, z)) chance = o.outside() == RealSettings.Options.OUT_FOREST ? 19 : 0;
-        else chance = switch (m.type(x, z)) {
+        else if (o.landCover()) {
+            // the satellite says where the trees really are
+            int c = cover(m, x, z);
+            if (c == LandCover.WATER || c == LandCover.CROPS && m.type(x, z) != RealMap.FOREST) return 0;
+            boolean wood = woody(c);
+            chance = switch (m.type(x, z)) {
+                case RealMap.FOREST -> wood ? 13 : o.realTrees() ? 0 : 61;
+                case RealMap.PARK -> wood ? 17 : o.realTrees() ? 0 : 71;
+                case RealMap.NONE -> wood ? 13 : o.realTrees() ? 0 : 211;
+                case RealMap.FIELD -> wood ? 23 : 0;
+                default -> 0;
+            };
+        } else chance = switch (m.type(x, z)) {
             case RealMap.FOREST -> 17;
             case RealMap.PARK -> o.realTrees() ? 0 : 71;    // only real trees: no made-up ones in parks and yards,
             case RealMap.NONE -> o.realTrees() ? 0 : 211;   // just mapped trees and mapped woods
@@ -139,6 +153,98 @@ public class RealChunkGenerator extends ChunkGenerator {
                 if (t >= RealMap.WATER) return 0;
             }
         return 4 + (int) Math.floorMod(h >>> 8, 3);
+    }
+
+    private static boolean woody(int c) {
+        return c == LandCover.TREES || c == LandCover.MANGROVES;
+    }
+
+    /** Land cover here, read a few blocks off at random so the 10 m squares get soft, natural edges. */
+    private int cover(RealMap m, int x, int z) {
+        if (m == null || !settings.options().landCover()) return 0;
+        long h = hash(x, z);
+        return m.cover(x + (int) Math.floorMod(h >>> 40, 7) - 3, z + (int) Math.floorMod(h >>> 44, 7) - 3);
+    }
+
+    private static final BlockState[] CROPS = {Blocks.WHEAT.defaultBlockState(), Blocks.CARROTS.defaultBlockState(),
+            Blocks.POTATOES.defaultBlockState(), Blocks.BEETROOTS.defaultBlockState()};
+
+    /** Is the ground round here level (so still water can sit on it)? */
+    private boolean level(RealMap m, int x, int z, int g) {
+        return ground(m, x - 1, z) >= g && ground(m, x + 1, z) >= g && ground(m, x, z - 1) >= g && ground(m, x, z + 1) >= g;
+    }
+
+    /**
+     * What the satellite land cover adds to open ground the street map leaves blank: crops, scrub, wetland, ponds,
+     * bare ground, snow and moss. Returns true if it set the surface itself.
+     */
+    private boolean landCover(RealMap m, int x, int z, byte t, int g, Sink out) {
+        if (t != RealMap.NONE && t != RealMap.FIELD && t != RealMap.PARK && t != RealMap.FOREST) return false;
+        int c = cover(m, x, z);
+        long h = hash(x, z);
+        switch (c) {
+            case LandCover.CROPS -> {
+                if (t != RealMap.NONE && t != RealMap.FIELD) return false;
+                if (Math.floorMod(x, 9) == 4 && Math.floorMod(z, 9) == 4) { out.set(g, WATER); return true; } // irrigation
+                out.set(g, Blocks.FARMLAND.defaultBlockState().setValue(net.minecraft.world.level.block.FarmBlock.MOISTURE, 7));
+                long patch = hash(x >> 5, z >> 5);
+                BlockState crop = CROPS[(int) Math.floorMod(patch, CROPS.length)];
+                if (crop.getBlock() instanceof net.minecraft.world.level.block.CropBlock cb) {
+                    int max = cb.getMaxAge();
+                    out.set(g + 1, cb.getStateForAge(max / 2 + (int) Math.floorMod(patch >>> 8, max - max / 2 + 1)));
+                }
+                return true;
+            }
+            case LandCover.SNOW -> { out.set(g, Blocks.SNOW_BLOCK.defaultBlockState()); return true; }
+            case LandCover.MOSS -> {
+                out.set(g, Blocks.MOSS_BLOCK.defaultBlockState());
+                if ((h >>> 20 & 7) == 0) out.set(g + 1, Blocks.MOSS_CARPET.defaultBlockState());
+                return true;
+            }
+            case LandCover.BARE -> {
+                if (t != RealMap.NONE) return false;
+                out.set(g, switch ((int) (h >>> 20 & 3)) {
+                    case 0 -> GRAVEL;
+                    case 1 -> STONE;
+                    default -> Blocks.COARSE_DIRT.defaultBlockState();
+                });
+                return true;
+            }
+            case LandCover.WATER, LandCover.WETLAND -> {
+                if (t != RealMap.NONE && t != RealMap.PARK) return false;
+                boolean pond = c == LandCover.WATER || (h >>> 20 & 7) == 0;
+                if (pond && level(m, x, z, g)) {
+                    out.set(g - 2, Blocks.MUD.defaultBlockState());
+                    out.set(g - 1, WATER);
+                    out.set(g, WATER);
+                    return true;
+                }
+                if (c == LandCover.WETLAND) {
+                    out.set(g, (h >>> 24 & 3) == 0 ? Blocks.MUD.defaultBlockState() : GRASS);
+                    if ((h >>> 26 & 3) == 0) out.set(g + 1, TALL_GRASS);
+                    return true;
+                }
+                return false;
+            }
+            case LandCover.SHRUBS -> {
+                if ((h >>> 20 & 7) < 2) {
+                    out.set(g, GRASS);
+                    out.set(g + 1, ((h >>> 23 & 1) == 0 ? Blocks.AZALEA_LEAVES : Blocks.OAK_LEAVES).defaultBlockState()
+                            .setValue(LeavesBlock.PERSISTENT, true));
+                    return true;
+                }
+                return false;
+            }
+            case LandCover.GRASS -> {
+                if (t != RealMap.NONE || (h >>> 20 & 3) != 0) return false;
+                out.set(g, GRASS);
+                out.set(g + 1, TALL_GRASS);
+                return true;
+            }
+            default -> {
+                return false;
+            }
+        }
     }
 
     /** Somewhere a tree or lamp can't stand. */
@@ -183,6 +289,42 @@ public class RealChunkGenerator extends ChunkGenerator {
     private void column(RealMap m, int x, int z, Sink out) {
         baseColumn(m, x, z, out);
         if (m != null && settings.options().streetDetails() && !outside(m, x, z)) details(m, x, z, out);
+        if (m != null && settings.options().fences() && !outside(m, x, z)) fence(m, x, z, out);
+    }
+
+    /** A mapped fence, wall, hedge, gate or bollard. Their sides join up when the chunk is finished (see fillFromNoise). */
+    private void fence(RealMap m, int x, int z, Sink out) {
+        int f = m.fence(x, z);
+        if (f == 0) return;
+        int kind = f & 15, h = f >>> 4, g = ground(m, x, z);
+        BlockState b = switch (kind) {
+            case RealMap.FENCE_METAL -> Blocks.IRON_BARS.defaultBlockState();
+            case RealMap.FENCE_STONE -> ((hash(x, z) & 7) == 0 ? Blocks.MOSSY_COBBLESTONE_WALL : Blocks.COBBLESTONE_WALL).defaultBlockState();
+            case RealMap.FENCE_BRICK -> Blocks.BRICK_WALL.defaultBlockState();
+            case RealMap.FENCE_HEDGE -> Blocks.OAK_LEAVES.defaultBlockState().setValue(LeavesBlock.PERSISTENT, true);
+            case RealMap.FENCE_CITY -> Blocks.STONE_BRICK_WALL.defaultBlockState();
+            case RealMap.FENCE_BOLLARD -> Blocks.ANDESITE_WALL.defaultBlockState();
+            case RealMap.FENCE_GATE -> {
+                boolean alongX = m.fence(x - 1, z) != 0 || m.fence(x + 1, z) != 0;
+                yield Blocks.SPRUCE_FENCE_GATE.defaultBlockState().setValue(net.minecraft.world.level.block.FenceGateBlock.FACING,
+                        alongX ? Direction.NORTH : Direction.EAST);
+            }
+            default -> Blocks.SPRUCE_FENCE.defaultBlockState();
+        };
+        if (kind == RealMap.FENCE_CITY && h > 1) {
+            // a solid wall with a parapet on top
+            for (int y = g + 1; y < g + h; y++) out.set(y, STONE_BRICKS);
+            out.set(g + h, b);
+            return;
+        }
+        for (int y = g + 1; y <= g + h; y++) out.set(y, b);
+    }
+
+    /** Blocks whose sides join their neighbours (fences, walls, bars, gates): Minecraft joins them once the chunk is done. */
+    private static boolean joins(BlockState s) {
+        net.minecraft.world.level.block.Block b = s.getBlock();
+        return b instanceof net.minecraft.world.level.block.CrossCollisionBlock || b instanceof net.minecraft.world.level.block.WallBlock
+                || b instanceof net.minecraft.world.level.block.FenceGateBlock;
     }
 
     private static final BlockState LANTERN = Blocks.LANTERN.defaultBlockState(), LAMP_POST = Blocks.POLISHED_BLACKSTONE_WALL.defaultBlockState(),
@@ -312,8 +454,11 @@ public class RealChunkGenerator extends ChunkGenerator {
             default -> GRASS;
         };
         out.set(g, surface);
+        boolean covered = !out_ && m != null && o.landCover() && landCover(m, x, z, t, g, out);
 
-        if (t == RealMap.RAIL && o.rail()) {
+        if (covered) {
+            // the land cover chose the ground and plants
+        } else if (t == RealMap.RAIL && o.rail()) {
             RailShape shape = m.dir(x, z) == RealMap.E ? RailShape.EAST_WEST : RailShape.NORTH_SOUTH;
             out.set(g + 1, Blocks.RAIL.defaultBlockState().setValue(RailBlock.SHAPE, shape));
         } else if (!building && surface == GRASS) {
@@ -377,9 +522,19 @@ public class RealChunkGenerator extends ChunkGenerator {
         }
 
         int h = m.height(x, z);
-        out.set(base, t == RealMap.INSIDE ? floor : found);
-        // clear the ground out of the inside if the building is set into a slope
-        for (int y = base + 1; y <= g; y++) out.set(y, AIR);
+        int lift = m.lift(x, z);
+        if (lift > 0 && lift < h) {
+            // a part that starts up in the air (an overhang or walkway): open ground underneath
+            out.set(base, SIDEWALK);
+            for (int y = base + 1; y < base + lift; y++) out.set(y, AIR);
+            base += lift;
+            h -= lift;
+            out.set(base, t == RealMap.INSIDE ? floor : found);
+        } else {
+            out.set(base, t == RealMap.INSIDE ? floor : found);
+            // clear the ground out of the inside if the building is set into a slope
+            for (int y = base + 1; y <= g; y++) out.set(y, AIR);
+        }
         boolean wallCol = t == RealMap.WALL || t == RealMap.DOOR;
         for (int y = base + 1; y <= base + h; y++) {
             int level = (y - base) % 4;
@@ -417,6 +572,21 @@ public class RealChunkGenerator extends ChunkGenerator {
     @Override
     public CompletableFuture<ChunkAccess> fillFromNoise(Blender blender, RandomState random, StructureManager structures, ChunkAccess chunk) {
         RealMap m = map;
+        RealExplore ex = explore;
+        if (m != null && ex != null) {
+            // past the edge of what's loaded: wait for that bit of map to download, then build the chunk from it
+            int t = RealSettings.Options.TILE;
+            int tx = Math.floorDiv(chunk.getPos().getMinBlockX(), t), tz = Math.floorDiv(chunk.getPos().getMinBlockZ(), t);
+            if (!m.hasTile(tx, tz)) {
+                CompletableFuture<Void> ready = ex.tile(tx, tz);
+                if (!ready.isDone())
+                    return ready.handle((v, err) -> null).thenApplyAsync(v -> fill(m, chunk), net.minecraft.Util.backgroundExecutor());
+            }
+        }
+        return CompletableFuture.completedFuture(fill(m, chunk));
+    }
+
+    private ChunkAccess fill(RealMap m, ChunkAccess chunk) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int cx = chunk.getPos().getMinBlockX(), cz = chunk.getPos().getMinBlockZ();
         int lo = Math.max(MIN_Y, chunk.getMinBuildHeight()), hi = chunk.getMaxBuildHeight();
@@ -426,10 +596,11 @@ public class RealChunkGenerator extends ChunkGenerator {
                 column(m, x, z, (y, s) -> {
                     if (y < lo || y >= hi) return;
                     chunk.setBlockState(pos.set(x, y, z), s, false);
+                    if (joins(s)) chunk.markPosForPostprocessing(pos);
                 });
             }
         Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.OCEAN_FLOOR_WG, Heightmap.Types.WORLD_SURFACE_WG));
-        return CompletableFuture.completedFuture(chunk);
+        return chunk;
     }
 
     BlockState[] states(int x, int z) {

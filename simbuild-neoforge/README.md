@@ -1,10 +1,10 @@
 # SimBuild (NeoForge 1.21.1)
 
-This is SimBuild 1.13.0 for Minecraft 1.21.1. It has everything the Forge 1.20.1 version has, plus the features below (1.21.1 only). The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
+This is SimBuild 1.14.0 for Minecraft 1.21.1. It has everything the Forge 1.20.1 version has, plus the features below (1.21.1 only). The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
 
 ## Install
 1. Install **NeoForge 1.21.1** (21.1.x). This port does not support Forge on 1.21.1.
-2. Put `simbuild-neoforge-1.21.1-1.13.0.jar` in your `mods` folder.
+2. Put `simbuild-neoforge-1.21.1-1.14.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** from the *Tools & Utilities* tab.
 
 ## Save builds of any size
@@ -51,6 +51,35 @@ The **Trees** setting on the Real Place screen has three choices:
 
 How good this looks depends on how well the town's trees are mapped. Some towns have every street tree mapped, and others have almost none. Only real works for new worlds only.
 
+## Real Place: real building shapes, satellite cover, fences, and exploring further
+New Real Place worlds have four more switches on the Real Place screen, all on by default:
+- **Building shapes:** buildings mapped in parts in OpenStreetMap are built in their real 3D shape:
+  - towers rise from lower blocks, with setbacks
+  - overhangs and walkways float above open ground
+  - roofs can be domes, onion domes, cones (spires), pyramids, hipped or gabled, at the height the map gives
+  - plain buildings with a dome, cone, pyramid or onion roof get that shape too
+- **Fences & walls:** mapped fences (wood or metal), garden and brick walls, hedges, city walls, railings, gates and bollards. Fences join up properly. Bridge railings now join up too.
+- **Satellite cover:** uses ESA WorldCover satellite land cover (10 m squares, with soft edges) wherever the street map leaves the ground blank:
+  - trees where the satellite sees trees, including clearings inside mapped woods
+  - fields of wheat, carrots, potatoes and beetroot (with irrigation)
+  - scrub, wetland with mud and pools, ponds, bare ground, snow and moss
+
+  With **Trees: Only real**, satellite trees count as real, so towns with few mapped trees still get their real woods and tree-lined areas. Only the part of the map your town needs is downloaded, a few hundred KB. Land cover © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium (CC BY 4.0).
+- **Explore beyond:** the map doesn't stop at the edge of town. As you walk (or fly) out, the next 512-block square of the real map is downloaded and built:
+  - buildings, roads, water, heights, land cover and everything else
+  - the ground lines up exactly with the squares next to it
+  - squares near players start downloading before anyone reaches them
+  - chunks that aren't ready wait for their square, so they never turn into plain grass by mistake
+  - you can travel about 33 km from the middle
+  - downloaded squares are saved in the world folder (`simbuild_real/tiles`), and the town map (M) grows as you go
+  - it needs an internet connection while you play
+  - with Explore beyond on, the starting area is rounded out to whole 512-block squares
+
+Worlds made before 1.14.0 don't change.
+
+## Tutorial tips
+The first time you pick up the wand, use each tool, or open the catalog, Build Mode, the town map, the Real Place screen, Import, Save or Edit, a short tip appears in the top right. Each tip disappears after about 20 seconds, or click its ✕ to close it sooner. Each one shows only once. Tips are on by default. To turn them off, or to see them all again, use **⚙ Settings** in the catalog: **Tutorial tips** and **Show tips again**.
+
 ## Coming from 1.20.1
 - Builds you saved to **My Builds** and share codes made in 1.20.1 still work. They are upgraded to 1.21.1 block data the first time they're loaded.
 - Copy your 1.20.1 world into 1.21.1 the usual way. Minecraft upgrades the world, and the SimBuild data saved inside it comes along.
@@ -60,5 +89,5 @@ How good this looks depends on how well the town's trees are mapped. Some towns 
 This project has no copy of the textures, models or catalog files. It reads them from `../simbuild-forge/src/main/resources`, so keep both folders side by side. Its own `pack.mcmeta` and `META-INF/neoforge.mods.toml` take priority over the shared ones.
 
 ```
-./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.13.0.jar
+./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.14.0.jar
 ```

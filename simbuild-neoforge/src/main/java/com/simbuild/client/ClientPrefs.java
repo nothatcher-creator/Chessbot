@@ -24,6 +24,10 @@ public final class ClientPrefs {
     public static boolean snap = true;
     /** The catalog's own size: 0 = the game's GUI scale, otherwise that scale while the catalog is open. */
     public static int catalogScale = 0;
+    /** Tutorial tips the first time you use each tool or screen (on by default). */
+    public static boolean tips = true;
+    /** Tips already shown. */
+    public static final Set<String> SEEN_TIPS = new HashSet<>();
     private static boolean loaded;
 
     private static Path file() {
@@ -57,6 +61,8 @@ public final class ClientPrefs {
                     case "sounds" -> sounds = !"off".equals(v);
                     case "animations" -> animations = !"off".equals(v);
                     case "snap" -> snap = !"off".equals(v);
+                    case "tips" -> tips = !"off".equals(v);
+                    case "seen" -> SEEN_TIPS.add(v);
                     case "scale" -> catalogScale = Math.max(0, Math.min(4, Integer.parseInt(v.trim())));
                     default -> {}
                 }
@@ -101,6 +107,8 @@ public final class ClientPrefs {
             out.add("animations=" + (animations ? "on" : "off"));
             out.add("snap=" + (snap ? "on" : "off"));
             out.add("scale=" + catalogScale);
+            out.add("tips=" + (tips ? "on" : "off"));
+            for (String t : SEEN_TIPS) out.add("seen=" + t);
             if (ImageDrawing.file != null) out.add("drawing=" + ImageDrawing.file);
             for (String fav : FAVORITES) out.add("fav=" + fav);
             for (String r : RECENT) out.add("recent=" + r);

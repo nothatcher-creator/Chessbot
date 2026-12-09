@@ -45,6 +45,26 @@ public final class RealWorld {
         NeoForge.EVENT_BUS.addListener(RealWorld::started);
         NeoForge.EVENT_BUS.addListener(RealWorld::login);
         NeoForge.EVENT_BUS.addListener(RealWorld::tick);
+        NeoForge.EVENT_BUS.addListener(RealWorld::stopped);
+    }
+
+    private static void stopped(net.neoforged.neoforge.event.server.ServerStoppedEvent e) {
+        RealChunkGenerator g = generator(e.getServer());
+        if (g != null && g.explore != null) {
+            g.explore.shutdown();
+            g.explore = null;
+        }
+    }
+
+    /** Problems loading explored tiles, to pass on to players (from the download thread), at most one a minute. */
+    private static final java.util.Queue<String> tileProblems = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private static volatile long lastTileProblem;
+
+    private static void tileProblem(String msg) {
+        long now = System.currentTimeMillis();
+        if (now - lastTileProblem < 60_000) return;
+        lastTileProblem = now;
+        tileProblems.add(msg);
     }
 
     // ------------------------------------------------------------------ catalog builds on real plots
@@ -64,6 +84,17 @@ public final class RealWorld {
         if (g == null || g.map == null) return;
         ServerLevel level = server.overworld();
         if (level.players().isEmpty()) return;
+        RealExplore ex = g.explore;
+        if (ex != null) {
+            for (ServerPlayer pl : level.players()) ex.around(pl.getX(), pl.getZ());
+            String bad = tileProblems.poll();
+            if (bad != null) for (ServerPlayer pl : level.players())
+                pl.displayClientMessage(Component.literal(bad).withStyle(ChatFormatting.YELLOW), false);
+            String st = ex.status;
+            if (st != null) for (ServerPlayer pl : level.players())
+                if (!g.map.inside((int) pl.getX(), (int) pl.getZ()) || nearEdge(g.map, pl))
+                    pl.displayClientMessage(Component.literal(st).withStyle(ChatFormatting.GRAY), true);
+        }
         runJobs(server, level, g.map);
         if (jobsDirty && tickCount % 200 == 0) saveJobs(server);
         for (RealMap.Plot p : g.map.plots) {
@@ -86,6 +117,14 @@ public final class RealWorld {
             done(server, p);
             return; // one per second keeps it smooth
         }
+    }
+
+    /** Is the player near unloaded map (so a "loading more map" note is worth showing)? */
+    private static boolean nearEdge(RealMap m, ServerPlayer p) {
+        int x = (int) p.getX(), z = (int) p.getZ();
+        for (int dx = -192; dx <= 192; dx += 96)
+            for (int dz = -192; dz <= 192; dz += 96) if (!m.inside(x + dx, z + dz)) return true;
+        return false;
     }
 
     // ------------------------------------------------------------------ interiors, street signs and house numbers
@@ -267,7 +306,9 @@ public final class RealWorld {
     }
 
     static com.simbuild.net.Network.MapPacket drawMap(RealMap m) {
-        int bw = m.x1 - m.x0 + 1, bh = m.z1 - m.z0 + 1;
+        int[] bb = m.bounds();
+        int mx0 = bb[0], mz0 = bb[1];
+        int bw = bb[2] - bb[0] + 1, bh = bb[3] - bb[1] + 1;
         int scale = Math.max(1, (Math.max(bw, bh) + 767) / 768);
         int w = (bw + scale - 1) / scale, h = (bh + scale - 1) / scale;
         byte[] px = new byte[w * h];
@@ -276,7 +317,7 @@ public final class RealWorld {
             for (int pxi = 0; pxi < w; pxi++) {
                 java.util.Arrays.fill(count, 0);
                 for (int dz = 0; dz < scale; dz++)
-                    for (int dx = 0; dx < scale; dx++) count[m.mapType(m.x0 + pxi * scale + dx, m.z0 + pz * scale + dz) & 15]++;
+                    for (int dx = 0; dx < scale; dx++) count[m.mapType(mx0 + pxi * scale + dx, mz0 + pz * scale + dz) & 15]++;
                 int n = scale * scale;
                 int roads = count[RealMap.ROAD] + count[RealMap.LINE];
                 int built = count[RealMap.WALL] + count[RealMap.INSIDE] + count[RealMap.DOOR] + count[RealMap.PLOT];
@@ -307,7 +348,7 @@ public final class RealWorld {
             pts[i * 2] = streets.get(i).x();
             pts[i * 2 + 1] = streets.get(i).z();
         }
-        return new com.simbuild.net.Network.MapPacket(m.name, m.x0, m.z0, scale, w, h, bytes.toByteArray(), names, pts, false);
+        return new com.simbuild.net.Network.MapPacket(m.name, mx0, mz0, scale, w, h, bytes.toByteArray(), names, pts, false);
     }
 
     /** Teleport from the map: creative players (or ops) only, onto the ground at that spot. */
@@ -318,8 +359,9 @@ public final class RealWorld {
             player.displayClientMessage(Component.literal("Teleporting from the map needs creative mode.").withStyle(ChatFormatting.RED), true);
             return;
         }
-        x = Math.max(g.map.x0 - 64, Math.min(g.map.x1 + 64, x));
-        z = Math.max(g.map.z0 - 64, Math.min(g.map.z1 + 64, z));
+        int[] bb = g.map.bounds();
+        x = Math.max(bb[0] - 64, Math.min(bb[2] + 64, x));
+        z = Math.max(bb[1] - 64, Math.min(bb[3] + 64, z));
         ServerLevel level = player.serverLevel();
         int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         player.teleportTo(level, x + 0.5, y + 0.1, z + 0.5, player.getYRot(), player.getXRot());
@@ -401,6 +443,9 @@ public final class RealWorld {
             if (Files.exists(jobsFile))
                 for (String line : Files.readAllLines(jobsFile)) if (!line.isBlank()) jobsDone.add(line.trim());
             mapImage = null;
+            if (g.explore != null) g.explore.shutdown();
+            g.explore = g.settings.options().explore()
+                    ? new RealExplore(g.settings, cache(e.getServer()), g.map, () -> mapImage = null, RealWorld::tileProblem) : null;
         } catch (Exception ex) {
             problem = "Couldn't load " + g.settings.location().place() + ": " + ex.getMessage()
                     + ". Check your internet connection and open the world again.";
@@ -438,6 +483,7 @@ public final class RealWorld {
         p.sendSystemMessage(Component.literal("Welcome to " + g.settings.location().place() + "! ")
                 .withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(g.map.buildings + " buildings, " + g.map.roads + " roads. ").withStyle(ChatFormatting.YELLOW))
-                .append(Component.literal("Map data © OpenStreetMap contributors").withStyle(ChatFormatting.GRAY)));
+                .append(Component.literal("Map data © OpenStreetMap contributors" + (g.settings.options().landCover()
+                        ? "; land cover © ESA WorldCover (CC BY 4.0)" : "")).withStyle(ChatFormatting.GRAY)));
     }
 }

@@ -22,6 +22,9 @@ public final class RealMap {
     /** A mapped tree's kind (bits 3-5: 0 unknown, 1 oak, 2 birch, 3 conifer, 4 blossom) and size (bits 6-7: 0 usual, 1 small, 2 tall, 3 very tall). */
     public static final int TREE_KIND_SHIFT = 3, TREE_SIZE_SHIFT = 6;
     public static final int TREE_UNKNOWN = 0, TREE_OAK = 1, TREE_BIRCH = 2, TREE_CONIFER = 3, TREE_BLOSSOM = 4;
+    /** Mapped barriers (low 4 bits; the top 4 bits are the height in blocks). */
+    public static final int FENCE_WOOD = 1, FENCE_METAL = 2, FENCE_STONE = 3, FENCE_BRICK = 4, FENCE_HEDGE = 5, FENCE_GATE = 6,
+            FENCE_BOLLARD = 7, FENCE_CITY = 8;
     /** No bridge deck over this column. */
     public static final int NO_DECK = Integer.MIN_VALUE;
     /** Added to a roof direction on gable-end walls: the wall carries on up to the roof line. */
@@ -36,10 +39,10 @@ public final class RealMap {
     private static final class Cols {
         final byte[] type = new byte[256];
         short[] base;
-        byte[] height, mat, rise, dir, wcol, rcol;
+        byte[] height, mat, rise, dir, wcol, rcol, lift;
         /** Bridge decks: the walking surface in half blocks (so ramps can use slabs), and what it's paved as. */
         short[] deck;
-        byte[] deckType, fix;
+        byte[] deckType, fix, fence;
 
         void extras() {
             if (deck != null) return;
@@ -47,6 +50,7 @@ public final class RealMap {
             Arrays.fill(deck, Short.MIN_VALUE);
             deckType = new byte[256];
             fix = new byte[256];
+            fence = new byte[256];
         }
 
         void building() {
@@ -58,6 +62,7 @@ public final class RealMap {
             dir = new byte[256];
             wcol = new byte[256];
             rcol = new byte[256];
+            lift = new byte[256];
         }
     }
 
@@ -72,18 +77,21 @@ public final class RealMap {
         }
     }
 
-    private final Map<Long, Cols> chunks = new HashMap<>();
+    private final Map<Long, Cols> chunks = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Satellite land cover, and where the map's middle is (to turn blocks into latitude and longitude). */
+    volatile LandCover.Patch cover;
+    private double lat0, lon0, mPerLon = 1, mPerLat = 1;
     public final int x0, z0, x1, z1;
     public final String name;
     public final RealSettings.Options opt;
     private final Elevation elev;
-    private final double elevCentre;
+    private double elevCentre;
     public int buildings, roads, waters, rails;
 
     /** A real building swapped for a matching catalog build: which one, where its origin goes, which way it faces (0-3 = N E S W). */
     public record Plot(String id, int x, int y, int z, int facing) {}
     /** Catalog builds to place on real plots once their chunks are loaded. */
-    public final List<Plot> plots = new ArrayList<>();
+    public List<Plot> plots = new ArrayList<>();
     /** Points of interest (shops, banks...) by cell. */
     private final Map<Long, JsonObject> pois = new HashMap<>();
     /** House numbers from address points, by cell. */
@@ -97,10 +105,10 @@ public final class RealMap {
      * or on a post in front of a swapped-in build. {@code id} is the OSM building it belongs to.
      */
     public record Job(int kind, int x, int y, int z, int a, String text, long id) {}
-    public final List<Job> jobs = new ArrayList<>();
+    public List<Job> jobs = new ArrayList<>();
     /** A named street and a point on it (for the map and street search). */
     public record Street(String name, int x, int z) {}
-    public final List<Street> streets = new ArrayList<>();
+    public List<Street> streets = new ArrayList<>();
     private final List<Pending> pending = new ArrayList<>();
     private final Map<Long, String> numbers = new HashMap<>();
 
@@ -127,7 +135,78 @@ public final class RealMap {
     }
 
     public boolean inside(int x, int z) {
+        return x >= x0 && x <= x1 && z >= z0 && z <= z1 || !tiles.isEmpty() && tiles.containsKey(tileKey(x, z));
+    }
+
+    private boolean inBox(int x, int z) {
         return x >= x0 && x <= x1 && z >= z0 && z <= z1;
+    }
+
+    // ------------------------------------------------------------------ exploring: more map, a tile at a time
+
+    /** Tiles of map loaded since the world started (exploring), by tile; each has its own heights and land cover. */
+    private final Map<Long, RealMap> tiles = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static long tileKey(int x, int z) {
+        return pack(Math.floorDiv(x, RealSettings.Options.TILE), Math.floorDiv(z, RealSettings.Options.TILE));
+    }
+
+    /** Is this tile's map here (the starting town, or a tile explored since)? */
+    public boolean hasTile(int tx, int tz) {
+        int t = RealSettings.Options.TILE;
+        return tx * t >= x0 && tx * t + t - 1 <= x1 && tz * t >= z0 && tz * t + t - 1 <= z1 || tiles.containsKey(pack(tx, tz));
+    }
+
+    /** The ground-height reference all tiles share (so heights match across tile edges). */
+    double elevCentre() {
+        return elevCentre;
+    }
+
+    public Elevation elevation() {
+        return elev;
+    }
+
+    /** Joins a freshly loaded tile onto the map. Only what's inside the tile is kept (the rest belongs to its neighbours). */
+    synchronized void addTile(int tx, int tz, RealMap t) {
+        chunks.putAll(t.chunks);
+        java.util.function.Predicate<int[]> in = p -> Math.floorDiv(p[0], RealSettings.Options.TILE) == tx && Math.floorDiv(p[1], RealSettings.Options.TILE) == tz;
+        List<Plot> ps = new ArrayList<>();
+        for (Plot p : t.plots) if (in.test(new int[]{p.x(), p.z()})) ps.add(p);
+        List<Job> js = new ArrayList<>();
+        for (Job j : t.jobs) if (in.test(new int[]{j.x(), j.z()})) js.add(j);
+        Set<String> names = new HashSet<>();
+        for (Street st : streets) names.add(st.name());
+        List<Street> ss = new ArrayList<>();
+        for (Street st : t.streets) if (names.add(st.name())) ss.add(st);
+        plots.addAll(ps);
+        jobs.addAll(js);
+        if (!ss.isEmpty()) {
+            streets.addAll(ss);
+            streets.sort(Comparator.comparing(Street::name, String.CASE_INSENSITIVE_ORDER));
+        }
+        buildings += t.buildings;
+        roads += t.roads;
+        waters += t.waters;
+        rails += t.rails;
+        tiles.put(pack(tx, tz), t); // last: from now on the tile counts as inside the map
+    }
+
+    /** The box round everything loaded so far: {x0, z0, x1, z1}. */
+    public int[] bounds() {
+        int a = x0, b = z0, c = x1, d = z1;
+        for (RealMap t : tiles.values()) { a = Math.min(a, t.x0); b = Math.min(b, t.z0); c = Math.max(c, t.x1); d = Math.max(d, t.z1); }
+        return new int[]{a, b, c, d};
+    }
+
+    public int tileCount() {
+        return tiles.size();
+    }
+
+    /** After building: the lists are read while chunks generate and new tiles arrive, so make them safe for that. */
+    private void freeze() {
+        plots = new java.util.concurrent.CopyOnWriteArrayList<>(plots);
+        jobs = new java.util.concurrent.CopyOnWriteArrayList<>(jobs);
+        streets = new java.util.concurrent.CopyOnWriteArrayList<>(streets);
     }
 
     public byte type(int x, int z) {
@@ -167,6 +246,12 @@ public final class RealMap {
         return c == null || c.rcol == null ? 0 : c.rcol[idx(x, z)];
     }
 
+    /** How far above the ground a building part starts (an overhang, walkway or raised block), in blocks; 0 for most. */
+    public int lift(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.lift == null ? 0 : c.lift[idx(x, z)] & 0xFF;
+    }
+
     public byte dir(int x, int z) {
         Cols c = cols(x, z);
         return c == null || c.dir == null ? FLAT : c.dir[idx(x, z)];
@@ -188,6 +273,30 @@ public final class RealMap {
         return c == null || c.fix == null ? 0 : c.fix[idx(x, z)];
     }
 
+    /** A mapped fence, wall or hedge here: the kind (FENCE_*) in the low 4 bits, its height in blocks in the top 4; 0 for none. */
+    public int fence(int x, int z) {
+        Cols c = cols(x, z);
+        return c == null || c.fence == null ? 0 : c.fence[idx(x, z)] & 0xFF;
+    }
+
+    /** The satellite land cover class here (LandCover.TREES...), or 0 when there's none. */
+    public int cover(int x, int z) {
+        if (!tiles.isEmpty() && !inBox(x, z)) {
+            RealMap t = tiles.get(tileKey(x, z));
+            if (t != null) return t.cover(x, z);
+        }
+        LandCover.Patch p = cover;
+        if (p == null) return 0;
+        return p.at(lat0 - z / mPerLat, lon0 + x / mPerLon);
+    }
+
+    /** Satellite land cover for a box of blocks (with a little to spare round the edge). */
+    LandCover.Patch downloadCover(int bx0, int bz0, int bx1, int bz1, java.util.function.Consumer<String> log) throws Exception {
+        double north = lat0 - (bz0 - 16) / mPerLat, south = lat0 - (bz1 + 16) / mPerLat;
+        double west = lon0 + (bx0 - 16) / mPerLon, east = lon0 + (bx1 + 16) / mPerLon;
+        return LandCover.download(south, north, west, east, log);
+    }
+
     /** What to colour this spot on the town map: a bridge shows as its road. */
     public byte mapType(int x, int z) {
         if (deckTop(x, z) != NO_DECK && deckTop(x, z) > 2 * (terrain(x, z) + 1)) return deckType(x, z) == PLAZA ? RAIL : deckType(x, z);
@@ -197,6 +306,10 @@ public final class RealMap {
 
     /** Ground height (Y of the top ground block). */
     public int terrain(int x, int z) {
+        if (!tiles.isEmpty() && !inBox(x, z)) {
+            RealMap t = tiles.get(tileKey(x, z));
+            if (t != null) return t.terrain(x, z);
+        }
         if (elev == null || !opt.realTerrain()) return opt.groundY();
         int y = opt.groundY() + (int) Math.round((elev.at(x, z) - elevCentre) * opt.hillScale());
         return Math.max(-50, Math.min(250, y));
@@ -228,6 +341,7 @@ public final class RealMap {
         c.dir[i] = FLAT;
         c.wcol[i] = 0;
         c.rcol[i] = 0;
+        c.lift[i] = 0;
     }
 
     private void putFix(int x, int z, byte f) {
@@ -444,16 +558,49 @@ public final class RealMap {
 
     /** Turn OpenStreetMap elements into a plan. */
     public static RealMap build(JsonArray elements, RealSettings.Location loc, RealSettings.Options opt, Elevation elev) {
+        return build(elements, loc, opt, elev, null, Double.NaN);
+    }
+
+    /** The area loaded for a place, in blocks {x0, z0, x1, z1}; snapped out to whole tiles when exploring. */
+    public static int[] blockArea(RealSettings.Location loc, RealSettings.Options opt) {
         double[] a = loc.area();
         double mx = 111320.0 * Math.cos(Math.toRadians(loc.lat())), mz = 110540.0;
         int ax0 = (int) Math.floor((a[2] - loc.lon()) * mx), ax1 = (int) Math.ceil((a[3] - loc.lon()) * mx);
         int az0 = (int) Math.floor(-(a[1] - loc.lat()) * mz), az1 = (int) Math.ceil(-(a[0] - loc.lat()) * mz);
-        RealMap m = new RealMap(loc.place(), ax0, az0, ax1, az1, opt, elev);
+        if (opt.explore()) {
+            int t = RealSettings.Options.TILE;
+            ax0 = Math.floorDiv(ax0, t) * t; az0 = Math.floorDiv(az0, t) * t;
+            ax1 = Math.floorDiv(ax1, t) * t + t - 1; az1 = Math.floorDiv(az1, t) * t + t - 1;
+        }
+        return new int[]{ax0, az0, ax1, az1};
+    }
+
+    /** South, north, west, east (degrees) of a box of blocks, a little bigger so nothing on the edge is missed. */
+    public static double[] degrees(RealSettings.Location loc, int bx0, int bz0, int bx1, int bz1) {
+        double mx = 111320.0 * Math.cos(Math.toRadians(loc.lat())), mz = 110540.0;
+        return new double[]{loc.lat() - (bz1 + 8) / mz, loc.lat() - (bz0 - 8) / mz, loc.lon() + (bx0 - 8) / mx, loc.lon() + (bx1 + 8) / mx};
+    }
+
+    /**
+     * Turn OpenStreetMap elements into a plan.
+     * @param box the blocks to fill {x0, z0, x1, z1}, or null for the place's own area
+     * @param centre the ground-height reference to use (an explored tile shares its town's), or NaN
+     */
+    public static RealMap build(JsonArray elements, RealSettings.Location loc, RealSettings.Options opt, Elevation elev, int[] box, double centre) {
+        double mx = 111320.0 * Math.cos(Math.toRadians(loc.lat())), mz = 110540.0;
+        int[] area = box != null ? box : blockArea(loc, opt);
+        RealMap m = new RealMap(loc.place(), area[0], area[1], area[2], area[3], opt, elev);
+        if (!Double.isNaN(centre)) m.elevCentre = centre;
+        m.lat0 = loc.lat();
+        m.lon0 = loc.lon();
+        m.mPerLon = mx;
+        m.mPerLat = mz;
 
         List<Shape> land = new ArrayList<>(), water = new ArrayList<>(), waterLines = new ArrayList<>(), roads = new ArrayList<>(),
                 areas = new ArrayList<>(), rails = new ArrayList<>(), buildings = new ArrayList<>(), bridges = new ArrayList<>();
         boolean details = opt.streetDetails();
-        List<long[]> lamps = new ArrayList<>(), crossings = new ArrayList<>(), trees = new ArrayList<>();
+        List<long[]> lamps = new ArrayList<>(), crossings = new ArrayList<>(), trees = new ArrayList<>(), gates = new ArrayList<>();
+        List<Shape> barriers = new ArrayList<>();
         for (JsonElement e : elements) {
             JsonObject o = e.getAsJsonObject();
             if (!o.has("tags")) continue;
@@ -466,6 +613,14 @@ public final class RealMap {
                     else if (hw.equals("crossing") && !cr.equals("unmarked") && !cr.equals("no") && !cr.equals("informal")) crossings.add(new long[]{px, pz});
                 }
                 if ((details || opt.realTrees()) && "tree".equals(tag(t, "natural"))) trees.add(new long[]{px, pz, treeBits(t)});
+                if (opt.fences() && t.has("barrier")) {
+                    int g = switch (tag(t, "barrier")) {
+                        case "gate", "swing_gate", "wicket_gate", "lift_gate", "kissing_gate", "stile", "sliding_gate" -> FENCE_GATE;
+                        case "bollard" -> FENCE_BOLLARD;
+                        default -> 0;
+                    };
+                    if (g != 0) gates.add(new long[]{px, pz, g});
+                }
                 boolean addressOnly = !t.has("shop") && !t.has("amenity") && !t.has("tourism") && !t.has("railway");
                 if (addressOnly) { if (t.has("addr:housenumber")) m.addresses.put(pack(px, pz), tag(t, "addr:housenumber")); }
                 else m.pois.put(pack(px, pz), t);
@@ -476,6 +631,14 @@ public final class RealMap {
             Shape s = new Shape(r, t, o.has("id") ? o.get("id").getAsLong() : r.hashCode());
             if ("tree_row".equals(tag(t, "natural"))) {
                 if (details || opt.realTrees()) treeRow(r, treeBits(t), trees);
+                continue;
+            }
+            if (opt.fences() && t.has("barrier") && !t.has("building") && !t.has("highway")) {
+                barriers.add(s);
+                continue;
+            }
+            if (opt.realShapes() && t.has("building:part") && !"no".equals(tag(t, "building:part"))) {
+                m.addPart(s);
                 continue;
             }
             if (t.has("building") && !"no".equals(tag(t, "building"))) buildings.add(s);
@@ -597,8 +760,16 @@ public final class RealMap {
                         }
                     }
         }
-        if (opt.buildings() != RealSettings.Options.NONE) for (Shape s : buildings) m.building(s);
+        if (opt.buildings() != RealSettings.Options.NONE) {
+            for (Shape s : buildings) m.building(s);
+            m.buildParts();
+        }
         m.placePlots();
+        if (opt.fences()) {
+            for (Shape s : barriers) m.barrier(s);
+            for (long[] g : gates) m.gate((int) g[0], (int) g[1], (int) g[2]);
+        }
+        m.freeze();
         return m;
     }
 
@@ -779,6 +950,85 @@ public final class RealMap {
         return t == SIDEWALK || t == NONE || t == PARK || t == PLAZA || t == FIELD;
     }
 
+    /** A line of cells where every step is to a side neighbour, so fences and walls join up on diagonals too. */
+    static List<int[]> line4(int x0, int z0, int x1, int z1) {
+        List<int[]> out = new ArrayList<>();
+        int[] prev = null;
+        for (int[] p : line(x0, z0, x1, z1)) {
+            if (prev != null && prev[0] != p[0] && prev[1] != p[1]) out.add(new int[]{p[0], prev[1]});
+            out.add(p);
+            prev = p;
+        }
+        return out;
+    }
+
+    /** Somewhere a fence can stand: not across roads, paths, rails, water, buildings or bridges. */
+    private boolean fenceSpot(int x, int z) {
+        byte t = type(x, z);
+        return (t == NONE || t == PARK || t == FOREST || t == FIELD || t == SAND || t == PLAZA || t == PITCH_LINE)
+                && deckTop(x, z) == NO_DECK && inside(x, z);
+    }
+
+    /** A mapped fence, wall, hedge or railing along its line. */
+    private void barrier(Shape s) {
+        String b = tag(s.tags, "barrier"), ft = tag(s.tags, "fence_type"), mat = tag(s.tags, "material") + tag(s.tags, "wall");
+        int kind, h;
+        switch (b) {
+            case "hedge", "hedge_bank" -> { kind = FENCE_HEDGE; h = 2; }
+            case "wall" -> { kind = mat.contains("brick") ? FENCE_BRICK : FENCE_STONE; h = 1; }
+            case "city_wall" -> { kind = FENCE_CITY; h = 4; }
+            case "retaining_wall" -> { kind = FENCE_CITY; h = 1; }
+            case "guard_rail", "handrail", "railing" -> { kind = FENCE_METAL; h = 1; }
+            case "fence" -> {
+                kind = switch (ft) {
+                    case "chain_link", "metal", "railing", "wire", "electric", "barbed_wire", "metal_bars", "mesh" -> FENCE_METAL;
+                    case "concrete", "stone" -> FENCE_STONE;
+                    default -> FENCE_WOOD;
+                };
+                h = 1;
+            }
+            default -> { return; }
+        }
+        try {
+            String ht = tag(s.tags, "height").replaceAll("[^0-9.]", "");
+            if (!ht.isEmpty()) h = (int) Math.round(Double.parseDouble(ht));
+        } catch (NumberFormatException ignored) {
+            // the usual height
+        }
+        h = Math.max(1, Math.min(kind == FENCE_CITY ? 12 : 4, h));
+        byte code = (byte) (kind | h << 4);
+        for (int[][] r : s.rings)
+            for (int i = 0; i + 1 < r.length; i++)
+                for (int[] p : line4(r[i][0], r[i][1], r[i + 1][0], r[i + 1][1])) {
+                    if (!fenceSpot(p[0], p[1])) continue;
+                    Cols c = colsFor(p[0], p[1]);
+                    c.extras();
+                    c.fence[idx(p[0], p[1])] = code;
+                }
+    }
+
+    /** A gate or bollard: on the fence it belongs to (the nearest fence cell, a block or two away), or on its own. */
+    private void gate(int x, int z, int kind) {
+        for (int r = 0; r <= 2; r++)
+            for (int dx = -r; dx <= r; dx++)
+                for (int dz = -r; dz <= r; dz++) {
+                    if (Math.max(Math.abs(dx), Math.abs(dz)) != r) continue;
+                    int k = fence(x + dx, z + dz) & 15;
+                    if (k != 0 && k != FENCE_GATE && k != FENCE_BOLLARD) {
+                        // a gate in a wall or hedge is still a gate; a bollard in a fence is just more fence
+                        if (kind == FENCE_GATE) colsFor(x + dx, z + dz).fence[idx(x + dx, z + dz)] = (byte) (FENCE_GATE | 1 << 4);
+                        return;
+                    }
+                }
+        // not on a fence: a lone bollard on a path or square (never on a road), or a gate across a footpath
+        byte t = type(x, z);
+        if (!inside(x, z) || deckTop(x, z) != NO_DECK || t == ROAD || t == LINE || t == CROSSING || t == RAIL || t == WATER
+                || t == WALL || t == INSIDE || t == DOOR || t == PLOT) return;
+        Cols c = colsFor(x, z);
+        c.extras();
+        c.fence[idx(x, z)] = (byte) (kind | 1 << 4);
+    }
+
     /** Water sits level: the lowest ground around it, minus one. */
     private void water(Set<Long> cells) {
         if (cells.isEmpty()) return;
@@ -855,6 +1105,14 @@ public final class RealMap {
             // keep the default
         }
         h = Math.max(3, Math.min(120, h));
+        // mapped in parts? Then the parts give the real shape and the outline just covers any gaps, low and flat
+        int partsLow = Integer.MAX_VALUE;
+        if (!parts.isEmpty()) {
+            for (long k : inside) for (Part p : partAt.getOrDefault(k, List.of())) partsLow = Math.min(partsLow, p.wallTop);
+            for (long k : edge) for (Part p : partAt.getOrDefault(k, List.of())) partsLow = Math.min(partsLow, p.wallTop);
+        }
+        boolean hasParts = partsLow != Integer.MAX_VALUE;
+        if (hasParts) h = Math.max(3, Math.min(h, partsLow));
         int style = opt.buildings();
         if (style == RealSettings.Options.LOW) h = Math.min(h, 3);
         // the whole building sits level on the ground at its middle
@@ -876,7 +1134,7 @@ public final class RealMap {
             for (long k : inside) { Cols c = colsFor(ux(k), uz(k)); c.wcol[idx(ux(k), uz(k))] = (byte) wc; c.rcol[idx(ux(k), uz(k))] = (byte) rc; }
             for (long k : edge) { Cols c = colsFor(ux(k), uz(k)); c.wcol[idx(ux(k), uz(k))] = (byte) wc; c.rcol[idx(ux(k), uz(k))] = (byte) rc; }
         }
-        if (opt.detailed() && style == RealSettings.Options.FULL) {
+        if (opt.detailed() && style == RealSettings.Options.FULL && !hasParts) {
             JsonObject poi = null;
             for (long k : inside) if ((poi = pois.get(k)) != null) break;
             List<String> cand = RealPlots.candidates(type, s.tags, poi);
@@ -949,8 +1207,14 @@ public final class RealMap {
         }
 
         // roof: distance from the outer wall, so any shape gets a neat hip roof
-        if (style != RealSettings.Options.FULL) return;
+        if (style != RealSettings.Options.FULL || hasParts) return;
         String roofShape = real ? tag(s.tags, "roof:shape") : "";
+        if (opt.realShapes() && opt.pitchedRoofs() && shaped(roofShape)) {
+            Set<Long> all0 = new HashSet<>(inside);
+            all0.addAll(edge);
+            shapeRoof(all0, edge, roofShape, roofHeight(s.tags, roofShape, all0, Math.max(1, Math.min(7, h / 2 + 1))), h, base);
+            return;
+        }
         boolean pitch = opt.pitchedRoofs() && (roofShape.isEmpty() ? pitched(type, inside.size(), h) : !roofShape.equals("flat"));
         Set<Long> all = new HashSet<>(inside);
         all.addAll(edge);
@@ -960,7 +1224,7 @@ public final class RealMap {
             default -> false;
         };
         if (pitch && gable) {
-            gableRoof(all, edge, h);
+            gableRoof(all, edge, Math.max(1, Math.min(7, h / 2 + 1)));
             return;
         }
         Map<Long, Integer> dist = new HashMap<>();
@@ -994,15 +1258,201 @@ public final class RealMap {
         }
     }
 
+    // ------------------------------------------------------------------ building parts (real 3D shapes)
+
+    /** A mapped building part: where it starts above the ground, where its walls stop, and its roof. Heights in blocks (metres). */
+    private record Part(Shape shape, int minH, int wallTop, String roof, double roofTag) {}
+    private final List<Part> parts = new ArrayList<>();
+    /** Parts by the cell their middle is in (to find which outline they belong to). */
+    private final Map<Long, List<Part>> partAt = new HashMap<>();
+
+    private static double num(JsonObject t, String k) {
+        try {
+            String v = tag(t, k).replace(',', '.').replaceAll("[^0-9.\\-]", "");
+            return v.isEmpty() ? Double.NaN : Double.parseDouble(v);
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    private void addPart(Shape s) {
+        JsonObject t = s.tags;
+        String roof = tag(t, "roof:shape");
+        double roofTag = num(t, "roof:height");
+        if (Double.isNaN(roofTag) && !Double.isNaN(num(t, "roof:levels"))) roofTag = num(t, "roof:levels") * 3;
+        double height = num(t, "height"), levels = num(t, "building:levels");
+        double minH = num(t, "min_height");
+        if (Double.isNaN(minH)) minH = Double.isNaN(num(t, "building:min_level")) ? 0 : num(t, "building:min_level") * 3.5;
+        int wallTop;
+        if (!Double.isNaN(height)) wallTop = (int) Math.round(height - (Double.isNaN(roofTag) ? 0 : roofTag));
+        else if (!Double.isNaN(levels)) wallTop = (int) Math.round(levels * 3.5);
+        else wallTop = (int) Math.round(minH) + 4;
+        int lo = (int) Math.max(0, Math.round(minH));
+        wallTop = Math.max(lo + 1, Math.min(250, wallTop));
+        Part p = new Part(s, Math.min(lo, 250), wallTop, roof, roofTag);
+        parts.add(p);
+        long sx = 0, sz = 0, n = 0;
+        for (int[] q : s.rings.get(0)) { sx += q[0]; sz += q[1]; n++; }
+        if (n > 0) partAt.computeIfAbsent(pack((int) (sx / n), (int) (sz / n)), k -> new ArrayList<>()).add(p);
+    }
+
+    /** Roof shapes drawn as a shape (rather than a plain hip or gable). */
+    private static boolean shaped(String roof) {
+        return switch (roof) {
+            case "dome", "onion", "cone", "pyramidal", "hipped", "half-hipped", "mansard", "gabled", "saltbox", "gambrel", "round", "skillion" -> true;
+            default -> false;
+        };
+    }
+
+    /** How tall a roof is: the mapped roof height, or a sensible one for its shape and size. */
+    private static int roofHeight(JsonObject t, String roof, Set<Long> cells, int fallback) {
+        double tagH = num(t, "roof:height");
+        if (Double.isNaN(tagH) && !Double.isNaN(num(t, "roof:levels"))) tagH = num(t, "roof:levels") * 3;
+        if (!Double.isNaN(tagH)) return (int) Math.max(1, Math.min(100, Math.round(tagH)));
+        double r = radius(cells);
+        return (int) Math.max(1, Math.min(100, Math.round(switch (roof) {
+            case "dome", "round" -> r;
+            case "onion" -> r * 1.6;
+            case "cone" -> r * 2.2;
+            case "pyramidal" -> r * 0.9;
+            default -> fallback;
+        })));
+    }
+
+    /** Half the width of a footprint (how far its middle is from its edge, straight across). */
+    private static double radius(Set<Long> cells) {
+        int bx0 = Integer.MAX_VALUE, bx1 = Integer.MIN_VALUE, bz0 = Integer.MAX_VALUE, bz1 = Integer.MIN_VALUE;
+        for (long k : cells) { bx0 = Math.min(bx0, ux(k)); bx1 = Math.max(bx1, ux(k)); bz0 = Math.min(bz0, uz(k)); bz1 = Math.max(bz1, uz(k)); }
+        return Math.max(1, Math.min(bx1 - bx0 + 1, bz1 - bz0 + 1) / 2.0);
+    }
+
+    /** Raise every building part: lowest top first, so taller parts (towers, spires) end up on top of lower ones. */
+    private void buildParts() {
+        if (parts.isEmpty()) return;
+        parts.sort(Comparator.comparingInt(Part::wallTop));
+        Set<Long> covered = new HashSet<>();
+        for (Part p : parts) {
+            Set<Long> inside = fill(p.shape.rings), edge = outline(p.shape.rings);
+            Set<Long> all = new HashSet<>(inside);
+            all.addAll(edge);
+            if (all.size() < 2) continue;
+            // the part stands on its building's floor (or its own ground if it has no outline)
+            long sx = 0, sz = 0;
+            for (long k : all) { sx += ux(k); sz += uz(k); }
+            int cx = (int) (sx / all.size()), cz = (int) (sz / all.size());
+            byte under = type(cx, cz);
+            int base = under == WALL || under == INSIDE || under == DOOR ? base(cx, cz) : terrain(cx, cz);
+            String roof = opt.pitchedRoofs() ? p.roof : "flat";
+            int roofH = shaped(roof) ? roofHeight(p.shape.tags, roof, all, Math.max(1, Math.min(7, (p.wallTop - p.minH) / 2 + 1))) : 0;
+            int top = Math.min(p.wallTop, 318 - base - roofH - 2);
+            int mat = mat(cx, cz);
+            int realMat = RealStyle.material(tag(p.shape.tags, "building:material"));
+            if (realMat >= 0) mat = realMat;
+            int wc = RealStyle.wall(tag(p.shape.tags, "building:colour"));
+            int rc = RealStyle.roof(tag(p.shape.tags, "roof:colour"));
+            if (rc == 0) rc = RealStyle.roofMaterial(tag(p.shape.tags, "roof:material"));
+            for (long k : all) {
+                int x = ux(k), z = uz(k);
+                if (!inside(x, z)) continue;
+                byte was = type(x, z);
+                boolean wasBuilding = was == WALL || was == INSIDE || was == DOOR;
+                Cols c = colsFor(x, z);
+                c.building();
+                int i = idx(x, z);
+                int lift = p.minH;
+                if (covered.contains(k)) lift = Math.min(lift, c.lift[i] & 0xFF);
+                // keep the outline's doorway; a part's own edge is wall, its middle is inside
+                c.type[i] = was == DOOR && edge.contains(k) && lift == 0 ? DOOR : edge.contains(k) ? WALL : INSIDE;
+                if (!wasBuilding) c.base[i] = (short) base;
+                c.height[i] = (byte) Math.min(255, Math.max(1, top));
+                c.lift[i] = (byte) Math.min(255, lift);
+                c.mat[i] = (byte) mat;
+                if (wc != 0) c.wcol[i] = (byte) wc;
+                if (rc != 0) c.rcol[i] = (byte) rc;
+                c.rise[i] = 0;
+                c.dir[i] = FLAT;
+                covered.add(k);
+            }
+            if (roofH > 0) shapeRoof(all, edge, roof, roofH, top, base);
+        }
+        parts.clear();
+        partAt.clear();
+    }
+
+    /** A shaped roof over a footprint: domes, onions, cones and pyramids rise to the middle; hips and gables as usual. */
+    private void shapeRoof(Set<Long> all, Set<Long> edge, String roof, int roofH, int h, int base) {
+        roofH = Math.max(1, Math.min(roofH, Math.min(127, 318 - base - h - 2)));
+        switch (roof) {
+            case "gabled", "saltbox", "gambrel", "round", "skillion" -> {
+                gableRoof(all, edge, roofH);
+                return;
+            }
+            default -> {}
+        }
+        // distance in from the edge, and from the middle
+        Map<Long, Integer> dist = new HashMap<>();
+        ArrayDeque<Long> q = new ArrayDeque<>();
+        for (long k : all) {
+            boolean border = false;
+            for (int[] o : new int[][]{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}) if (!all.contains(pack(ux(k) + o[0], uz(k) + o[1]))) border = true;
+            if (border) { dist.put(k, 0); q.add(k); }
+        }
+        int maxD = 0;
+        while (!q.isEmpty()) {
+            long k = q.poll();
+            int d = dist.get(k);
+            maxD = Math.max(maxD, d);
+            for (int[] o : new int[][]{{0, -1}, {1, 0}, {0, 1}, {-1, 0}}) {
+                long n = pack(ux(k) + o[0], uz(k) + o[1]);
+                if (all.contains(n) && !dist.containsKey(n)) { dist.put(n, d + 1); q.add(n); }
+            }
+        }
+        double cx = 0, cz = 0;
+        for (long k : all) { cx += ux(k); cz += uz(k); }
+        cx /= all.size(); cz /= all.size();
+        double rmax = 0.5;
+        for (long k : all) rmax = Math.max(rmax, Math.hypot(ux(k) - cx, uz(k) - cz));
+        rmax += 0.5;
+        Map<Long, Integer> rise = new HashMap<>();
+        for (long k : all) {
+            double rn = Math.min(1, Math.hypot(ux(k) - cx, uz(k) - cz) / rmax);
+            int d = dist.getOrDefault(k, 0);
+            double v = switch (roof) {
+                case "dome" -> roofH * Math.sqrt(Math.max(0, 1 - rn * rn));
+                case "onion" -> roofH * (rn < 0.15 ? 1 : Math.pow(Math.max(0, 1 - rn * rn), 0.35) * 0.75);
+                case "cone" -> roofH * (1 - rn);
+                case "pyramidal" -> maxD == 0 ? 0 : roofH * (double) d / maxD;
+                default -> Math.min(d, roofH); // hipped and friends
+            };
+            rise.put(k, (int) Math.max(0, Math.min(roofH, Math.round(v))));
+        }
+        int[][] nb = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        for (long k : all) {
+            int x = ux(k), z = uz(k);
+            if (!inside(x, z)) continue;
+            int r = rise.get(k);
+            byte dir = FLAT;
+            // a stair where the roof climbs one block to the next cell; steeper or level gets a slab
+            for (int o = 0; o < 4; o++) {
+                Integer nr = rise.get(pack(x + nb[o][0], z + nb[o][1]));
+                if (nr != null && nr == r + 1) { dir = (byte) o; break; }
+            }
+            Cols c = colsFor(x, z);
+            c.building();
+            int i = idx(x, z);
+            c.rise[i] = (byte) r;
+            c.dir[i] = dir;
+        }
+    }
+
     /** A gable roof: slopes rise from the two long sides; the short ends are walls up to the roof line. */
-    private void gableRoof(Set<Long> all, Set<Long> edge, int h) {
+    private void gableRoof(Set<Long> all, Set<Long> edge, int cap) {
         int bx0 = Integer.MAX_VALUE, bx1 = Integer.MIN_VALUE, bz0 = Integer.MAX_VALUE, bz1 = Integer.MIN_VALUE;
         for (long k : all) { bx0 = Math.min(bx0, ux(k)); bx1 = Math.max(bx1, ux(k)); bz0 = Math.min(bz0, uz(k)); bz1 = Math.max(bz1, uz(k)); }
         boolean ridgeAlongX = bx1 - bx0 >= bz1 - bz0;
         // across the ridge: north/south when the ridge runs east-west, else west/east
         int ax = ridgeAlongX ? 0 : 1, az = ridgeAlongX ? 1 : 0;
         byte lo = ridgeAlongX ? N : W, hi = ridgeAlongX ? S : E;
-        int cap = Math.max(1, Math.min(7, h / 2 + 1));
         for (long k : all) {
             int x = ux(k), z = uz(k);
             int a = 0, b = 0;

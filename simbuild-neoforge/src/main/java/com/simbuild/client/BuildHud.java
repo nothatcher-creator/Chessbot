@@ -17,9 +17,18 @@ public final class BuildHud {
         Minecraft mc = Minecraft.getInstance();
         int width = g.guiWidth(), height = g.guiHeight();
         float partialTick = delta.getGameTimeDeltaPartialTick(false);
-        if (mc.options.hideGui || !ClientBuild.holdingWand(mc.player) || mc.screen != null) return;
+        if (mc.options.hideGui || mc.screen != null) return;
+        if (!ClientBuild.holdingWand(mc.player)) {
+            Tips.render(g, width, -1, -1);
+            return;
+        }
         BuildSettings s = ClientBuild.SETTINGS;
         Mode mode = s.mode;
+        // tutorial tips: a welcome the first time, then one for each tool as you first use it
+        if (!Tips.showing()) {
+            if (!ClientPrefs.SEEN_TIPS.contains("welcome")) Tips.show("welcome");
+            else Tips.show("mode." + mode.name());
+        }
 
         // what the tool will use
         ItemStack sel;
@@ -84,5 +93,6 @@ public final class BuildHud {
         }
         g.drawString(mc.font, "§8B catalog · Shift+scroll tools · Z undo" + (mode == Mode.FURNITURE ? " · R/M" : ""),
                 x, sy + 21, 0xFFFFFFFF);
+        Tips.render(g, width, -1, -1);
     }
 }

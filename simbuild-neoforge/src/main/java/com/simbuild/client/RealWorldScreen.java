@@ -50,7 +50,7 @@ public class RealWorldScreen extends Screen {
 
     // option values
     private int area, buildings, outside, groundY, hills;
-    private boolean roofs, windows, floors, doors, roads, pavements, water, rail, parks, trees, terrain, detailed, details;
+    private boolean roofs, windows, floors, doors, roads, pavements, water, rail, parks, trees, terrain, detailed, details, shapes, explore, cover, fences;
     private int treeMode;
 
     private static final double[] AREAS = {0, 1, 2, 4, 8};
@@ -70,6 +70,7 @@ public class RealWorldScreen extends Screen {
         roads = o.roads(); pavements = o.pavements(); water = o.water(); rail = o.rail(); parks = o.parks(); trees = o.trees();
         treeMode = !o.trees() ? 0 : o.realTrees() ? 2 : 1;
         terrain = o.realTerrain(); outside = o.outside(); groundY = o.groundY(); detailed = o.detailed(); details = o.streetDetails();
+        shapes = o.realShapes(); explore = o.explore(); cover = o.landCover(); fences = o.fences();
         hills = 1;
         for (int i = 0; i < HILLS.length; i++) if (HILLS[i] == o.hillScale()) hills = i;
         if (location.isSet()) found = describe();
@@ -120,6 +121,13 @@ public class RealWorldScreen extends Screen {
                 }, "Natural: trees scattered through woods and parks (and the odd one in yards). Only real: a tree only where "
                 + "OpenStreetMap has one - single trees, rows of trees and woods - using its type (oak, birch, conifer, "
                 + "blossom) and height where they're mapped. Some towns have few trees mapped.", v -> treeMode = v));
+        opts.add(toggle("Building shapes", shapes, "Buildings mapped in parts get their real shape: towers on top of lower blocks, "
+                + "setbacks, overhangs, domes, spires, pyramids and cones.", v -> shapes = v));
+        opts.add(toggle("Fences & walls", fences, "Mapped fences, walls, hedges, railings and gates, in the material the map gives.", v -> fences = v));
+        opts.add(toggle("Satellite cover", cover, "Uses ESA WorldCover satellite land cover (10 m) for places the street map leaves blank: "
+                + "woods where there really are trees, crops, scrub, wetland, bare ground and snow. Downloads a little more.", v -> cover = v));
+        opts.add(toggle("Explore beyond", explore, "Keeps going past the edge of the town: more of the real map downloads as you walk "
+                + "out, so you can travel to the next town. Needs internet while you play.", v -> explore = v));
         opts.add(toggle("Real hills", terrain, "Uses real ground heights (downloaded too). Off = perfectly flat.", v -> terrain = v));
         opts.add(choice("Hill height", List.of(0, 1, 2, 3), hills, i -> "x" + HILLS[i], "Makes hills flatter or steeper (with Real hills on).", v -> hills = v));
         opts.add(choice("Outside town", List.of(0, 1, 2), outside, i -> switch (i) {
@@ -128,7 +136,7 @@ public class RealWorldScreen extends Screen {
         opts.add(choice("Ground height", List.of(-40, 0, 40, 64, 100), groundY, i -> "Y " + i,
                 "The height of the town's middle. Lower leaves more room for tall buildings and hills.", v -> groundY = v));
 
-        int cols = 3, w = 102, gap = 2, x0 = cx - (cols * w + (cols - 1) * gap) / 2, y0 = 82;
+        int cols = width >= 440 ? 4 : 3, w = 102, gap = 2, x0 = cx - (cols * w + (cols - 1) * gap) / 2, y0 = 82;
         for (int i = 0; i < opts.size(); i++) {
             CycleButton<?> b = opts.get(i);
             b.setX(x0 + (i % cols) * (w + gap));
@@ -198,7 +206,7 @@ public class RealWorldScreen extends Screen {
         RealSettings.Location l = new RealSettings.Location(location.place(), location.lat(), location.lon(), location.south(),
                 location.north(), location.west(), location.east(), AREAS[area]);
         RealSettings.Options opt = new RealSettings.Options(buildings, roofs, windows, floors, doors, roads, pavements, water, rail,
-                parks, treeMode > 0, terrain, HILLS[hills], outside, groundY, detailed, details, treeMode == 2);
+                parks, treeMode > 0, terrain, HILLS[hills], outside, groundY, detailed, details, treeMode == 2, shapes, explore, cover, fences);
         RealChunkGenerator gen = new RealChunkGenerator(original.getBiomeSource(), new RealSettings(l, opt));
         parent.getUiState().updateDimensions((reg, dims) -> dims.replaceOverworldGenerator(reg, gen));
         minecraft.setScreen(parent);

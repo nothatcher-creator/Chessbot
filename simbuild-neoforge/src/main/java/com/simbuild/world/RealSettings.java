@@ -43,7 +43,7 @@ public record RealSettings(Location location, Options options) {
     public record Options(int buildings, boolean pitchedRoofs, boolean windows, boolean floors, boolean doors,
                           boolean roads, boolean pavements, boolean water, boolean rail, boolean parks, boolean trees,
                           boolean realTerrain, double hillScale, int outside, int groundY, boolean detailed, boolean streetDetails,
-                          boolean realTrees) {
+                          boolean realTrees, boolean realShapes, boolean explore, boolean landCover, boolean fences) {
         public static final int NONE = 0, FLAT_OUTLINE = 1, FLAT_MAP = 2, LOW = 3, FULL = 4;
         public static final int OUT_GRASS = 0, OUT_FOREST = 1, OUT_OCEAN = 2;
 
@@ -76,17 +76,28 @@ public record RealSettings(Location location, Options options) {
                     realTerrain, hillScale, outside, groundY, detailed);
         }
 
-        /** realTrees: trees only where OpenStreetMap maps one (single trees, tree rows and woods), none made up.
+        /** realShapes: building parts (towers, setbacks, domes, spires). explore: more map downloads as you walk out of
+            the town. landCover: ESA WorldCover satellite land cover (trees, crops, scrub, bare ground). fences: mapped fences,
+            walls, hedges and gates. All off for older worlds so they keep generating the same.
+            realTrees: trees only where OpenStreetMap maps one (single trees, tree rows and woods), none made up.
             Bridges, street lamps, real trees, zebra crossings and pitch lines: off for worlds made before them, so those generate the same. */
         public static final Codec<Options> CODEC = RecordCodecBuilder.create(i -> i.group(
                 BASE.forGetter(Options::base),
                 Codec.BOOL.optionalFieldOf("street_details", false).forGetter(Options::streetDetails),
-                Codec.BOOL.optionalFieldOf("real_trees", false).forGetter(Options::realTrees)
-        ).apply(i, (b, sd, rt) -> new Options(b.buildings(), b.pitchedRoofs(), b.windows(), b.floors(), b.doors(), b.roads(), b.pavements(),
-                b.water(), b.rail(), b.parks(), b.trees(), b.realTerrain(), b.hillScale(), b.outside(), b.groundY(), b.detailed(), sd, rt)));
+                Codec.BOOL.optionalFieldOf("real_trees", false).forGetter(Options::realTrees),
+                Codec.BOOL.optionalFieldOf("real_shapes", false).forGetter(Options::realShapes),
+                Codec.BOOL.optionalFieldOf("explore", false).forGetter(Options::explore),
+                Codec.BOOL.optionalFieldOf("land_cover", false).forGetter(Options::landCover),
+                Codec.BOOL.optionalFieldOf("fences", false).forGetter(Options::fences)
+        ).apply(i, (b, sd, rt, rs, ex, lc, fe) -> new Options(b.buildings(), b.pitchedRoofs(), b.windows(), b.floors(), b.doors(), b.roads(), b.pavements(),
+                b.water(), b.rail(), b.parks(), b.trees(), b.realTerrain(), b.hillScale(), b.outside(), b.groundY(), b.detailed(), sd, rt,
+                rs, ex, lc, fe)));
+
+        /** Explored worlds are made of square tiles this many blocks across, downloaded as players get near. */
+        public static final int TILE = 512;
 
         public static Options defaults() {
-            return new Options(FULL, true, true, true, true, true, true, true, true, true, true, false, 1.0, OUT_GRASS, 64, true, true, false);
+            return new Options(FULL, true, true, true, true, true, true, true, true, true, true, false, 1.0, OUT_GRASS, 64, true, true, false, true, true, true, true);
         }
     }
 
