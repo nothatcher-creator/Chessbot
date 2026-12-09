@@ -26,12 +26,29 @@ public class Blueprint {
 
     public final String id, name, author;
     public final List<Entry> entries;
+    /**
+     * Which way the person saving it was facing. Block states are stored turned to face north, but block entity
+     * contents (LittleTiles tiles) are stored as they were, so they need turning from here. Null for builds saved
+     * before this was recorded: their block entities are placed exactly as saved.
+     */
+    public final Direction savedFacing;
 
     public Blueprint(String id, String name, String author, List<Entry> entries) {
+        this(id, name, author, entries, null);
+    }
+
+    public Blueprint(String id, String name, String author, List<Entry> entries, Direction savedFacing) {
         this.id = id;
         this.name = name;
         this.author = author;
         this.entries = entries;
+        this.savedFacing = savedFacing;
+    }
+
+    /** How to turn a block entity's contents for placing this build facing {@code facing}, or null to leave them. */
+    public com.simbuild.build.Edit.Turn turnFor(Direction facing, boolean mirror) {
+        if (savedFacing == null) return null;
+        return new com.simbuild.build.Edit.Turn(inverse(fromNorth(savedFacing)), mirror, fromNorth(facing));
     }
 
     /** Rotation that turns a north-facing frame to face {@code d}. */
@@ -88,7 +105,7 @@ public class Blueprint {
         }
         List<Entry> norm = new ArrayList<>(out.size());
         for (Entry e : out) norm.add(new Entry(e.r() - lo[0], e.y() - lo[1], e.f() - lo[2], e.state(), e.nbt()));
-        return new Blueprint(id, name, author, norm);
+        return new Blueprint(id, name, author, norm, facing);
     }
 
     public interface Visitor {
@@ -138,6 +155,7 @@ public class Blueprint {
         tag.putString("name", name);
         tag.putString("author", author);
         tag.putInt("DataVersion", CURRENT);
+        if (savedFacing != null) tag.putString("facing", savedFacing.getSerializedName());
         int w = 1, h = 1, d = 1;
         for (Entry e : entries) {
             w = Math.max(w, e.r() + 1);
@@ -254,7 +272,9 @@ public class Blueprint {
             if (old) c = upgrade(fixer, c, e.state(), version);
             entries.set(slot.get(i), new Entry(e.r(), e.y(), e.f(), e.state(), c));
         }
-        return new Blueprint(tag.getString("id"), tag.getString("name"), tag.getString("author"), entries);
+        Direction facing = Direction.byName(tag.getString("facing"));
+        return new Blueprint(tag.getString("id"), tag.getString("name"), tag.getString("author"), entries,
+                facing != null && facing.getAxis().isHorizontal() ? facing : null);
     }
 
 

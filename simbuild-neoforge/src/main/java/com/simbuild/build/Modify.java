@@ -239,6 +239,16 @@ public final class Modify {
         return new BlockPos(dx, rel.getY(), dz);
     }
 
+    /** {@code turns} quarter-turns clockwise, as a rotation. */
+    public static Rotation turned(int turns) {
+        return switch (Math.floorMod(turns, 4)) {
+            case 1 -> Rotation.CLOCKWISE_90;
+            case 2 -> Rotation.CLOCKWISE_180;
+            case 3 -> Rotation.COUNTERCLOCKWISE_90;
+            default -> Rotation.NONE;
+        };
+    }
+
     public static BlockState turned(BlockState st, int turns) {
         for (int i = 0; i < turns; i++) st = st.rotate(Rotation.CLOCKWISE_90);
         return st;
@@ -267,7 +277,8 @@ public final class Modify {
         }
         if (err == null) {
             for (BlockPos p : obj) if (!to.containsKey(p)) e.set(p, Blocks.AIR.defaultBlockState());
-            to.forEach((p, st) -> e.setExact(p, st, nbt.get(p)));
+            Edit.Turn turn = new Edit.Turn(Rotation.NONE, false, turned(turns));
+            to.forEach((p, st) -> e.setExact(p, st, nbt.get(p), turn));
         }
         Builder.commit(player, e, err, "Moved", clicked, dest);
     }
@@ -289,7 +300,8 @@ public final class Modify {
             if (be != null) nbt.put(to, be.saveWithoutMetadata(com.simbuild.Regs.get()));
         }
         for (BlockPos p : obj) if (!moved.containsKey(p)) e.set(p, Blocks.AIR.defaultBlockState());
-        moved.forEach((p, st) -> e.setExact(p, st, nbt.get(p)));
+        Edit.Turn turn = new Edit.Turn(Rotation.NONE, false, Rotation.CLOCKWISE_90);
+        moved.forEach((p, st) -> e.setExact(p, st, nbt.get(p), turn));
         return null;
     }
 }

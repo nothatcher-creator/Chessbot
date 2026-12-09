@@ -170,7 +170,7 @@ public class BlueprintStore extends SavedData {
         String id = in.id.matches("[A-Za-z0-9_-]{1,40}") && !store.byId.containsKey(PREFIX + in.id) ? in.id
                 : UUID.randomUUID().toString().substring(0, 8);
         String author = in.author.isBlank() ? who : in.author;
-        Blueprint bp = new Blueprint(id, name, author, entries);
+        Blueprint bp = new Blueprint(id, name, author, entries, in.savedFacing);
         store.byId.put(PREFIX + id, new BlueprintFurniture(bp));
         store.setDirty();
         broadcast(bp);

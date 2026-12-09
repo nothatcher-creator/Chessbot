@@ -1,10 +1,10 @@
 # SimBuild (NeoForge 1.21.1)
 
-This is SimBuild 1.11.0 for Minecraft 1.21.1. It has everything the Forge 1.20.1 version has, plus the two features below (1.21.1 only). The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
+This is SimBuild 1.11.1 for Minecraft 1.21.1. It has everything the Forge 1.20.1 version has, plus the two features below (1.21.1 only). The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
 
 ## Install
 1. Install **NeoForge 1.21.1** (21.1.x). This port does not support Forge on 1.21.1.
-2. Put `simbuild-neoforge-1.21.1-1.11.0.jar` in your `mods` folder.
+2. Put `simbuild-neoforge-1.21.1-1.11.1.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** from the *Tools & Utilities* tab.
 
 ## Save builds of any size
@@ -15,6 +15,11 @@ The 48-block limit on the **Save** tool is gone. A build can be as big as you li
 - Chunks that aren't loaded are loaded while saving, so a very big build can take a few seconds to save and to place.
 - While you place a huge build, it shows as an outline box instead of every block.
 - The only cap is 3 million solid blocks, so the server doesn't run out of memory. Save anything bigger in parts.
+
+### Turning builds with LittleTiles detail
+Saved builds can be turned (**R**) and mirrored (**M**), and since 1.11.1 the LittleTiles tiles inside each block turn with them. Before, curved glass and other fine detail came out jagged and sheared. The Edit tool's **Rotate** and **Move** now turn LittleTiles tiles too.
+
+Builds saved before 1.11.1 don't record which way you were facing when you saved them, so their tiles still can't turn. To fix one, place it facing the same way you saved it (it looks right then), save it again, and delete the old copy.
 
 ## Your build library: use builds in any world
 Every build you save, or add with Import, is also kept on your computer in `config/simbuild/builds`, one `.simbuild` file per build.
@@ -32,5 +37,5 @@ Every build you save, or add with Import, is also kept on your computer in `conf
 This project has no copy of the textures, models or catalog files. It reads them from `../simbuild-forge/src/main/resources`, so keep both folders side by side. Its own `pack.mcmeta` and `META-INF/neoforge.mods.toml` take priority over the shared ones.
 
 ```
-./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.11.0.jar
+./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.11.1.jar
 ```

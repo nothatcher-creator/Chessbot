@@ -83,9 +83,10 @@ public class BlueprintFurniture extends Furniture {
     public String place(Edit edit, BlockPos origin, Direction facing, boolean mirror) {
         // a saved build may be any size (the edit also remembers what was there, for undo)
         edit.maxBlocks = Math.max(edit.maxBlocks, blueprint.entries.size() * 2 + 1000);
+        com.simbuild.build.Edit.Turn turn = blueprint.turnFor(facing, mirror);
         for (Blueprint.Entry e : blueprint.entries) {
             edit.setExact(local(origin, facing, mapR(e.r(), mirror), e.y(), e.f()), orient(e.state(), facing, mirror),
-                    e.nbt() == null ? null : e.nbt().copy());
+                    e.nbt() == null ? null : e.nbt().copy(), turn);
         }
         return null;
     }
