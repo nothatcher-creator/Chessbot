@@ -16,6 +16,8 @@ const CH = {
   wip: "1579949085937631313", finished: "1579949084393996288", gigs: "1579951864680816901",
   lyrics: "1579949091855798366", challenges: "1579949097316655356", collabs: "1579960851761340616",
   bot: "1579960901686132756", feedback: "1579960827107221626",
+  general: "1579949076332683466", intro: "1579949077586780271", roles: "1579949073958703184",
+  announcements: "1579949072490696926",
 };
 const ch = (k) => `<#${CH[k]}>`;
 const MOD_ROLE = "1579949057726488768";
@@ -847,6 +849,134 @@ async function handleModal(i, env) {
   return songtitleResult(s, id, priv === "1", i.message ? 7 : 4);
 }
 
+
+// =====================================================================
+// Scheduled posts (Cloudflare Cron Triggers, times in UTC)
+//   */10 * * * *   welcome new members (reads join messages in #general)
+//   0 13 * * 1     Monday: weekly challenge in #challenges (9 am Atlantic)
+//   0 22 * * 3     Wednesday: WIP Wednesday in #works-in-progress (6 pm Atlantic)
+//   0 20 * * 5     Friday: Friday Share in #general (4 pm Atlantic)
+// =====================================================================
+async function dapi(env, method, path, body) {
+  const res = await fetch(`https://discord.com/api/v10${path}`, {
+    method,
+    headers: { Authorization: `Bot ${env.DISCORD_TOKEN}`, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) throw new Error(`${method} ${path} → ${res.status} ${await res.text()}`);
+  return res.status === 204 ? null : res.json();
+}
+
+const dateLabel = (d = new Date()) => d.toLocaleDateString("en-CA", { month: "short", day: "numeric", timeZone: "America/Moncton" });
+
+async function postWithThread(env, channel, embed, threadName) {
+  const msg = await dapi(env, "POST", `/channels/${channel}/messages`, { embeds: [embed], allowed_mentions: { parse: [] } });
+  if (threadName) await dapi(env, "POST", `/channels/${channel}/messages/${msg.id}/threads`, { name: threadName, auto_archive_duration: 10080 });
+  return msg;
+}
+
+// Medium/hard challenges, rotating through the types: production, songwriting, performance, collab, …
+const WEEKLY_CHALLENGES = (() => {
+  const groups = ["production", "songwriting", "performance", "collab"].map((t) => CHALLENGES.filter((c) => c[0] === t && c[1] !== "easy"));
+  const out = [];
+  for (let k = 0; groups.some((g) => g[k]); k++) for (const g of groups) if (g[k]) out.push(g[k]);
+  return out;
+})();
+const WIP_QUESTIONS = [
+  "What's one sound you're obsessed with this week?", "What's the hardest part of the song you're working on?",
+  "Share a screenshot of your session. Messy is fine!", "What's a lyric line you're proud of this week?",
+  "What are you stuck on? Someone here might know.", "Drop a 15-second snippet, no context.",
+  "What did you learn this week that changed how you make music?", "What's on repeat for inspiration right now?",
+];
+const FRIDAY_QUESTIONS = [
+  "What did you make this week? Anything counts: a beat, a verse, a riff.", "What's the best song you heard this week?",
+  "What are you listening to this weekend?", "Who in the server deserves a shout-out this week?",
+  "Playing or going to any shows this weekend?", "What's one goal for your music next week?",
+];
+
+async function weeklyChallenge(env) {
+  const n = parseInt((await env.QUEUE.get("weekly:challenge")) || "1") + 1;
+  const [type, diff, text] = WEEKLY_CHALLENGES[(n - 2) % WEEKLY_CHALLENGES.length];
+  await postWithThread(env, CH.challenges, card({
+    title: `🏆 Weekly Challenge #${n}`,
+    description: `### ${text}`,
+    fields: [
+      { name: "Type", value: TYPE_BADGE[type], inline: true },
+      { name: "Difficulty", value: DIFF_BADGE[diff], inline: true },
+      { name: "Deadline", value: "Sunday night", inline: true },
+      { name: "📤 How to enter", value: "Post your entry **in the thread below** 👇 React 🔥 to your favourites. Everyone who enters gets bragging rights!" },
+    ],
+    color: COLOR.write, footer: "New challenge every Monday",
+  }), `Challenge #${n} entries`);
+  await env.QUEUE.put("weekly:challenge", String(n));
+}
+
+async function wipWednesday(env) {
+  const n = parseInt((await env.QUEUE.get("weekly:wip")) || "0");
+  await postWithThread(env, CH.wip, card({
+    title: "🛠️ WIP Wednesday",
+    description: `What are you working on this week? Share a snippet, a screenshot of your session, a voice memo or a lyric draft **in the thread below** 👇\n\n**This week's question:** ${WIP_QUESTIONS[n % WIP_QUESTIONS.length]}`,
+    color: COLOR.produce, footer: "Every Wednesday",
+  }), `WIP Wednesday · ${dateLabel()}`);
+  await env.QUEUE.put("weekly:wip", String(n + 1));
+}
+
+async function fridayShare(env) {
+  const n = parseInt((await env.QUEUE.get("weekly:friday")) || "0");
+  const events = await dapi(env, "GET", `/guilds/${GUILD}/scheduled-events`).catch(() => []);
+  const now = Date.now();
+  const soon = events.filter((e) => { const t = Date.parse(e.scheduled_start_time); return t > now && t - now < 1000 * 60 * 60 * 36; });
+  await postWithThread(env, CH.general, card({
+    title: "🎉 Friday Share",
+    description: `**${FRIDAY_QUESTIONS[n % FRIDAY_QUESTIONS.length]}**\nAnswer in the thread below 👇`,
+    fields: soon.map((e) => ({
+      name: `📅 Coming up: ${e.name}`,
+      value: `<t:${Math.floor(Date.parse(e.scheduled_start_time) / 1000)}:F> · [Details](https://discord.com/events/${GUILD}/${e.id})` +
+        (e.name.toLowerCase().includes("listening") ? "\nAdd your track to the line-up with `/queue add`!" : ""),
+    })),
+    color: COLOR.server, footer: "Every Friday",
+  }), `Friday Share · ${dateLabel()}`);
+  await env.QUEUE.put("weekly:friday", String(n + 1));
+}
+
+async function welcomeNewMembers(env) {
+  const last = await env.QUEUE.get("welcome:last");
+  const msgs = await dapi(env, "GET", `/channels/${CH.general}/messages?limit=50${last ? `&after=${last}` : ""}`);
+  if (!msgs.length) return;
+  const newest = msgs.reduce((a, m) => (BigInt(m.id) > BigInt(a) ? m.id : a), msgs[0].id);
+  if (last) {
+    const joins = msgs.filter((m) => m.type === 7 && !m.author.bot).sort((a, b) => (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
+    for (const m of joins.slice(0, 10)) {
+      const name = m.author.global_name || m.author.username;
+      await dapi(env, "POST", `/channels/${CH.general}/messages`, {
+        content: `<@${m.author.id}>`,
+        message_reference: { message_id: m.id, fail_if_not_exists: false },
+        allowed_mentions: { users: [m.author.id] },
+        embeds: [card({
+          title: `👋 Welcome, ${clip(name, 60)}!`,
+          description: "Glad you're here. Here's how to jump in:",
+          fields: [
+            { name: "🙋 Say hi", value: `Tell us what you make in ${ch("intro")}`, inline: true },
+            { name: "🎭 Get roles", value: `Tap the buttons in ${ch("roles")}`, inline: true },
+            { name: "🎵 Share music", value: `${ch("finished")} or ${ch("wip")}`, inline: true },
+            { name: "🤖 Try the bot", value: "`/songtitle` · `/prompt` · `/chords` · `/help`" },
+          ],
+          color: COLOR.ok, footer: "Bienvenue! Le français est le bienvenu partout.",
+        })],
+      });
+    }
+  }
+  await env.QUEUE.put("welcome:last", newest);
+}
+
+async function runScheduled(cron, env) {
+  if (!env.DISCORD_TOKEN || !env.QUEUE) return console.log("missing DISCORD_TOKEN or QUEUE");
+  if (cron === "*/10 * * * *") return welcomeNewMembers(env);
+  if (cron === "0 13 * * 1") return weeklyChallenge(env);
+  if (cron === "0 22 * * 3") return wipWednesday(env);
+  if (cron === "0 20 * * 5") return fridayShare(env);
+}
+
 // =====================================================================
 // Entry point
 // =====================================================================
@@ -870,7 +1000,15 @@ async function verify(request, body, publicKey) {
 
 export default {
   async fetch(request, env) {
-    if (request.method !== "POST") return new Response("NWNB Music bot is running 🎶");
+    if (request.method !== "POST") {
+      // Health check: says whether the bot token works, never shows it
+      if (new URL(request.url).pathname === "/health") {
+        if (!env.DISCORD_TOKEN) return new Response("discord token: missing");
+        const r = await fetch("https://discord.com/api/v10/users/@me", { headers: { Authorization: `Bot ${env.DISCORD_TOKEN}` } });
+        return new Response(`discord token: ${r.ok ? "ok" : `not working (${r.status})`}\nqueue storage: ${env.QUEUE ? "ok" : "missing"}`);
+      }
+      return new Response("NWNB Music bot is running 🎶");
+    }
     const body = await request.text();
     if (!(await verify(request, body, env.DISCORD_PUBLIC_KEY))) return new Response("Bad signature", { status: 401 });
     const i = JSON.parse(body);
@@ -884,5 +1022,8 @@ export default {
       return oops("Something went wrong on my side. Try again in a moment!");
     }
     return oops("Unsupported interaction.");
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(runScheduled(event.cron, env).catch((e) => console.log("scheduled error", e?.stack || e)));
   },
 };
