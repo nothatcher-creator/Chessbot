@@ -1,7 +1,11 @@
 [
  {
+  "name": "help",
+  "description": "See every bot command"
+ },
+ {
   "name": "chords",
-  "description": "Show the chords in a key",
+  "description": "Every chord in a key",
   "options": [
    {
     "type": 3,
@@ -62,7 +66,7 @@
    {
     "type": 3,
     "name": "scale",
-    "description": "Major or minor",
+    "description": "Major or minor (default major)",
     "required": false,
     "choices": [
      {
@@ -78,21 +82,57 @@
   ]
  },
  {
-  "name": "prompt",
-  "description": "Get a random songwriting prompt"
- },
- {
-  "name": "challenge",
-  "description": "Get a random production / songwriting challenge"
- },
- {
   "name": "progression",
-  "description": "Get a random chord progression to write over",
+  "description": "Chord progressions to write over, by mood",
   "options": [
    {
     "type": 3,
+    "name": "mood",
+    "description": "The feel you want",
+    "required": false,
+    "choices": [
+     {
+      "name": "Happy",
+      "value": "happy"
+     },
+     {
+      "name": "Sad",
+      "value": "sad"
+     },
+     {
+      "name": "Dark",
+      "value": "dark"
+     },
+     {
+      "name": "Dreamy",
+      "value": "dreamy"
+     },
+     {
+      "name": "Epic",
+      "value": "epic"
+     },
+     {
+      "name": "Jazzy",
+      "value": "jazzy"
+     },
+     {
+      "name": "Bluesy",
+      "value": "bluesy"
+     },
+     {
+      "name": "Uplifting",
+      "value": "uplifting"
+     },
+     {
+      "name": "Tense",
+      "value": "tense"
+     }
+    ]
+   },
+   {
+    "type": 3,
     "name": "key",
-    "description": "Root note (default C)",
+    "description": "Root note (default: random easy key)",
     "required": false,
     "choices": [
      {
@@ -144,66 +184,40 @@
       "value": "B"
      }
     ]
-   }
-  ]
- },
- {
-  "name": "gig",
-  "description": "Post a show announcement card",
-  "options": [
-   {
-    "type": 3,
-    "name": "who",
-    "description": "Artist / band",
-    "required": true
    },
    {
     "type": 3,
-    "name": "where",
-    "description": "Venue and town",
-    "required": true
+    "name": "scale",
+    "description": "Major, minor or either (default either)",
+    "required": false,
+    "choices": [
+     {
+      "name": "major",
+      "value": "major"
+     },
+     {
+      "name": "minor",
+      "value": "minor"
+     },
+     {
+      "name": "either",
+      "value": "any"
+     }
+    ]
    },
-   {
-    "type": 3,
-    "name": "when",
-    "description": "Date and time, e.g. Sat Dec 19, 8 pm",
-    "required": true
-   },
-   {
-    "type": 3,
-    "name": "price",
-    "description": "Cover / ticket price",
-    "required": false
-   },
-   {
-    "type": 3,
-    "name": "link",
-    "description": "Tickets or info link",
-    "required": false
-   }
-  ]
- },
- {
-  "name": "help",
-  "description": "List all the bot's commands"
- },
- {
-  "name": "bpm",
-  "description": "Delay times and note lengths in ms for a tempo",
-  "options": [
    {
     "type": 4,
-    "name": "bpm",
-    "description": "Tempo (20-300)",
-    "required": true,
-    "min_value": 20,
-    "max_value": 300
+    "name": "count",
+    "description": "How many progressions (1-3)",
+    "required": false,
+    "min_value": 1,
+    "max_value": 3
    }
   ]
  },
  {
   "name": "chord",
-  "description": "Show the notes in a chord, e.g. Am7, Cmaj9, D/F#",
+  "description": "The notes in a chord, e.g. Am7, Cmaj9, D/F#",
   "options": [
    {
     "type": 3,
@@ -216,7 +230,7 @@
  },
  {
   "name": "scale",
-  "description": "Show the notes in a scale or mode",
+  "description": "The notes in a scale or mode",
   "options": [
    {
     "type": 3,
@@ -338,7 +352,7 @@
    {
     "type": 4,
     "name": "semitones",
-    "description": "How many half-steps (-11 to 11, e.g. 2 = up a whole step)",
+    "description": "Half-steps to move (-11 to 11; 2 = up a whole step)",
     "required": true,
     "min_value": -11,
     "max_value": 11
@@ -347,7 +361,7 @@
  },
  {
   "name": "capo",
-  "description": "Easy guitar chord shapes + capo for any key",
+  "description": "Easy guitar shapes + capo for any key",
   "options": [
    {
     "type": 3,
@@ -424,25 +438,565 @@
   ]
  },
  {
+  "name": "bpm",
+  "description": "Delay times and note lengths for a tempo",
+  "options": [
+   {
+    "type": 4,
+    "name": "bpm",
+    "description": "Tempo (20-300)",
+    "required": true,
+    "min_value": 20,
+    "max_value": 300
+   }
+  ]
+ },
+ {
+  "name": "prompt",
+  "description": "A songwriting prompt: pick a theme, mood, point of view and more",
+  "options": [
+   {
+    "type": 3,
+    "name": "theme",
+    "description": "What to write about (default: random)",
+    "required": false,
+    "choices": [
+     {
+      "name": "Love",
+      "value": "love"
+     },
+     {
+      "name": "Heartbreak",
+      "value": "heartbreak"
+     },
+     {
+      "name": "Friendship",
+      "value": "friendship"
+     },
+     {
+      "name": "Family",
+      "value": "family"
+     },
+     {
+      "name": "Home & hometown",
+      "value": "home"
+     },
+     {
+      "name": "Leaving / moving on",
+      "value": "leaving"
+     },
+     {
+      "name": "Nature",
+      "value": "nature"
+     },
+     {
+      "name": "The road",
+      "value": "road"
+     },
+     {
+      "name": "Party & good times",
+      "value": "party"
+     },
+     {
+      "name": "Growing up",
+      "value": "growing_up"
+     },
+     {
+      "name": "Nostalgia",
+      "value": "nostalgia"
+     },
+     {
+      "name": "Hope",
+      "value": "hope"
+     },
+     {
+      "name": "Loss & grief",
+      "value": "loss"
+     },
+     {
+      "name": "Confidence",
+      "value": "confidence"
+     },
+     {
+      "name": "Rebellion",
+      "value": "rebellion"
+     },
+     {
+      "name": "Small-town life",
+      "value": "small_town"
+     },
+     {
+      "name": "Dreams & ambition",
+      "value": "dreams"
+     },
+     {
+      "name": "Winter",
+      "value": "winter"
+     },
+     {
+      "name": "Summer",
+      "value": "summer"
+     },
+     {
+      "name": "Mental health",
+      "value": "mind"
+     }
+    ]
+   },
+   {
+    "type": 3,
+    "name": "mood",
+    "description": "The feeling of the song",
+    "required": false,
+    "choices": [
+     {
+      "name": "Happy",
+      "value": "happy"
+     },
+     {
+      "name": "Sad",
+      "value": "sad"
+     },
+     {
+      "name": "Angry",
+      "value": "angry"
+     },
+     {
+      "name": "Nostalgic",
+      "value": "nostalgic"
+     },
+     {
+      "name": "Hopeful",
+      "value": "hopeful"
+     },
+     {
+      "name": "Dark",
+      "value": "dark"
+     },
+     {
+      "name": "Romantic",
+      "value": "romantic"
+     },
+     {
+      "name": "Chill",
+      "value": "chill"
+     },
+     {
+      "name": "Hype",
+      "value": "hype"
+     },
+     {
+      "name": "Funny",
+      "value": "funny"
+     }
+    ]
+   },
+   {
+    "type": 3,
+    "name": "perspective",
+    "description": "Point of view",
+    "required": false,
+    "choices": [
+     {
+      "name": "First person (I)",
+      "value": "first"
+     },
+     {
+      "name": "To someone (you)",
+      "value": "second"
+     },
+     {
+      "name": "A story (she / he / they)",
+      "value": "third"
+     },
+     {
+      "name": "Duet (two sides)",
+      "value": "duet"
+     },
+     {
+      "name": "From an object or place",
+      "value": "object"
+     }
+    ]
+   },
+   {
+    "type": 3,
+    "name": "genre",
+    "description": "Genre to write it in, e.g. country, trap, folk",
+    "required": false,
+    "max_length": 40
+   },
+   {
+    "type": 3,
+    "name": "language",
+    "description": "Language",
+    "required": false,
+    "choices": [
+     {
+      "name": "English",
+      "value": "en"
+     },
+     {
+      "name": "Français",
+      "value": "fr"
+     },
+     {
+      "name": "Both / bilingue",
+      "value": "bi"
+     }
+    ]
+   },
+   {
+    "type": 5,
+    "name": "twist",
+    "description": "Add a writing challenge to the prompt",
+    "required": false
+   },
+   {
+    "type": 4,
+    "name": "count",
+    "description": "How many prompts (1-3)",
+    "required": false,
+    "min_value": 1,
+    "max_value": 3
+   }
+  ]
+ },
+ {
   "name": "rhyme",
-  "description": "Find rhymes for a word",
+  "description": "Rhymes, near rhymes, sound-alikes and related words",
   "options": [
    {
     "type": 3,
     "name": "word",
-    "description": "The word to rhyme",
+    "description": "The word",
     "required": true,
     "max_length": 40
+   },
+   {
+    "type": 3,
+    "name": "type",
+    "description": "What kind of words (default: perfect + near rhymes)",
+    "required": false,
+    "choices": [
+     {
+      "name": "Perfect + near rhymes",
+      "value": "both"
+     },
+     {
+      "name": "Perfect rhymes only",
+      "value": "perfect"
+     },
+     {
+      "name": "Near / slant rhymes",
+      "value": "near"
+     },
+     {
+      "name": "Sounds like",
+      "value": "soundslike"
+     },
+     {
+      "name": "Related words (for imagery)",
+      "value": "related"
+     },
+     {
+      "name": "Similar meaning",
+      "value": "synonyms"
+     }
+    ]
+   },
+   {
+    "type": 4,
+    "name": "syllables",
+    "description": "Only words with this many syllables",
+    "required": false,
+    "min_value": 1,
+    "max_value": 5
+   },
+   {
+    "type": 3,
+    "name": "starts_with",
+    "description": "Only words starting with these letters",
+    "required": false,
+    "max_length": 3
+   },
+   {
+    "type": 3,
+    "name": "topic",
+    "description": "Lean towards a topic, e.g. ocean, winter, love",
+    "required": false,
+    "max_length": 30
+   },
+   {
+    "type": 4,
+    "name": "amount",
+    "description": "How many words (5-60, default 30)",
+    "required": false,
+    "min_value": 5,
+    "max_value": 60
    }
   ]
  },
  {
   "name": "songtitle",
-  "description": "Get 5 song title ideas"
+  "description": "Title ideas built from YOUR song (opens a form)",
+  "options": [
+   {
+    "type": 5,
+    "name": "private",
+    "description": "Only you see the ideas (default: yes)",
+    "required": false
+   }
+  ]
+ },
+ {
+  "name": "challenge",
+  "description": "A music challenge: pick the type, difficulty and time",
+  "options": [
+   {
+    "type": 3,
+    "name": "type",
+    "description": "Kind of challenge",
+    "required": false,
+    "choices": [
+     {
+      "name": "Production",
+      "value": "production"
+     },
+     {
+      "name": "Songwriting",
+      "value": "songwriting"
+     },
+     {
+      "name": "Performance",
+      "value": "performance"
+     },
+     {
+      "name": "Collab",
+      "value": "collab"
+     },
+     {
+      "name": "Any",
+      "value": "any"
+     }
+    ]
+   },
+   {
+    "type": 3,
+    "name": "difficulty",
+    "description": "How hard",
+    "required": false,
+    "choices": [
+     {
+      "name": "Easy",
+      "value": "easy"
+     },
+     {
+      "name": "Medium",
+      "value": "medium"
+     },
+     {
+      "name": "Hard",
+      "value": "hard"
+     },
+     {
+      "name": "Any",
+      "value": "any"
+     }
+    ]
+   },
+   {
+    "type": 3,
+    "name": "time",
+    "description": "Time limit",
+    "required": false,
+    "choices": [
+     {
+      "name": "30 minutes",
+      "value": "30 minutes"
+     },
+     {
+      "name": "1 hour",
+      "value": "1 hour"
+     },
+     {
+      "name": "1 day",
+      "value": "1 day"
+     },
+     {
+      "name": "1 week",
+      "value": "1 week"
+     },
+     {
+      "name": "No limit",
+      "value": "No limit"
+     }
+    ]
+   }
+  ]
  },
  {
   "name": "roulette",
-  "description": "Random genre, tempo, key and twist: now make a beat!"
+  "description": "A random recipe: genre, tempo, key, chords and twists",
+  "options": [
+   {
+    "type": 3,
+    "name": "genre",
+    "description": "Lock the genre (default: random)",
+    "required": false,
+    "choices": [
+     {
+      "name": "lo-fi hip hop",
+      "value": "lo-fi hip hop"
+     },
+     {
+      "name": "trap",
+      "value": "trap"
+     },
+     {
+      "name": "house",
+      "value": "house"
+     },
+     {
+      "name": "drum & bass",
+      "value": "drum & bass"
+     },
+     {
+      "name": "boom bap",
+      "value": "boom bap"
+     },
+     {
+      "name": "pop",
+      "value": "pop"
+     },
+     {
+      "name": "country",
+      "value": "country"
+     },
+     {
+      "name": "indie folk",
+      "value": "indie folk"
+     },
+     {
+      "name": "R&B",
+      "value": "R&B"
+     },
+     {
+      "name": "reggaeton",
+      "value": "reggaeton"
+     },
+     {
+      "name": "synthwave",
+      "value": "synthwave"
+     },
+     {
+      "name": "rock",
+      "value": "rock"
+     },
+     {
+      "name": "drill",
+      "value": "drill"
+     },
+     {
+      "name": "afrobeats",
+      "value": "afrobeats"
+     },
+     {
+      "name": "ambient",
+      "value": "ambient"
+     },
+     {
+      "name": "punk",
+      "value": "punk"
+     },
+     {
+      "name": "fiddle folk",
+      "value": "fiddle folk"
+     },
+     {
+      "name": "funk",
+      "value": "funk"
+     },
+     {
+      "name": "emo",
+      "value": "emo"
+     },
+     {
+      "name": "jazz",
+      "value": "jazz"
+     }
+    ]
+   },
+   {
+    "type": 3,
+    "name": "mode",
+    "description": "What to make",
+    "required": false,
+    "choices": [
+     {
+      "name": "A beat",
+      "value": "beat"
+     },
+     {
+      "name": "A song (with lyrics)",
+      "value": "song"
+     },
+     {
+      "name": "A remix",
+      "value": "remix"
+     }
+    ]
+   },
+   {
+    "type": 4,
+    "name": "twists",
+    "description": "How many twists (0-3, default 1)",
+    "required": false,
+    "min_value": 0,
+    "max_value": 3
+   }
+  ]
+ },
+ {
+  "name": "gig",
+  "description": "Post a show announcement card",
+  "options": [
+   {
+    "type": 3,
+    "name": "who",
+    "description": "Artist / band",
+    "required": true,
+    "max_length": 100
+   },
+   {
+    "type": 3,
+    "name": "where",
+    "description": "Venue and town",
+    "required": true,
+    "max_length": 100
+   },
+   {
+    "type": 3,
+    "name": "when",
+    "description": "Date and time, e.g. Sat Dec 19, 8 pm",
+    "required": true,
+    "max_length": 100
+   },
+   {
+    "type": 3,
+    "name": "price",
+    "description": "Cover / ticket price",
+    "required": false,
+    "max_length": 50
+   },
+   {
+    "type": 3,
+    "name": "link",
+    "description": "Tickets or info link",
+    "required": false,
+    "max_length": 300
+   }
+  ]
  },
  {
   "name": "queue",

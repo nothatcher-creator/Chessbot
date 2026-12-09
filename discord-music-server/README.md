@@ -65,3 +65,9 @@ Interactions Endpoint URL in the Discord Developer Portal.
   `DISCORD_PUBLIC_KEY` (plain text) and `DISCORD_TOKEN` (secret, the bot token, needed for role buttons)
 
 To change the bot on a phone: Workers & Pages → nwnb-music-bot → Edit code, paste the new `worker.js`, Deploy.
+
+## Polish (`polish.py`)
+Bot profile (NWNB Music), `emoji・name` channel names, banner art (`assets/banners`), card-style guide posts,
+welcome screen and onboarding (role question for new members). After this, channels have new names, so the
+earlier setup scripts (which find channels by name) are for reference only.
+Commands are defined in `bot/commands.json`; after changing them run `register_commands.py`.
