@@ -3,3 +3,5 @@
 nt_my_house_lot | My House & Garage (whole lot) | houses | grass_block | nt_my_house_lot.snbt | floor | My House
 nt_my_house | My House | houses | bricks | nt_my_house.snbt | floor | My House
 nt_my_garage | My Garage | houses | white_concrete | nt_my_garage.snbt | floor | My House
+# Nothatcher's very detailed pickup truck (1/64 grid, 23 opening parts)
+nt_pickup_truck_detailed | Pickup Truck (very detailed) | vehicles | blue_concrete | nt_pickup_truck_detailed.snbt

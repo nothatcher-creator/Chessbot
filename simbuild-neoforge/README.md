@@ -22,6 +22,14 @@ The 1.21.1 LittleTiles addon now includes your house as three catalog items unde
 - **My House** — just the house (11 × 11 × 19 blocks), with its 24 moving parts: doors, beds, lights, chimney smoke and the kettle's steam.
 - **My Garage** — just the garage (8 × 5 × 8 blocks), with its opening garage door and loft ladder.
 
+### Very detailed pickup truck (LittleTiles addon 1.9.1)
+**Furniture → Vehicles → Pickup Truck (very detailed)** is built at 1/64th-block detail, about 6 × 2 × 2½ blocks. It has 23 parts you can open or move:
+- the hood, tailgate, fuel door and rear slider window
+- all four doors and their windows
+- the mirrors, sun visors and running boards
+- the glovebox, console lid and rear armrest
+- the horn, radiator fan, push-to-start button and spare tire winch
+
 ### Turning builds with LittleTiles detail
 Saved builds can be turned (**R**) and mirrored (**M**), and since 1.11.1 the LittleTiles tiles inside each block turn with them. Before, curved glass and other fine detail came out jagged and sheared. The Edit tool's **Rotate** and **Move** now turn LittleTiles tiles too.
 
