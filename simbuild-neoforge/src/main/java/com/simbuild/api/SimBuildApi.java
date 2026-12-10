@@ -18,6 +18,14 @@ public final class SimBuildApi {
     /** A build request as received from the client. */
     public record Request(Mode mode, BlockPos a, BlockPos b, Direction side, Direction facing, int sub, String extra, BuildSettings settings) {}
 
+    /** A box of one block in world pixels (1/16 block): [x0, x1) etc. */
+    /** A box of tiles in world pixels (16 per block), [x0,x1) etc. colour is an RGB tint for the tiles, or -1 for none. */
+    public record TileBox(net.minecraft.world.level.block.state.BlockState state, int x0, int y0, int z0, int x1, int y1, int z1, int colour) {
+        public TileBox(net.minecraft.world.level.block.state.BlockState state, int x0, int y0, int z0, int x1, int y1, int z1) {
+            this(state, x0, y0, z0, x1, y1, z1, -1);
+        }
+    }
+
     public interface DetailProvider {
         /** Shown in the catalog, e.g. "Realistic (LittleTiles)". */
         String name();
@@ -36,6 +44,14 @@ public final class SimBuildApi {
          * {@code request} carries the clicked face and sub-block hit position.
          */
         String placeFurniture(ServerPlayer player, Edit edit, Furniture furniture, BlockPos origin, Direction facing, Request request);
+
+        /**
+         * Place a model made of pixel boxes as LittleTiles tiles (the one-house world). Blocks in the way are replaced.
+         * @return an error, or null on success. Older addons don't have it.
+         */
+        default String placeTiles(ServerPlayer player, Edit edit, java.util.List<TileBox> boxes) {
+            return "This LittleTiles addon is too old to build tiles";
+        }
     }
 
     /** Turns LittleTiles export text into catalog items (provided by the LittleTiles addon). */

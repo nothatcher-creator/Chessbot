@@ -96,9 +96,16 @@ public final class RealMap {
     private final Map<Long, JsonObject> pois = new HashMap<>();
     /** House numbers from address points, by cell. */
     private final Map<Long, String> addresses = new HashMap<>();
-    private record Pending(Shape shape, Set<Long> cells, int base, List<String> candidates) {}
+    /** A real building waiting for a catalog build: {@code candidates} tried first, then {@code fallback}. */
+    private record Pending(Shape shape, Set<Long> cells, int base, List<String> candidates, List<String> fallback) {}
+    /** Your own builds that can stand in for real houses (worked out once per map). */
+    private List<String> mine;
 
-    public static final int JOB_FURNISH = 0, JOB_STREET_SIGN = 1, JOB_NUMBER = 2, JOB_NUMBER_POST = 3;
+    public static final int JOB_FURNISH = 0, JOB_STREET_SIGN = 1, JOB_NUMBER = 2, JOB_NUMBER_POST = 3, JOB_HOUSE = 4;
+    /** The one-house world's building, ready to place (null in a town). */
+    public HouseModel.Result house;
+    /** What the one-house world's building was made from, for the welcome message. */
+    public String houseNote;
     /**
      * Something placed once its chunk is loaded: a ground-floor interior (a = room preset), a street-name sign on a post
      * (a = sign rotation), a house number on the wall over the door (a = which way the wall faces, 0-3 = N E S W)
@@ -601,11 +608,18 @@ public final class RealMap {
         boolean details = opt.streetDetails();
         List<long[]> lamps = new ArrayList<>(), crossings = new ArrayList<>(), trees = new ArrayList<>(), gates = new ArrayList<>();
         List<Shape> barriers = new ArrayList<>();
+        // the one-house world keeps the exact outlines (to the centimetre) and the mapped entrances
+        boolean one = opt.oneHouse();
+        Map<Long, JsonObject> rawBuildings = new HashMap<>();
+        List<JsonObject> rawParts = new ArrayList<>();
+        List<double[]> entrances = new ArrayList<>();
         for (JsonElement e : elements) {
             JsonObject o = e.getAsJsonObject();
             if (!o.has("tags")) continue;
             JsonObject t = o.getAsJsonObject("tags");
             if (o.has("lat") && o.has("lon")) {
+                if (one && (t.has("entrance") || t.has("door")))
+                    entrances.add(new double[]{(o.get("lon").getAsDouble() - loc.lon()) * mx, -(o.get("lat").getAsDouble() - loc.lat()) * mz});
                 int px = (int) Math.round((o.get("lon").getAsDouble() - loc.lon()) * mx), pz = (int) Math.round(-(o.get("lat").getAsDouble() - loc.lat()) * mz);
                 if (details) {
                     String hw = tag(t, "highway"), cr = tag(t, "crossing");
@@ -637,11 +651,18 @@ public final class RealMap {
                 barriers.add(s);
                 continue;
             }
+            if (one && t.has("building:part") && !"no".equals(tag(t, "building:part"))) {
+                rawParts.add(o);
+                continue;
+            }
             if (opt.realShapes() && t.has("building:part") && !"no".equals(tag(t, "building:part"))) {
                 m.addPart(s);
                 continue;
             }
-            if (t.has("building") && !"no".equals(tag(t, "building"))) buildings.add(s);
+            if (t.has("building") && !"no".equals(tag(t, "building"))) {
+                buildings.add(s);
+                if (one) rawBuildings.put(s.id, o);
+            }
             else if (t.has("highway")) {
                 if ("yes".equals(tag(t, "area"))) areas.add(s);
                 else if (details && tunnel(t)) continue; // underground: nothing on the surface
@@ -760,7 +781,7 @@ public final class RealMap {
                         }
                     }
         }
-        if (opt.buildings() != RealSettings.Options.NONE) {
+        if (opt.buildings() != RealSettings.Options.NONE && !one) {
             for (Shape s : buildings) m.building(s);
             m.buildParts();
         }
@@ -769,6 +790,7 @@ public final class RealMap {
             for (Shape s : barriers) m.barrier(s);
             for (long[] g : gates) m.gate((int) g[0], (int) g[1], (int) g[2]);
         }
+        if (one) m.oneHouse(rawBuildings, rawParts, entrances, loc);
         m.freeze();
         return m;
     }
@@ -1138,10 +1160,15 @@ public final class RealMap {
             JsonObject poi = null;
             for (long k : inside) if ((poi = pois.get(k)) != null) break;
             List<String> cand = RealPlots.candidates(type, s.tags, poi);
-            if (!cand.isEmpty()) {
+            List<String> own = List.of();
+            if (opt.myHouses() > 0 && RealPlots.mineFits(type) && RealPlots.chance(opt.myHouses(), s.id)) {
+                if (mine == null) mine = RealPlots.mine();
+                own = mine;
+            }
+            if (!cand.isEmpty() || !own.isEmpty()) {
                 Set<Long> cells = new HashSet<>(inside);
                 cells.addAll(edge);
-                pending.add(new Pending(s, cells, base, cand));
+                pending.add(own.isEmpty() ? new Pending(s, cells, base, cand, List.of()) : new Pending(s, cells, base, own, cand));
             }
         }
 
@@ -1478,13 +1505,15 @@ public final class RealMap {
             for (long k : p.cells) { bx0 = Math.min(bx0, ux(k)); bx1 = Math.max(bx1, ux(k)); bz0 = Math.min(bz0, uz(k)); bz1 = Math.max(bz1, uz(k)); }
             int cx = (bx0 + bx1) / 2, cz = (bz0 + bz1) / 2;
             int facingRoad = nearestRoad(cx, cz, Math.max(bx1 - bx0, bz1 - bz0) / 2 + 40);
-            RealPlots.Fit fit = RealPlots.fit(p.candidates, bx1 - bx0 + 1, bz1 - bz0 + 1, facingRoad, p.shape.id, (x, z) -> {
+            RealPlots.CellTest free = (x, z) -> {
                 long k = pack(cx + x, cz + z);
                 if (claimed.contains(k)) return false;
                 if (p.cells.contains(k)) return true;
                 byte t = type(cx + x, cz + z);
                 return t == NONE || t == PARK || t == FIELD || t == FOREST || t == SAND || t == PLAZA;
-            });
+            };
+            RealPlots.Fit fit = RealPlots.fit(p.candidates, bx1 - bx0 + 1, bz1 - bz0 + 1, facingRoad, p.shape.id, free);
+            if (fit == null && !p.fallback.isEmpty()) fit = RealPlots.fit(p.fallback, bx1 - bx0 + 1, bz1 - bz0 + 1, facingRoad, p.shape.id, free);
             if (fit == null) continue;
             for (long k : p.cells) putBuilding(ux(k), uz(k), PLOT, p.base, 0, 0);
             for (int x = fit.x0(); x <= fit.x1(); x++)
@@ -1533,7 +1562,141 @@ public final class RealMap {
     }
 
     /** A road near the middle to start on, as {x, y, z}. */
+    /** Outlines in blocks, to the centimetre (the town uses whole blocks). */
+    private List<double[][]> ringsD(JsonObject el) {
+        List<double[][]> out = new ArrayList<>();
+        List<JsonArray> geoms = new ArrayList<>();
+        if (el.has("geometry")) geoms.add(el.getAsJsonArray("geometry"));
+        if (el.has("members")) for (JsonElement mm : el.getAsJsonArray("members")) {
+            JsonObject mo = mm.getAsJsonObject();
+            if (mo.has("geometry") && !"inner".equals(mo.has("role") ? mo.get("role").getAsString() : "")) geoms.add(mo.getAsJsonArray("geometry"));
+        }
+        for (JsonArray g : geoms) {
+            List<double[]> pts = new ArrayList<>();
+            for (JsonElement p : g) {
+                if (!p.isJsonObject() || !p.getAsJsonObject().has("lat")) continue;
+                JsonObject po = p.getAsJsonObject();
+                pts.add(new double[]{(po.get("lon").getAsDouble() - lon0) * mPerLon, -(po.get("lat").getAsDouble() - lat0) * mPerLat});
+            }
+            if (pts.size() >= 3) out.add(pts.toArray(new double[0][]));
+        }
+        return out;
+    }
+
+    private static double[][] largest(List<double[][]> rings) {
+        double[][] best = null;
+        double ba = -1;
+        for (double[][] r : rings) {
+            double a = HouseModel.area(r);
+            if (a > ba) { ba = a; best = r; }
+        }
+        return best;
+    }
+
+    /**
+     * The one-house world: find the building at the address (the one the found point is in, else the one with its house
+     * number, else the nearest), clear its ground and queue it to be built in LittleTiles. Nothing mapped there at all:
+     * a plain shell where the address is.
+     */
+    private void oneHouse(Map<Long, JsonObject> raw, List<JsonObject> rawParts, List<double[]> entrances, RealSettings.Location loc) {
+        String number = "";
+        java.util.regex.Matcher mt = java.util.regex.Pattern.compile("^\\s*([0-9]+[A-Za-z]?)\\b").matcher(loc.place());
+        if (mt.find()) number = mt.group(1).toLowerCase(Locale.ROOT);
+        JsonObject pick = null;
+        double[][] ring = null;
+        double bestD = Double.MAX_VALUE;
+        int how = 3;
+        for (JsonObject o : raw.values()) {
+            double[][] r = largest(ringsD(o));
+            if (r == null) continue;
+            JsonObject t = o.getAsJsonObject("tags");
+            int h;
+            double d;
+            if (HouseModel.insidePoly(r, 0, 0)) { h = 0; d = 0; }
+            else {
+                d = Double.MAX_VALUE;
+                for (int i = 0; i < r.length; i++) {
+                    double[] a = r[i], b = r[(i + 1) % r.length];
+                    double dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+                    double f = l2 == 0 ? 0 : Math.max(0, Math.min(1, (-a[0] * dx - a[1] * dz) / l2));
+                    d = Math.min(d, Math.hypot(a[0] + dx * f, a[1] + dz * f));
+                }
+                h = !number.isEmpty() && number.equals(tag(t, "addr:housenumber").toLowerCase(Locale.ROOT)) && d < 120 ? 1 : d < 40 ? 2 : 3;
+            }
+            if (h < how || h == how && d < bestD) { how = h; bestD = d; pick = o; ring = r; }
+        }
+        JsonObject tags;
+        long id;
+        if (pick == null || how == 3) {
+            // nothing mapped: an 8 x 10 shell where the address is
+            ring = new double[][]{{-4, -5}, {4, -5}, {4, 5}, {-4, 5}};
+            tags = new JsonObject();
+            id = 0;
+            houseNote = "No building is mapped at this address on OpenStreetMap, so this is a plain shell where it should be";
+        } else {
+            tags = pick.getAsJsonObject("tags");
+            id = pick.has("id") ? pick.get("id").getAsLong() : 0;
+        }
+        // its parts: the ones whose middle is inside it
+        List<double[][]> parts = new ArrayList<>();
+        List<JsonObject> partTags = new ArrayList<>();
+        for (JsonObject p : rawParts) {
+            double[][] r = largest(ringsD(p));
+            if (r == null) continue;
+            double cx = 0, cz = 0;
+            for (double[] q : r) { cx += q[0]; cz += q[1]; }
+            if (HouseModel.insidePoly(ring, cx / r.length, cz / r.length)) { parts.add(r); partTags.add(p.getAsJsonObject("tags")); }
+        }
+        // entrances on (or very near) its walls
+        List<double[]> doors = new ArrayList<>();
+        for (double[] en : entrances) {
+            double d = Double.MAX_VALUE;
+            for (int i = 0; i < ring.length; i++) {
+                double[] a = ring[i], b = ring[(i + 1) % ring.length];
+                double dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+                double f = l2 == 0 ? 0 : Math.max(0, Math.min(1, ((en[0] - a[0]) * dx + (en[1] - a[1]) * dz) / l2));
+                d = Math.min(d, Math.hypot(a[0] + dx * f - en[0], a[1] + dz * f - en[1]));
+            }
+            if (d < 1.5) doors.add(en);
+        }
+        // the ground: level at the middle, cleared under it and a couple of blocks round it
+        double mx0 = Double.MAX_VALUE, mx1 = -Double.MAX_VALUE, mz0 = Double.MAX_VALUE, mz1 = -Double.MAX_VALUE;
+        List<double[][]> all = new ArrayList<>(parts);
+        all.add(ring);
+        for (double[][] r : all) for (double[] q : r) { mx0 = Math.min(mx0, q[0]); mx1 = Math.max(mx1, q[0]); mz0 = Math.min(mz0, q[1]); mz1 = Math.max(mz1, q[1]); }
+        int cx = (int) Math.floor((mx0 + mx1) / 2), cz = (int) Math.floor((mz0 + mz1) / 2);
+        int base = terrain(cx, cz);
+        int road = nearestRoad(cx, cz, (int) Math.max(mx1 - mx0, mz1 - mz0) / 2 + 40);
+        for (int x = (int) Math.floor(mx0) - 2; x <= (int) Math.ceil(mx1) + 2; x++)
+            for (int z = (int) Math.floor(mz0) - 2; z <= (int) Math.ceil(mz1) + 2; z++) {
+                boolean on = false, near = false;
+                for (double[][] r : all) {
+                    if (HouseModel.insidePoly(r, x + 0.5, z + 0.5)) on = true;
+                    for (int dx = -2; dx <= 2 && !near; dx++)
+                        for (int dz = -2; dz <= 2 && !near; dz++) if (HouseModel.insidePoly(r, x + 0.5 + dx, z + 0.5 + dz)) near = true;
+                }
+                if (!on && !near) continue;
+                byte ty = type(x, z);
+                if (on || ty == NONE || ty == PARK || ty == FOREST || ty == FIELD || ty == SAND) {
+                    putBuilding(x, z, PLOT, base, 0, 0);   // level ground under it and round it
+                    Cols c = cols(x, z);
+                    if (c != null && c.fix != null) c.fix[idx(x, z)] = 0;       // no trees in the walls or eaves
+                    if (on && c != null && c.fence != null) c.fence[idx(x, z)] = 0;
+                }
+            }
+        HouseModel.Spec spec = new HouseModel.Spec(ring, tags, parts, partTags, doors, road, base,
+                opt.windows(), opt.floors(), opt.doors());
+        house = HouseModel.build(spec);
+        if (houseNote == null) houseNote = house.summary();
+        buildings = 1;
+        jobs.add(new Job(JOB_HOUSE, cx, base + 1, cz, 0, "", id));
+    }
+
     public int[] findSpawn() {
+        if (house != null && house.door() != null) {
+            int x = (int) Math.floor(house.door()[0]), z = (int) Math.floor(house.door()[1]);
+            return new int[]{x, terrain(x, z) + 1, z};
+        }
         for (int r = 0; r < 400; r++)
             for (int dx = -r; dx <= r; dx++)
                 for (int dz = -r; dz <= r; dz++) {

@@ -1,7 +1,7 @@
-# id | name | room | icon | file [| floor/wall/ceiling [| group]]   (1.21.1 addon only)
+# id | name | room | icon | file [| floor/wall/ceiling [| group [| flags]]]   (1.21.1 addon only; front-far = front is on the far side)
 # Nothatcher's house: the whole lot (house, garage, driveway, street, spruces, snow), and the house and garage on their own
-nt_my_house_lot | My House & Garage (whole lot) | houses | grass_block | nt_my_house_lot.snbt | floor | My House
-nt_my_house | My House | houses | bricks | nt_my_house.snbt | floor | My House
-nt_my_garage | My Garage | houses | white_concrete | nt_my_garage.snbt | floor | My House
+nt_my_house_lot | My House & Garage (whole lot) | houses | grass_block | nt_my_house_lot.snbt | floor | My House | front-far
+nt_my_house | My House | houses | bricks | nt_my_house.snbt | floor | My House | front-far
+nt_my_garage | My Garage | houses | white_concrete | nt_my_garage.snbt | floor | My House | front-far
 # Nothatcher's very detailed pickup truck (1/64 grid, 23 opening parts)
-nt_pickup_truck_detailed | Pickup Truck (very detailed) | vehicles | blue_concrete | nt_pickup_truck_detailed.snbt
+nt_pickup_truck_detailed | Pickup Truck (very detailed) | vehicles | blue_concrete | nt_pickup_truck_detailed.snbt | floor | | car body=223e74

@@ -38,6 +38,10 @@ public final class ClientBuild {
 
     public static final double REACH = 64;
     public static final BuildSettings SETTINGS = new BuildSettings();
+
+    static {
+        SETTINGS.carPaint = com.simbuild.build.CarPaint.random(new java.util.Random());
+    }
     /** Ghost previews larger than this only show an outline. */
     private static final int MAX_GHOST = 6000;
 
@@ -651,6 +655,8 @@ public final class ClientBuild {
                 remember(f, origin, fc, SETTINGS.mirror);
             }
         }
+        // the next car, van or truck gets a different paint job
+        if (mode == Mode.FURNITURE && SETTINGS.randomCars) SETTINGS.carPaint = com.simbuild.build.CarPaint.random(new Random());
         if (mode == Mode.FURNITURE && SETTINGS.randomColor) {
             Palette.Fabric[] all = Palette.Fabric.values();
             SETTINGS.fabric = all[new Random().nextInt(all.length)];

@@ -63,7 +63,8 @@ public final class RealData {
             elements = JsonParser.parseString(Files.readString(osmFile)).getAsJsonArray();
         } else {
             int[] box = RealMap.blockArea(s.location(), s.options());
-            elements = osm(s.options().explore() ? RealMap.degrees(s.location(), box[0], box[1], box[2], box[3]) : s.location().area(), log);
+            elements = osm(s.options().explore() ? RealMap.degrees(s.location(), box[0], box[1], box[2], box[3]) : s.location().area(),
+                    s.options().oneHouse(), log);
             Files.writeString(osmFile, elements.toString());
             Files.writeString(keyFile, key);
             Files.deleteIfExists(elevFile);
@@ -154,6 +155,11 @@ public final class RealData {
     // ------------------------------------------------------------------ OpenStreetMap
 
     static String query(double[] a) {
+        return query(a, false);
+    }
+
+    /** @param entrances also the mapped entrances and doors (for the one-house world) */
+    static String query(double[] a, boolean entrances) {
         return String.format(Locale.ROOT, "[out:json][timeout:240][maxsize:1073741824][bbox:%.7f,%.7f,%.7f,%.7f];(" +
                 "way[building];relation[building];" +
                 "way[highway];" +
@@ -170,11 +176,16 @@ public final class RealData {
                 "way[\"building:part\"];relation[\"building:part\"];" +
                 "way[barrier~\"^(fence|wall|hedge|hedge_bank|retaining_wall|city_wall|guard_rail|handrail|railing)$\"];" +
                 "node[barrier~\"^(gate|swing_gate|wicket_gate|lift_gate|kissing_gate|stile|sliding_gate|bollard)$\"];" +
+                (entrances ? "node[entrance];node[door];" : "") +
                 ");out geom tags;", a[0], a[2], a[1], a[3]);
     }
 
     static JsonArray osm(double[] a, Consumer<String> log) throws Exception {
-        String q = query(a);
+        return osm(a, false, log);
+    }
+
+    static JsonArray osm(double[] a, boolean entrances, Consumer<String> log) throws Exception {
+        String q = query(a, entrances);
         for (String url : OVERPASS) {
             try {
                 log.accept("Downloading the town from OpenStreetMap (" + URI.create(url).getHost() + ")...");
@@ -210,7 +221,7 @@ public final class RealData {
                             nodes.put(id, new double[]{o.get("lat").getAsDouble(), o.get("lon").getAsDouble()});
                             if (o.has("tags")) {
                                 JsonObject t = o.getAsJsonObject("tags");
-                                if (t.has("shop") || t.has("amenity") || t.has("tourism") || t.has("railway") || t.has("addr:housenumber")
+                                if (t.has("shop") || t.has("amenity") || t.has("tourism") || t.has("railway") || t.has("addr:housenumber") || t.has("entrance")
                                         || t.has("highway") || t.has("barrier") || "tree".equals(t.has("natural") ? t.get("natural").getAsString() : "")) out.add(o);
                             }
                         }

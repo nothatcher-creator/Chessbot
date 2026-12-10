@@ -33,7 +33,9 @@ public class TileBatch {
     private static final Logger LOG = LoggerFactory.getLogger("SimBuild-LT");
     public static final int GRID = 16;
 
-    private record Piece(BlockState state, int x0, int y0, int z0, int x1, int y1, int z1) {}
+    private record Piece(BlockState state, int colour, int x0, int y0, int z0, int x1, int y1, int z1) {}
+
+    private record Key(BlockState state, int colour) {}
 
     private final Map<BlockPos, List<Piece>> cells = new LinkedHashMap<>();
     private final Set<BlockPos> mayClear = new HashSet<>();
@@ -54,12 +56,17 @@ public class TileBatch {
 
     /** Add a box given in world pixels, [x0,x1) etc. */
     public void box(BlockState state, int x0, int y0, int z0, int x1, int y1, int z1) {
+        box(state, ColorUtils.WHITE, x0, y0, z0, x1, y1, z1);
+    }
+
+    /** As {@link #box(BlockState, int, int, int, int, int, int)}, tinted with an ARGB colour (LittleTiles multiplies the texture by it). */
+    public void box(BlockState state, int colour, int x0, int y0, int z0, int x1, int y1, int z1) {
         if (state == null || x0 >= x1 || y0 >= y1 || z0 >= z1) return;
         for (int cx = Math.floorDiv(x0, GRID); cx <= Math.floorDiv(x1 - 1, GRID); cx++)
             for (int cy = Math.floorDiv(y0, GRID); cy <= Math.floorDiv(y1 - 1, GRID); cy++)
                 for (int cz = Math.floorDiv(z0, GRID); cz <= Math.floorDiv(z1 - 1, GRID); cz++) {
                     int bx = cx * GRID, by = cy * GRID, bz = cz * GRID;
-                    Piece p = new Piece(state,
+                    Piece p = new Piece(state, colour,
                             Math.max(x0, bx) - bx, Math.max(y0, by) - by, Math.max(z0, bz) - bz,
                             Math.min(x1, bx + GRID) - bx, Math.min(y1, by + GRID) - by, Math.min(z1, bz + GRID) - bz);
                     cells.computeIfAbsent(new BlockPos(cx, cy, cz), k -> new ArrayList<>()).add(p);
@@ -75,7 +82,7 @@ public class TileBatch {
         if (cells.isEmpty()) return;
         LittleGrid grid = LittleGrid.get(GRID);
         BlockPos origin = null;
-        Map<BlockState, List<LittleBox>> byState = new LinkedHashMap<>();
+        Map<Key, List<LittleBox>> byState = new LinkedHashMap<>();
 
         for (Map.Entry<BlockPos, List<Piece>> e : cells.entrySet()) {
             BlockPos cell = e.getKey();
@@ -99,7 +106,7 @@ public class TileBatch {
             if (edit.level().isOutsideBuildHeight(cell)) continue;
             int ox = (cell.getX() - origin.getX()) * GRID, oy = (cell.getY() - origin.getY()) * GRID, oz = (cell.getZ() - origin.getZ()) * GRID;
             for (Piece p : e.getValue()) {
-                byState.computeIfAbsent(p.state(), k -> new ArrayList<>())
+                byState.computeIfAbsent(new Key(p.state(), p.colour()), k -> new ArrayList<>())
                         .add(new LittleBox(ox + p.x0(), oy + p.y0(), oz + p.z0(), ox + p.x1(), oy + p.y1(), oz + p.z1()));
             }
         }
@@ -108,10 +115,10 @@ public class TileBatch {
         edit.then(() -> {
             try {
                 LittleGroupAbsolute group = new LittleGroupAbsolute(at);
-                for (Map.Entry<BlockState, List<LittleBox>> e : byState.entrySet()) {
+                for (Map.Entry<Key, List<LittleBox>> e : byState.entrySet()) {
                     LittleBoxesSimple boxes = new LittleBoxesSimple(at, grid);
                     for (LittleBox b : e.getValue()) boxes.add(b);
-                    group.add(grid, new LittleElement(e.getKey(), ColorUtils.WHITE), boxes);
+                    group.add(grid, new LittleElement(e.getKey().state(), e.getKey().colour()), boxes);
                 }
                 PlacementPreview preview = PlacementPreview.absolute(edit.level(), PlacementMode.OVERWRITE, group);
                 if (new Placement((team.creative.littletiles.common.action.source.LittleActionSource) player, preview).place() == null) {

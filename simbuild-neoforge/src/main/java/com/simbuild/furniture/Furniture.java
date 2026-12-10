@@ -28,6 +28,8 @@ public abstract class Furniture {
     public final Mount mount;
     /** A sub-group within the category (the theme of a Kit Piece), or "" for none. */
     public String group = "";
+    /** The build's front (door, garage door) is on its far side as you place it, so it's turned round to face a road. */
+    public boolean frontAway = false;
     /** Bounding box in local cells, before centring. */
     protected int minR = Integer.MAX_VALUE, maxR = Integer.MIN_VALUE, minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE,
             minF = Integer.MAX_VALUE, maxF = Integer.MIN_VALUE;

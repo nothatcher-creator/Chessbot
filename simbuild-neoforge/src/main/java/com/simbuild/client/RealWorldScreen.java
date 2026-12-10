@@ -51,7 +51,8 @@ public class RealWorldScreen extends Screen {
     // option values
     private int area, buildings, outside, groundY, hills;
     private boolean roofs, windows, floors, doors, roads, pavements, water, rail, parks, trees, terrain, detailed, details, shapes, explore, cover, fences;
-    private int treeMode;
+    private int treeMode, myHouses;
+    private boolean oneHouse;
 
     private static final double[] AREAS = {0, 1, 2, 4, 8};
     private static final double[] HILLS = {0.5, 1.0, 1.5, 2.0};
@@ -71,6 +72,7 @@ public class RealWorldScreen extends Screen {
         treeMode = !o.trees() ? 0 : o.realTrees() ? 2 : 1;
         terrain = o.realTerrain(); outside = o.outside(); groundY = o.groundY(); detailed = o.detailed(); details = o.streetDetails();
         shapes = o.realShapes(); explore = o.explore(); cover = o.landCover(); fences = o.fences();
+        myHouses = o.myHouses(); oneHouse = o.oneHouse();
         hills = 1;
         for (int i = 0; i < HILLS.length; i++) if (HILLS[i] == o.hillScale()) hills = i;
         if (location.isSet()) found = describe();
@@ -98,6 +100,11 @@ public class RealWorldScreen extends Screen {
         find = addRenderableWidget(Button.builder(Component.literal("Find"), b -> lookUp()).bounds(cx + 80, 38, 75, 20).build());
 
         List<CycleButton<?>> opts = new ArrayList<>();
+        opts.add(choice("Make", List.of(false, true), oneHouse, v -> v ? "One house" : "A town",
+                "One house: type an address and just that building is made, in LittleTiles detail, with its street and garden round it. "
+                + "It uses everything the map knows: storeys, height, roof shape, colours, materials and doors. "
+                + "If the map only has its outline, you get a plain shell to finish yourself.",
+                v -> { oneHouse = v; found = describe(); }));
         opts.add(choice("Area", List.of(0, 1, 2, 3, 4), area, i -> i == 0 ? "Whole town" : (int) AREAS[i] + " km",
                 "How much to load. \"Whole town\" uses the town's own outline (up to 10 km across).", v -> { area = v; found = describe(); }));
         opts.add(choice("Buildings", List.of(0, 1, 2, 3, 4), buildings, i -> switch (i) {
@@ -106,6 +113,10 @@ public class RealWorldScreen extends Screen {
         opts.add(toggle("Pitched roofs", roofs, "Houses get sloped roofs; big and tall buildings stay flat.", v -> roofs = v));
         opts.add(toggle("Real buildings", detailed, "Shops, banks, churches, houses and garages become matching Town Pack and landmark builds "
                 + "where one fits the real plot (needs the LittleTiles addon). Also uses real roof shapes, colours and materials.", v -> detailed = v));
+        opts.add(choice("Your houses", List.of(0, 1, 2, 3), myHouses, i -> switch (i) {
+                    case 0 -> "Off"; case 1 -> "A few"; case 2 -> "Some"; default -> "All that fit";
+                }, "Real houses and garages become your own builds where one is about the right size: My House, My Garage "
+                + "and LittleTiles builds you've imported. Needs Real buildings on.", v -> myHouses = v));
         opts.add(toggle("Windows", windows, "Glass windows in the walls.", v -> windows = v));
         opts.add(toggle("Floors inside", floors, "A floor every storey inside buildings.", v -> floors = v));
         opts.add(toggle("Doorways", doors, "An opening in the longest wall of each building.", v -> doors = v));
@@ -162,7 +173,9 @@ public class RealWorldScreen extends Screen {
     private Component describe() {
         if (!location.isSet()) return Component.empty();
         RealSettings.Location l = new RealSettings.Location(location.place(), location.lat(), location.lon(), location.south(),
-                location.north(), location.west(), location.east(), AREAS[area]);
+                location.north(), location.west(), location.east(), oneHouse ? RealSettings.Options.ONE_HOUSE_KM : AREAS[area]);
+        if (oneHouse) return Component.literal("✔ " + location.place()).withStyle(ChatFormatting.GREEN)
+                .append(Component.literal("  (just this house)").withStyle(ChatFormatting.GRAY));
         double[] a = l.area();
         double km1 = (a[1] - a[0]) * 110.54, km2 = (a[3] - a[2]) * 111.32 * Math.cos(Math.toRadians(l.lat()));
         String size = String.format(Locale.ROOT, "%.1f x %.1f km", km2, km1);
@@ -178,7 +191,7 @@ public class RealWorldScreen extends Screen {
         found = Component.literal("Searching...").withStyle(ChatFormatting.GRAY);
         CompletableFuture.supplyAsync(() -> {
             try {
-                return TownData.findPlace(q);
+                return TownData.findPlace(q, oneHouse);
             } catch (Exception e) {
                 throw new RuntimeException(e.getMessage() == null ? e.toString() : e.getMessage(), e);
             }
@@ -200,13 +213,15 @@ public class RealWorldScreen extends Screen {
         // typed a place but didn't press Find: look it up first
         if (!location.isSet() || !place.getValue().trim().equals(location.place())) {
             if (!place.getValue().isBlank()) lookUp();
-            else found = Component.literal("Type a town first").withStyle(ChatFormatting.RED);
+            else found = Component.literal(oneHouse ? "Type an address first" : "Type a town first").withStyle(ChatFormatting.RED);
             return;
         }
         RealSettings.Location l = new RealSettings.Location(location.place(), location.lat(), location.lon(), location.south(),
-                location.north(), location.west(), location.east(), AREAS[area]);
-        RealSettings.Options opt = new RealSettings.Options(buildings, roofs, windows, floors, doors, roads, pavements, water, rail,
-                parks, treeMode > 0, terrain, HILLS[hills], outside, groundY, detailed, details, treeMode == 2, shapes, explore, cover, fences);
+                location.north(), location.west(), location.east(), oneHouse ? RealSettings.Options.ONE_HOUSE_KM : AREAS[area]);
+        // one house: the building itself always comes out whole, and there's nothing more to explore
+        RealSettings.Options opt = new RealSettings.Options(oneHouse ? RealSettings.Options.FULL : buildings, roofs, windows, floors, doors,
+                roads, pavements, water, rail, parks, treeMode > 0, terrain, HILLS[hills], outside, groundY, detailed || oneHouse, details,
+                treeMode == 2, shapes, explore && !oneHouse, cover, fences, myHouses, oneHouse);
         RealChunkGenerator gen = new RealChunkGenerator(original.getBiomeSource(), new RealSettings(l, opt));
         parent.getUiState().updateDimensions((reg, dims) -> dims.replaceOverworldGenerator(reg, gen));
         minecraft.setScreen(parent);

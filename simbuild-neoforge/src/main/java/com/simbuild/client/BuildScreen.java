@@ -415,8 +415,10 @@ public class BuildScreen extends Screen {
         y = blocks(y, "Fabric colour", Fabric.values(), c -> c.fabric, (c, v) -> c.fabric = v, Mode.FURNITURE);
         y = toggle(y, "Turn to face away from walls automatically", c -> c.autoFace, (c, v) -> c.autoFace = v);
         y = toggle(y, "New colour after every placement", c -> c.randomColor, (c, v) -> c.randomColor = v);
-        if (SimBuildApi.hasDetail())
+        if (SimBuildApi.hasDetail()) {
             y = toggle(y, "Repaint LittleTiles builds in the fabric colour", c -> c.paint, (c, v) -> c.paint = v);
+            y = toggle(y, "Vehicles get a random real car colour each time", c -> c.randomCars, (c, v) -> c.randomCars = v);
+        }
         y = header(y, "Scatter brush – drop several at once, turned at random");
         y = numbers(y, new String[]{"Off", "3", "6", "10", "16"}, 0, c -> c.scatter, (c, v) -> c.scatter = v, Mode.FURNITURE);
         if (s.scatter > 0) {

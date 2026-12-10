@@ -1,10 +1,10 @@
 # SimBuild (NeoForge 1.21.1)
 
-This is SimBuild 1.14.0 for Minecraft 1.21.1. It has everything the Forge 1.20.1 version has, plus the features below (1.21.1 only). The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
+This is SimBuild 1.15.0 for Minecraft 1.21.1. It has everything the Forge 1.20.1 version has, plus the features below (1.21.1 only). The full guide is in [`../simbuild-forge/README.md`](../simbuild-forge/README.md).
 
 ## Install
 1. Install **NeoForge 1.21.1** (21.1.x). This port does not support Forge on 1.21.1.
-2. Put `simbuild-neoforge-1.21.1-1.14.0.jar` in your `mods` folder.
+2. Put `simbuild-neoforge-1.21.1-1.15.0.jar` in your `mods` folder.
 3. Play in **Creative mode** and grab the **Architect's Wand** from the *Tools & Utilities* tab.
 
 ## Save builds of any size
@@ -29,6 +29,29 @@ The 1.21.1 LittleTiles addon now includes your house as three catalog items unde
 - the mirrors, sun visors and running boards
 - the glovebox, console lid and rear armrest
 - the horn, radiator fan, push-to-start button and spare tire winch
+
+## New in 1.15.0 (with the LittleTiles addon 1.10.0)
+
+### Random car colours
+Every time you place a car or truck it gets a random real-world colour. Most are white, black, grey and silver, with some blues, reds and other colours. The windows, tyres, lights and trim keep their own colours. The cars that change are the Hatchback, Pickup Truck, Sedan and the very detailed Pickup Truck. To keep a car's own colour, turn off **Vehicles get a random real car colour each time** at the top of the catalog's **Furniture** tab (it shows with Style set to Realistic).
+
+### Your houses in a real town
+The Real Place screen has a new **Your houses** option: **Off**, **A few**, **Some** or **All that fit**. With it on, real houses in the town are swapped for **My House**, and real garages for **My Garage**, wherever they fit on the plot. They face the street. LittleTiles builds you've imported (at least 4 × 4 blocks on the ground and 3 blocks tall) can stand in for houses too. You need **Real buildings** on, with **Buildings** set to Full.
+
+### One-house world
+On the Real Place screen, set **Make** to **One house**. Type an address, such as `12 Main Street, Perth`, and press **Find**. The world is a small area around that one building with the street and land around it. The building itself is made in LittleTiles, from everything OpenStreetMap knows about it:
+- its real outline, including L-shapes and odd angles
+- its height and number of storeys
+- its roof shape: gabled, hipped, half-hipped, skillion, gambrel, mansard, flat, dome, onion or cone
+- its wall and roof materials and colours. A mapped colour is painted exactly onto the tiles.
+- its separate parts, like a church tower and nave
+- the front door at the mapped entrance (or the side facing the street), with a step
+
+Inside there are floors, a ceiling and a light on every storey, and stairs. Windows have frames, glass and sills.
+
+If OpenStreetMap only has the outline, you get a plain shell in LittleTiles to finish yourself. If nothing is mapped at the address, you get a plain shell where it should be. You start at the front door, and a chat message says what was built and what it was based on. Without the LittleTiles addon, the same house is made from ordinary blocks.
+
+Older worlds don't change.
 
 ### Turning builds with LittleTiles detail
 Saved builds can be turned (**R**) and mirrored (**M**), and since 1.11.1 the LittleTiles tiles inside each block turn with them. Before, curved glass and other fine detail came out jagged and sheared. The Edit tool's **Rotate** and **Move** now turn LittleTiles tiles too.
@@ -103,5 +126,5 @@ The first time you pick up the wand, use each tool, or open the catalog, Build M
 This project has no copy of the textures, models or catalog files. It reads them from `../simbuild-forge/src/main/resources`, so keep both folders side by side. Its own `pack.mcmeta` and `META-INF/neoforge.mods.toml` take priority over the shared ones.
 
 ```
-./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.14.0.jar
+./gradlew build      # Java 21 -> build/libs/simbuild-neoforge-1.21.1-1.15.0.jar
 ```

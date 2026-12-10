@@ -99,8 +99,8 @@ public class CreationFurniture extends Furniture {
      */
     private Parsed parsed(BuildSettings s) {
         // huge builds aren't repainted in previews (that would mean re-reading them on every colour change)
-        boolean paint = s.paint && !big();
-        String key = (snbt.contains("$") ? s.furnWood.id + "|" + s.fabric.dye.getName() : "") + (paint ? "|paint:" + s.fabric.dye.getName() : "");
+        boolean paint = painted(s) && !big();
+        String key = (snbt.contains("$") ? s.furnWood.id + "|" + s.fabric.dye.getName() : "") + (paint ? "|paint:" + paintTarget(s) : "");
         synchronized (cache) {
             Parsed p = cache.get(key);
             if (p != null) return p;
@@ -184,15 +184,33 @@ public class CreationFurniture extends Furniture {
         Parsed p = parsed(s);
         if (p == null) return null;
         // a painted placement needs the painted tiles even if the preview wasn't painted
-        return p.tag != null && (!s.paint || !big()) ? p : read(s, s.paint);
+        return p.tag != null && (!painted(s) || !big()) ? p : read(s, painted(s));
+    }
+
+    /** True for road cars and trucks, which take a random real car colour (set by the "car" index flag, or a cp_car_ id). */
+    public boolean car = false;
+    /** The body colour to repaint (RGB), when the biggest colour isn't the body; -1 to work it out. */
+    public int bodyColour = -1;
+
+    /** Cars take a random real car colour (when that's on); anything can be repainted in the fabric colour. */
+    private boolean vehicle(BuildSettings s) {
+        return (car || id.startsWith("cp_car_")) && s.randomCars && s.carPaint >= 0;
+    }
+
+    private boolean painted(BuildSettings s) {
+        return vehicle(s) || s.paint;
+    }
+
+    private int paintTarget(BuildSettings s) {
+        return vehicle(s) ? s.carPaint & 0xFFFFFF : s.fabric.dye.getTextureDiffuseColor() & 0xFFFFFF;
     }
 
     /** Parse with the wood/colour choices filled in, repainted if asked. */
     private Parsed read(BuildSettings s, boolean paintIt) {
         Parsed p = parse(expand(s));
         if (p == null || !paintIt) return p;
-        int target = s.fabric.dye.getTextureDiffuseColor() & 0xFFFFFF;
-        Paint paint = new Paint(p, target);
+        int target = paintTarget(s);
+        Paint paint = new Paint(p, target, vehicle(s) ? bodyColour : -1);
         if (paint.main < 0) return p;
         List<Box> boxes = new ArrayList<>(p.boxes.size());
         for (Box b : p.boxes) boxes.add(new Box(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, b.block, paint.map(b.block, b.color), b.grid));
@@ -208,7 +226,12 @@ public class CreationFurniture extends Furniture {
         final int main, target;
 
         Paint(Parsed p, int target) {
+            this(p, target, -1);
+        }
+
+        Paint(Parsed p, int target, int forcedMain) {
             this.target = target;
+            if (forcedMain >= 0) { this.main = forcedMain; return; }
             Map<Integer, Long> volume = new HashMap<>();
             for (Box b : p.boxes) {
                 int k = key(b.block, b.color);

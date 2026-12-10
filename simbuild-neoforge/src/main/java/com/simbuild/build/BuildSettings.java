@@ -106,6 +106,10 @@ public class BuildSettings {
     public int scatterSeed = 1;
     /** Edit tool -> Furnish room: which preset (an index into Furnisher.Preset). */
     public int furnish = 0;
+    /** Vehicles get a new realistic paint colour every time one is placed. */
+    public boolean randomCars = true;
+    /** The paint colour (RGB) the next vehicle gets, or -1 to leave it as it was made. */
+    public int carPaint = -1;
     /** Selected furniture / saved build id (sent separately as a string). */
     public String furniture = "sofa";
 
@@ -135,7 +139,8 @@ public class BuildSettings {
                 land.ordinal(), sign.ordinal(), signGlow ? 1 : 0, letters.ordinal(),
                 townRadius, townStyle.ordinal(), townRoads ? 1 : 0, townScale,
                 imgWidth, imgSense, imgFloors ? 1 : 0, imgColors ? 1 : 0, imgInvert ? 1 : 0,
-                paint ? 1 : 0, scatter, scatterRadius, scatterMix ? 1 : 0, scatterSeed, furnish};
+                paint ? 1 : 0, scatter, scatterRadius, scatterMix ? 1 : 0, scatterSeed, furnish,
+                randomCars ? 1 : 0, carPaint};
     }
 
     /** Untrusted input from the network: every index is wrapped/clamped into range. */
@@ -211,6 +216,9 @@ public class BuildSettings {
         s.scatterSeed = a[65];
         if (a.length < 67) return s;
         s.furnish = clamp(a[66], 0, Furnisher.Preset.values().length - 1);
+        if (a.length < 69) return s;
+        s.randomCars = a[67] != 0;
+        s.carPaint = a[68] < 0 ? -1 : a[68] & 0xFFFFFF;
         return s;
     }
 

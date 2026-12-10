@@ -121,6 +121,17 @@ public final class TownData {
 
     /** Find a place by name. Tries Nominatim, then Photon. */
     public static Place findPlace(String q) throws Exception {
+        return findPlace(q, false);
+    }
+
+    private static final java.util.Set<String> HOUSES = java.util.Set.of("house", "building", "residential", "apartments", "detached",
+            "address", "place", "commercial", "retail", "yes", "semidetached_house", "terrace", "bungalow", "farm", "office");
+
+    /**
+     * Find a place by name. {@code house}: an address for the one-house world, so buildings and addresses
+     * beat the towns and streets that share the words, and the name keeps the house number.
+     */
+    public static Place findPlace(String q, boolean house) throws Exception {
         double[] ll = parseCoords(q);
         if (ll != null) {
             double d = 0.01;
@@ -135,6 +146,11 @@ public final class TownData {
                 String kind = o.has("addresstype") ? o.get("addresstype").getAsString() : o.get("type").getAsString();
                 double imp = o.has("importance") ? o.get("importance").getAsDouble() : 0;
                 double sc = score(kind, imp, q);
+                if (house) {
+                    String cls = o.has("class") ? o.get("class").getAsString() : "";
+                    if (HOUSES.contains(kind) || cls.equals("building")) sc += 3;
+                    else if (SETTLEMENTS.contains(kind) || REGIONS.contains(kind)) sc -= 2;
+                }
                 if (sc <= bestScore) continue;
                 double lat = o.get("lat").getAsDouble(), lon = o.get("lon").getAsDouble();
                 double s = lat - 0.01, n = lat + 0.01, w = lon - 0.01, ea = lon + 0.01;
@@ -142,7 +158,8 @@ public final class TownData {
                     JsonArray bb = o.getAsJsonArray("boundingbox");
                     s = bb.get(0).getAsDouble(); n = bb.get(1).getAsDouble(); w = bb.get(2).getAsDouble(); ea = bb.get(3).getAsDouble();
                 }
-                String name = o.has("display_name") ? shorten(o.get("display_name").getAsString()) : q;
+                String name = o.has("display_name") ? (house ? shortenAddress(o.get("display_name").getAsString())
+                        : shorten(o.get("display_name").getAsString())) : q;
                 best = new Place(name, lat, lon, s, n, w, ea, kind);
                 bestScore = sc;
             }
@@ -161,6 +178,7 @@ public final class TownData {
             String kind = props.has("osm_value") ? props.get("osm_value").getAsString() : "";
             if (props.has("type") && REGIONS.contains(props.get("type").getAsString())) kind = props.get("type").getAsString();
             double sc = score(kind, 0.5 - i * 0.01, q);
+            if (house && (HOUSES.contains(kind) || props.has("housenumber"))) sc += 3;
             if (sc <= bestScore) continue;
             JsonArray c = feat.getAsJsonObject("geometry").getAsJsonArray("coordinates");
             double lat = c.get(1).getAsDouble(), lon = c.get(0).getAsDouble();
@@ -170,6 +188,9 @@ public final class TownData {
                 w = ex.get(0).getAsDouble(); n = ex.get(1).getAsDouble(); ea = ex.get(2).getAsDouble(); s = ex.get(3).getAsDouble();
             }
             String name = props.has("name") ? props.get("name").getAsString() : q;
+            if (house && props.has("housenumber") && props.has("street"))
+                name = props.get("housenumber").getAsString() + " " + props.get("street").getAsString()
+                        + (props.has("city") ? ", " + props.get("city").getAsString() : "");
             if (props.has("state")) name += ", " + props.get("state").getAsString();
             if (props.has("country")) name += ", " + props.get("country").getAsString();
             best = new Place(name, lat, lon, s, n, w, ea, kind);
@@ -182,6 +203,15 @@ public final class TownData {
     static Object[] geocode(String q) throws Exception {
         Place p = findPlace(q);
         return new Object[]{p.lat(), p.lon(), p.name()};
+    }
+
+    /** "12, Main Street, Perth, ..., Canada" -> "12 Main Street, Perth". */
+    static String shortenAddress(String displayName) {
+        String[] parts = displayName.split(",");
+        for (int i = 0; i < parts.length; i++) parts[i] = parts[i].trim();
+        if (parts.length >= 3 && parts[0].matches("[0-9][0-9A-Za-z/-]*")) return parts[0] + " " + parts[1] + ", " + parts[2];
+        if (parts.length >= 3) return parts[0] + ", " + parts[1] + ", " + parts[2];
+        return displayName;
     }
 
     private static String shorten(String displayName) {

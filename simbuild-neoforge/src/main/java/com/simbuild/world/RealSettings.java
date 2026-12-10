@@ -43,7 +43,10 @@ public record RealSettings(Location location, Options options) {
     public record Options(int buildings, boolean pitchedRoofs, boolean windows, boolean floors, boolean doors,
                           boolean roads, boolean pavements, boolean water, boolean rail, boolean parks, boolean trees,
                           boolean realTerrain, double hillScale, int outside, int groundY, boolean detailed, boolean streetDetails,
-                          boolean realTrees, boolean realShapes, boolean explore, boolean landCover, boolean fences) {
+                          boolean realTrees, boolean realShapes, boolean explore, boolean landCover, boolean fences,
+                          int myHouses, boolean oneHouse) {
+        /** How many real houses (and garages) become your own builds: none, a few, some, or every one that fits. */
+        public static final int MINE_OFF = 0, MINE_FEW = 1, MINE_SOME = 2, MINE_ALL = 3;
         public static final int NONE = 0, FLAT_OUTLINE = 1, FLAT_MAP = 2, LOW = 3, FULL = 4;
         public static final int OUT_GRASS = 0, OUT_FOREST = 1, OUT_OCEAN = 2;
 
@@ -88,17 +91,22 @@ public record RealSettings(Location location, Options options) {
                 Codec.BOOL.optionalFieldOf("real_shapes", false).forGetter(Options::realShapes),
                 Codec.BOOL.optionalFieldOf("explore", false).forGetter(Options::explore),
                 Codec.BOOL.optionalFieldOf("land_cover", false).forGetter(Options::landCover),
-                Codec.BOOL.optionalFieldOf("fences", false).forGetter(Options::fences)
-        ).apply(i, (b, sd, rt, rs, ex, lc, fe) -> new Options(b.buildings(), b.pitchedRoofs(), b.windows(), b.floors(), b.doors(), b.roads(), b.pavements(),
+                Codec.BOOL.optionalFieldOf("fences", false).forGetter(Options::fences),
+                Codec.INT.optionalFieldOf("my_houses", MINE_OFF).forGetter(Options::myHouses),
+                Codec.BOOL.optionalFieldOf("one_house", false).forGetter(Options::oneHouse)
+        ).apply(i, (b, sd, rt, rs, ex, lc, fe, mh, oh) -> new Options(b.buildings(), b.pitchedRoofs(), b.windows(), b.floors(), b.doors(), b.roads(), b.pavements(),
                 b.water(), b.rail(), b.parks(), b.trees(), b.realTerrain(), b.hillScale(), b.outside(), b.groundY(), b.detailed(), sd, rt,
-                rs, ex, lc, fe)));
+                rs, ex, lc, fe, mh, oh)));
 
         /** Explored worlds are made of square tiles this many blocks across, downloaded as players get near. */
         public static final int TILE = 512;
 
         public static Options defaults() {
-            return new Options(FULL, true, true, true, true, true, true, true, true, true, true, false, 1.0, OUT_GRASS, 64, true, true, false, true, true, true, true);
+            return new Options(FULL, true, true, true, true, true, true, true, true, true, true, false, 1.0, OUT_GRASS, 64, true, true, false, true, true, true, true, MINE_OFF, false);
         }
+
+        /** One house: just the one building at the address, built in LittleTiles, with its street and garden round it. */
+        public static final double ONE_HOUSE_KM = 0.2;
     }
 
     public static final Codec<RealSettings> CODEC = RecordCodecBuilder.create(i -> i.group(

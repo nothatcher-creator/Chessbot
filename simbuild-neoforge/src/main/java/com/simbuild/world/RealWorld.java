@@ -137,9 +137,11 @@ public final class RealWorld {
     }
 
     private static void runJobs(MinecraftServer server, ServerLevel level, RealMap map) {
+        if (map.house != null) houseJob(level, map);
         if (!interiors && !signs) return;
         int budget = 6;
         for (RealMap.Job j : map.jobs) {
+            if (j.kind() == RealMap.JOB_HOUSE) continue;
             boolean furnish = j.kind() == RealMap.JOB_FURNISH;
             if (furnish ? !interiors : !signs) continue;
             boolean near = false;
@@ -159,6 +161,71 @@ public final class RealWorld {
             jobsDirty = true;
             budget -= furnish ? 6 : 1;
             if (budget <= 0) return;
+        }
+    }
+
+    /** The one-house world's building: placed once its ground is loaded and a player is close. */
+    private static void houseJob(ServerLevel level, RealMap map) {
+        RealMap.Job j = null;
+        for (RealMap.Job k : map.jobs) if (k.kind() == RealMap.JOB_HOUSE) { j = k; break; }
+        if (j == null || jobsDone.contains(jobKey(j))) return;
+        HouseModel.Result h = map.house;
+        int bx0 = Math.floorDiv(h.minX(), 16) - 1, bx1 = Math.floorDiv(h.maxX(), 16) + 1;
+        int bz0 = Math.floorDiv(h.minZ(), 16) - 1, bz1 = Math.floorDiv(h.maxZ(), 16) + 1;
+        boolean near = false;
+        for (ServerPlayer pl : level.players())
+            if (pl.getX() > bx0 - 96 && pl.getX() < bx1 + 96 && pl.getZ() > bz0 - 96 && pl.getZ() < bz1 + 96) { near = true; break; }
+        if (!near) return;
+        for (int x = bx0; x <= bx1; x += 8)
+            for (int z = bz0; z <= bz1; z += 8) if (!level.hasChunkAt(new BlockPos(Math.min(x, bx1), 0, Math.min(z, bz1)))) return;
+        if (!level.hasChunkAt(new BlockPos(bx1, 0, bz1))) return;
+        jobsDone.add(jobKey(j));
+        jobsDirty = true;
+        long t0 = System.currentTimeMillis();
+        String err = null;
+        try {
+            com.simbuild.build.Edit e = new com.simbuild.build.Edit(level);
+            e.maxBlocks = 4_000_000;
+            com.simbuild.api.SimBuildApi.DetailProvider d = com.simbuild.api.SimBuildApi.detail();
+            if (d != null) {
+                net.neoforged.neoforge.common.util.FakePlayer fake = net.neoforged.neoforge.common.util.FakePlayerFactory.getMinecraft(level);
+                fake.setGameMode(net.minecraft.world.level.GameType.CREATIVE);
+                err = d.placeTiles(fake, e, h.boxes());
+            } else blocks(e, h.boxes());
+            if (err == null) e.apply();
+        } catch (RuntimeException ex) {
+            LOG.warn("Couldn't build the house", ex);
+            err = ex.getMessage();
+        }
+        LOG.info("Built the house from {} boxes in {} ms", h.boxes().size(), System.currentTimeMillis() - t0);
+        String msg = err != null ? "Couldn't build the house: " + err
+                : com.simbuild.api.SimBuildApi.hasDetail() ? "Your house is built in LittleTiles: " + map.houseNote + "."
+                : "Your house is built in plain blocks (install the SimBuild LittleTiles addon for 1/16 detail): " + map.houseNote + ".";
+        for (ServerPlayer pl : level.players())
+            pl.displayClientMessage(Component.literal(msg).withStyle(err != null ? ChatFormatting.RED : ChatFormatting.GREEN), false);
+    }
+
+    /** Without LittleTiles: a block is filled with whatever fills most of it, when a good part of it is filled (thin walls count). Glass wins, so windows stay. */
+    static void blocks(com.simbuild.build.Edit e, java.util.List<com.simbuild.api.SimBuildApi.TileBox> boxes) {
+        java.util.Map<BlockPos, java.util.Map<net.minecraft.world.level.block.state.BlockState, Integer>> vol = new java.util.HashMap<>();
+        for (com.simbuild.api.SimBuildApi.TileBox b : boxes)
+            for (int x = Math.floorDiv(b.x0(), 16); x <= Math.floorDiv(b.x1() - 1, 16); x++)
+                for (int y = Math.floorDiv(b.y0(), 16); y <= Math.floorDiv(b.y1() - 1, 16); y++)
+                    for (int z = Math.floorDiv(b.z0(), 16); z <= Math.floorDiv(b.z1() - 1, 16); z++) {
+                        int v = (Math.min(b.x1(), x * 16 + 16) - Math.max(b.x0(), x * 16)) * (Math.min(b.y1(), y * 16 + 16) - Math.max(b.y0(), y * 16))
+                                * (Math.min(b.z1(), z * 16 + 16) - Math.max(b.z0(), z * 16));
+                        vol.computeIfAbsent(new BlockPos(x, y, z), k -> new java.util.HashMap<>()).merge(HouseModel.plain(b), v, Integer::sum);
+                    }
+        for (var en : vol.entrySet()) {
+            int total = 0, best = 0;
+            net.minecraft.world.level.block.state.BlockState pick = null, glass = null;
+            for (var v : en.getValue().entrySet()) {
+                total += v.getValue();
+                if (v.getValue() > best) { best = v.getValue(); pick = v.getKey(); }
+                if (v.getValue() >= 192 && v.getKey().getBlock() instanceof net.minecraft.world.level.block.TransparentBlock) glass = v.getKey();
+            }
+            if (glass != null) pick = glass;
+            if (total >= 480 && pick != null) e.set(en.getKey(), pick);
         }
     }
 
@@ -482,7 +549,8 @@ public final class RealWorld {
         if (RealData.warning != null) p.sendSystemMessage(Component.literal(RealData.warning).withStyle(ChatFormatting.YELLOW));
         p.sendSystemMessage(Component.literal("Welcome to " + g.settings.location().place() + "! ")
                 .withStyle(ChatFormatting.GOLD)
-                .append(Component.literal(g.map.buildings + " buildings, " + g.map.roads + " roads. ").withStyle(ChatFormatting.YELLOW))
+                .append(Component.literal(g.map.houseNote != null ? g.map.houseNote + ". "
+                        : g.map.buildings + " buildings, " + g.map.roads + " roads. ").withStyle(ChatFormatting.YELLOW))
                 .append(Component.literal("Map data © OpenStreetMap contributors" + (g.settings.options().landCover()
                         ? "; land cover © ESA WorldCover (CC BY 4.0)" : "")).withStyle(ChatFormatting.GRAY)));
     }

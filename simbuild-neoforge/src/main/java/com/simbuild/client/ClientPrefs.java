@@ -90,6 +90,7 @@ public final class ClientPrefs {
         to.imgWidth = r.imgWidth; to.imgSense = r.imgSense; to.imgFloors = r.imgFloors; to.imgColors = r.imgColors; to.imgInvert = r.imgInvert;
         to.townRadius = r.townRadius; to.townStyle = r.townStyle; to.townRoads = r.townRoads; to.townScale = r.townScale;
         to.paint = r.paint; to.scatter = r.scatter; to.scatterRadius = r.scatterRadius; to.scatterMix = r.scatterMix; to.scatterSeed = r.scatterSeed;
+        to.randomCars = r.randomCars;
     }
 
     public static void save() {

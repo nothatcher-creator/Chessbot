@@ -77,6 +77,37 @@ public final class RealPlots {
         };
     }
 
+    /** Real buildings your own builds can stand in for: houses and garages. */
+    static boolean mineFits(String type) {
+        return houseLike(type) || type.equals("garage") || type.equals("garages") || type.equals("carport");
+    }
+
+    /** Whether this building is one of the ones that becomes yours (a few = 1 in 8, some = 1 in 3, or all that fit). */
+    static boolean chance(int mode, long id) {
+        long h = (id * 0x9E3779B97F4A7C15L) >>> 40;
+        return switch (mode) {
+            case RealSettings.Options.MINE_FEW -> h % 8 == 0;
+            case RealSettings.Options.MINE_SOME -> h % 3 == 0;
+            case RealSettings.Options.MINE_ALL -> true;
+            default -> false;
+        };
+    }
+
+    /**
+     * Your builds that can stand in for a real house or garage: the My House set (not the whole lot, which brings its
+     * own street) and LittleTiles builds you've imported that are at least house-sized on the ground.
+     */
+    static List<String> mine() {
+        List<String> out = new ArrayList<>();
+        for (Furniture f : FurnitureCatalog.all()) {
+            if (f.mount != Furniture.Mount.FLOOR || !f.detailed()) continue;
+            boolean myHouse = "My House".equals(f.group) && !f.id.endsWith("_lot");
+            boolean imported = f.id.startsWith("user_") && f.width() * f.depth() >= 16 && f.height() >= 3;
+            if (myHouse || imported) out.add(f.id);
+        }
+        return out;
+    }
+
     /** Where a chosen build goes, relative to the plot's centre: its origin, facing and footprint. */
     record Fit(String id, int facing, int ox, int oz, int x0, int z0, int x1, int z1) {}
 
@@ -98,7 +129,8 @@ public final class RealPlots {
             Furniture f = FurnitureCatalog.byId(id);
             if (f == null || f.mount != Furniture.Mount.FLOOR) continue;
             // the viewer looks the opposite way to the front, so the front faces the road
-            Direction facing = DIRS[road].getOpposite();
+            // (builds made with their front on the far side are turned round)
+            Direction facing = f.frontAway ? DIRS[road] : DIRS[road].getOpposite();
             int x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = Integer.MAX_VALUE, z1 = Integer.MIN_VALUE;
             int[] box = FOOTPRINTS.computeIfAbsent(id + "@" + road, k -> {
                 int a0 = Integer.MAX_VALUE, a1 = Integer.MIN_VALUE, b0 = Integer.MAX_VALUE, b1 = Integer.MIN_VALUE;

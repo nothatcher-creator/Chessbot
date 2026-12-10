@@ -72,6 +72,23 @@ public class RealisticBuilder implements SimBuildApi.DetailProvider {
         return null;
     }
 
+    /** A whole model in pixel boxes (the one-house world), placed in 8 x 8 block pieces so no one placement gets huge. */
+    @Override
+    public String placeTiles(ServerPlayer player, Edit edit, java.util.List<com.simbuild.api.SimBuildApi.TileBox> boxes) {
+        final int R = 8 * TileBatch.GRID;
+        java.util.Map<Long, TileBatch> regions = new java.util.TreeMap<>();
+        for (com.simbuild.api.SimBuildApi.TileBox b : boxes) {
+            for (int rx = Math.floorDiv(b.x0(), R); rx <= Math.floorDiv(b.x1() - 1, R); rx++)
+                for (int rz = Math.floorDiv(b.z0(), R); rz <= Math.floorDiv(b.z1() - 1, R); rz++) {
+                    TileBatch t = regions.computeIfAbsent(((long) rx << 32) | (rz & 0xffffffffL), k -> new TileBatch(true));
+                    t.box(b.state(), b.colour() < 0 ? team.creative.creativecore.common.util.mc.ColorUtils.WHITE : 0xFF000000 | b.colour(), Math.max(b.x0(), rx * R), b.y0(), Math.max(b.z0(), rz * R),
+                            Math.min(b.x1(), rx * R + R), b.y1(), Math.min(b.z1(), rz * R + R));
+                }
+        }
+        for (TileBatch t : regions.values()) t.commit(player, edit);
+        return null;
+    }
+
     // ------------------------------------------------------------------ walls
 
     private static BlockState wallBlock(BuildSettings s) {

@@ -74,7 +74,7 @@ public class SimBuildLT {
         t.start();
     }
 
-    /** Built-in LittleTiles creations: {@code creations/index.txt} lists id | name | room | icon | file [| floor/wall/ceiling [| group]]. */
+    /** Built-in LittleTiles creations: {@code creations/index.txt} lists id | name | room | icon | file [| floor/wall/ceiling [| group [| flags]]]. */
     private static void loadBuiltInCreations(String indexFile) {
         InputStream index = SimBuildLT.class.getResourceAsStream("/assets/simbuild_lt/creations/" + indexFile);
         if (index == null) return;
@@ -92,6 +92,15 @@ public class SimBuildLT {
                     CreationFurniture c = new CreationFurniture(p[0].trim(), p[1].trim(), p[3].trim(),
                             Furniture.Category.valueOf(p[2].trim().toUpperCase(Locale.ROOT)), mount, snbt);
                     if (p.length > 6) c.group = p[6].trim();
+                    // flags: "front-far" = its front (door, garage door) is on the far side as you place it
+                    // "car" = takes random car colours; "body=RRGGBB" = the body colour to repaint
+                    if (p.length > 7) {
+                        c.frontAway = p[7].contains("front-far");
+                        for (String f : p[7].trim().split("\\s+")) {
+                            if (f.equals("car")) c.car = true;
+                            if (f.startsWith("body=")) c.bodyColour = Integer.parseInt(f.substring(5), 16);
+                        }
+                    }
                     FurnitureCatalog.register(c);
                     if (c.big()) BIG.add(c);
                 } catch (Exception e) {
