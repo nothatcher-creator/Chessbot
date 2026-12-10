@@ -16,6 +16,12 @@ The 48-block limit on the **Save** tool is gone. A build can be as big as you li
 - While you place a huge build, it shows as an outline box instead of every block.
 - The only cap is 3 million solid blocks, so the server doesn't run out of memory. Save anything bigger in parts.
 
+### My House (LittleTiles addon 1.9.0)
+The 1.21.1 LittleTiles addon now includes your house as three catalog items under **Furniture → Houses → My House**:
+- **My House & Garage (whole lot)** — everything, 32 × 12 × 32 blocks: house, garage, driveway, street, spruce trees and snow.
+- **My House** — just the house (11 × 11 × 19 blocks), with its 24 moving parts: doors, beds, lights, chimney smoke and the kettle's steam.
+- **My Garage** — just the garage (8 × 5 × 8 blocks), with its opening garage door and loft ladder.
+
 ### Turning builds with LittleTiles detail
 Saved builds can be turned (**R**) and mirrored (**M**), and since 1.11.1 the LittleTiles tiles inside each block turn with them. Before, curved glass and other fine detail came out jagged and sheared. The Edit tool's **Rotate** and **Move** now turn LittleTiles tiles too.
 

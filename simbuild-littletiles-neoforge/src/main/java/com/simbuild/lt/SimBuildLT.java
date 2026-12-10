@@ -35,7 +35,9 @@ public class SimBuildLT {
                     }
                     return f.parts.isEmpty() ? null : f;
                 });
-        loadBuiltInCreations();
+        loadBuiltInCreations("index.txt");
+        // creations only in the 1.21.1 addon (the shared index above is used by 1.20.1 too)
+        loadBuiltInCreations("index_neoforge.txt");
         loadUserCreations();
         warmPreviews();
         // the in-game importer (Furniture -> Import LittleTiles) has no size limit
@@ -73,8 +75,8 @@ public class SimBuildLT {
     }
 
     /** Built-in LittleTiles creations: {@code creations/index.txt} lists id | name | room | icon | file [| floor/wall/ceiling [| group]]. */
-    private static void loadBuiltInCreations() {
-        InputStream index = SimBuildLT.class.getResourceAsStream("/assets/simbuild_lt/creations/index.txt");
+    private static void loadBuiltInCreations(String indexFile) {
+        InputStream index = SimBuildLT.class.getResourceAsStream("/assets/simbuild_lt/creations/" + indexFile);
         if (index == null) return;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(index, StandardCharsets.UTF_8))) {
             String line;
