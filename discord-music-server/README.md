@@ -58,16 +58,42 @@ A Cloudflare Worker that answers Discord interactions, so it needs no computer r
 It is deployed as `nwnb-music-bot` at https://nwnb-music-bot.nwnb-music.workers.dev/, which is set as the app's
 Interactions Endpoint URL in the Discord Developer Portal.
 
-- Commands: `/help`, `/chords`, `/chord`, `/scale`, `/progression`, `/transpose`, `/capo`, `/bpm`, `/rhyme`, `/prompt`, `/songtitle`, `/challenge`, `/roulette`, `/gig`, `/queue` (defined in `bot/commands.json`, registered with `register_commands.py`)
+- Commands: `/help`, `/chords`, `/chord`, `/scale`, `/progression`, `/transpose`, `/capo`, `/bpm`, `/rhyme`, `/prompt`, `/songtitle`, `/challenge`, `/roulette`, `/tab`, `/gig`, `/queue` (defined in `bot/commands.json`)
 - `/queue` stores the listening party queue in the Cloudflare KV namespace `nwnb-music-queue` (binding `QUEUE`)
 - Role buttons in #pick-your-roles (only the roles listed in `BUTTON_ROLES` can be picked)
 - Settings in Cloudflare → Workers & Pages → nwnb-music-bot → Settings → Variables and Secrets:
-  `DISCORD_PUBLIC_KEY` (plain text) and `DISCORD_TOKEN` (secret, the bot token, needed for role buttons)
+  `DISCORD_PUBLIC_KEY` (plain text) and `DISCORD_TOKEN` (secret, the bot token, needed for role buttons and command sync).
+  Optional: `CLASSIC_UI` = `1` brings back the old one-box replies, `BANNERS` = `0` hides the picture banners.
 
-To change the bot on a phone: Workers & Pages → nwnb-music-bot → Edit code, paste the new `worker.js`, Deploy.
+### Guitar tabs (`/tab`)
+- `/tab make` turns quick notes (`6:0 5:2 4:2h4 | x32010 Am | 3:7b9 2:5~`) or a pasted text tab (`e|---0---|`) into a
+  picture that looks like printed tablature. Leave `notes` empty to get a popup for pasting a whole tab.
+  Buttons under each tab: Save to library, Edit, Copy as text, and Post it here (for private previews).
+- `/tab search` looks through tabs saved in this server plus the built-in starter tabs (traditional tunes and exercises),
+  and adds buttons that open the same search on Songsterr and Ultimate Guitar. The bot never copies tabs from those sites.
+- `/tab view`, `/tab library`, `/tab delete` (the person who saved it or a Mod), `/tab help` (notation guide with an example).
+- Saved tabs live in the same KV namespace (`tab:<server>:<id>`, list in `tabs:<server>`); drafts expire after 30 days.
+- `/chord` now also shows a chord box picture.
+
+### The new look
+Every reply is a styled panel (Discord Components V2) with a banner picture for its command, drawn by the bot at
+`/img/banner/<command>.png` and cached by Cloudflare. Scheduled posts (weekly challenge, WIP Wednesday, Friday Share,
+welcomes) keep their embeds. `/prompt`, `/challenge`, `/roulette` and `/progression` get an "Another one" button.
+
+### Changing the bot
+The code is split into `bot/src/*.js`. `node tools/build.mjs` joins them, the commands and the font into `bot/worker.js`,
+the one file Cloudflare runs. Always commit the built `worker.js`.
+
+To put a new version live from a phone: open `bot/worker.js` on GitHub, tap **Raw**, select all and copy.
+In Cloudflare: Workers & Pages → nwnb-music-bot → Edit code, select everything in `worker.js`, paste, Deploy.
+New or changed slash commands load by themselves within 10 minutes, or right away by opening
+https://nwnb-music-bot.nwnb-music.workers.dev/sync-commands (`/health` shows whether they're up to date).
+`register_commands.py` still works too.
+
+The tab pictures use glyphs baked from the Inter font (SIL Open Font License, `tools/OFL.txt`) by `tools/bakefont.py`.
 
 ## Polish (`polish.py`)
 Bot profile (NWNB Music), `emoji・name` channel names, banner art (`assets/banners`), card-style guide posts,
 welcome screen and onboarding (role question for new members). After this, channels have new names, so the
 earlier setup scripts (which find channels by name) are for reference only.
-Commands are defined in `bot/commands.json`; after changing them run `register_commands.py`.
+Commands are defined in `bot/commands.json`; after changing them run `node tools/build.mjs` and redeploy (they sync by themselves).

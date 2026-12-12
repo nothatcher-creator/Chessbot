@@ -958,6 +958,166 @@
   ]
  },
  {
+  "name": "tab",
+  "description": "Make, search and share guitar tabs as real tab pictures",
+  "options": [
+   {
+    "type": 1,
+    "name": "make",
+    "description": "Make a tab picture (leave notes empty to paste a tab in a popup)",
+    "options": [
+     {
+      "type": 3,
+      "name": "notes",
+      "description": "Quick notes, e.g. 6:0 5:2 4:2h4 | x32010 Am  (see /tab help)",
+      "required": false,
+      "max_length": 1500
+     },
+     {
+      "type": 3,
+      "name": "title",
+      "description": "Song or riff name",
+      "required": false,
+      "max_length": 80
+     },
+     {
+      "type": 3,
+      "name": "artist",
+      "description": "Artist (optional)",
+      "required": false,
+      "max_length": 60
+     },
+     {
+      "type": 3,
+      "name": "tuning",
+      "description": "Tuning (standard if left out)",
+      "required": false,
+      "choices": [
+       {
+        "name": "Standard (E A D G B E)",
+        "value": "standard"
+       },
+       {
+        "name": "Drop D",
+        "value": "dropd"
+       },
+       {
+        "name": "Half step down",
+        "value": "halfdown"
+       },
+       {
+        "name": "DADGAD",
+        "value": "dadgad"
+       },
+       {
+        "name": "Open G",
+        "value": "openg"
+       },
+       {
+        "name": "Open D",
+        "value": "opend"
+       },
+       {
+        "name": "Drop C",
+        "value": "dropc"
+       },
+       {
+        "name": "Bass (E A D G)",
+        "value": "bass"
+       },
+       {
+        "name": "5-string bass",
+        "value": "bass5"
+       },
+       {
+        "name": "7-string",
+        "value": "seven"
+       },
+       {
+        "name": "Ukulele (G C E A)",
+        "value": "ukulele"
+       }
+      ]
+     },
+     {
+      "type": 4,
+      "name": "tempo",
+      "description": "Tempo in BPM (optional)",
+      "required": false,
+      "min_value": 20,
+      "max_value": 320
+     },
+     {
+      "type": 5,
+      "name": "private",
+      "description": "Only you see it at first (you can post it after)",
+      "required": false
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "name": "search",
+    "description": "Search tabs saved in this server, plus links to big tab sites",
+    "options": [
+     {
+      "type": 3,
+      "name": "query",
+      "description": "Song, artist or riff",
+      "required": true,
+      "max_length": 80
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "name": "view",
+    "description": "Show a saved tab",
+    "options": [
+     {
+      "type": 3,
+      "name": "name",
+      "description": "Start typing a tab name",
+      "required": true,
+      "autocomplete": true,
+      "max_length": 100
+     },
+     {
+      "type": 5,
+      "name": "private",
+      "description": "Only you see it",
+      "required": false
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "name": "library",
+    "description": "Browse every tab saved in this server"
+   },
+   {
+    "type": 1,
+    "name": "delete",
+    "description": "Delete a tab you saved (Mods can delete any)",
+    "options": [
+     {
+      "type": 3,
+      "name": "name",
+      "description": "Start typing a tab name",
+      "required": true,
+      "autocomplete": true,
+      "max_length": 100
+     }
+    ]
+   },
+   {
+    "type": 1,
+    "name": "help",
+    "description": "How to write tabs for the bot, with an example"
+   }
+  ]
+ },
+ {
   "name": "gig",
   "description": "Post a show announcement card",
   "options": [
